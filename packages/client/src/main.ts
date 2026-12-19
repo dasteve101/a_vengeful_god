@@ -6,6 +6,7 @@ import { SettingsPanel } from "./ui/settings.ts";
 import { RitualModal } from "./ui/ritual.ts";
 import {
   AIMED_SMITES,
+  FAITH,
   applyDecision,
   CREATIONS,
   SMITES,
@@ -169,7 +170,7 @@ async function nameVillagers() {
   app.setPaused(true);
   naming.classList.add("open");
   try {
-    const ids = await inventVillagers(app.llamaUrl, w.villagers.map((v) => v.preference));
+    const ids = await inventVillagers(app.llamaUrl, w.villagers.map((v) => `${v.preference} Faith: ${FAITH[v.faith].label.toLowerCase()}.`));
     if (app.world !== w) return;
     w.villagers.forEach((v, i) => {
       v.name = ids[i]!.name;

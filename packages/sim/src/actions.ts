@@ -15,6 +15,7 @@ import { extinguish, fireNear, isBurning } from "./fire.ts";
 import { findPath } from "./path.ts";
 import { routeToPoint } from "./targets.ts";
 import { skill } from "./skills.ts";
+import { faithOf, prayed } from "./faith.ts";
 import { arriveAtRitual, cannotAttend, shrineAvailable, waitAtRitual } from "./ritual.ts";
 import {
   addBuilding,
@@ -493,7 +494,8 @@ function arrive(w: World, v: Villager, t: Task): Step {
       if (n <= 0) return { fail: `you have no ${a.item}.` };
       invAdd(v.inventory, a.item, -n);
       if (b) invAdd((b.offered ??= {}), a.item, n);
-      const gain = n * (CONFIG.work.pietyPerOffering[a.item] ?? 1);
+      const gain = n * (CONFIG.work.pietyPerOffering[a.item] ?? 1) * faithOf(v).gain;
+      prayed(w, v);
       v.piety = Math.min(100, v.piety + gain);
       logEvent(w, "god", `${v.name} offered ${n} ${a.item} at the ${b ? nice(b.type) : "shrine"}.`, { villagerId: v.id, pos: { ...v.pos } });
       return { done: `Offered ${n} ${a.item} to God (piety ${Math.round(v.piety)}).` };
@@ -675,7 +677,8 @@ function work(w: World, v: Villager, t: Task, minutes: number): Step {
     }
     case "pray": {
       const temple = b?.type === "temple" ? 2 : 1;
-      v.piety = Math.min(100, v.piety + (minutes / CONFIG.work.prayMinutesPerPiety) * temple);
+      v.piety = Math.min(100, v.piety + (minutes / CONFIG.work.prayMinutesPerPiety) * temple * faithOf(v).gain);
+      if (t.progress === 0) prayed(w, v);
       t.progress += minutes;
       if (t.progress >= 60 || v.piety >= 100) return { done: `Prayed for an hour (piety ${Math.round(v.piety)}).` };
       return "running";

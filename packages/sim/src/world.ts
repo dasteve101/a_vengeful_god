@@ -19,7 +19,9 @@ import {
   type WorldEventKind,
   type RitualState,
   type Skills,
+  type Faith,
 } from "@avg/shared";
+import { FAITH } from "./faith.ts";
 import { BUILDINGS, CONFIG, MINUTES_PER_DAY, MINUTES_PER_TICK } from "./config.ts";
 import { Rng } from "./rng.ts";
 
@@ -75,6 +77,12 @@ export interface Villager {
   role: string;
   /** Speed multipliers for work they are better or worse at (missing = 1). */
   skills: Skills;
+  /** How much they care about God. */
+  faith: Faith;
+  /** Already told they long to pray (until they do). */
+  longing?: boolean;
+  /** When they last prayed or made an offering. */
+  lastPrayedTick?: number;
   beliefs: Belief[];
   notes: string[];
   recent: MemoryEntry[];
@@ -331,7 +339,7 @@ export function livingVillagers(w: World): Villager[] {
 
 export function newVillager(
   w: World,
-  spec: { name: string; preference: string; personality: string; role?: string; skills?: Skills },
+  spec: { name: string; preference: string; personality: string; role?: string; skills?: Skills; faith?: Faith },
   pos: Vec,
   color: string,
 ): Villager {
@@ -345,12 +353,13 @@ export function newVillager(
     hunger: 20,
     energy: 90,
     warmth: 100,
-    piety: 20,
+    piety: FAITH[spec.faith ?? "faithful"].startPiety,
     inventory: {},
     preference: spec.preference,
     personality: spec.personality,
     role: spec.role ?? "villager",
     skills: { ...spec.skills },
+    faith: spec.faith ?? "faithful",
     beliefs: [],
     reflections: [],
     notes: [],

@@ -16,3 +16,4 @@ export * from "./divine.ts";
 export * from "./save.ts";
 export * from "./ritual.ts";
 export * from "./skills.ts";
+export * from "./faith.ts";

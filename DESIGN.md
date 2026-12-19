@@ -152,6 +152,19 @@ their own work, so two builders finish twice as fast. Blueprints show how many a
   The starting five are strong (1.1–1.3×) at their preferred work and equally weak at one
   other thing; villagers made at the ritual get 1.2× and 0.8× in what the founders chose.
   Abilities are shown in the inspect panel and in the villager's own prompt.
+- **Faith:** how much they care about God. It changes play:
+
+  | Faith | Prayer and offerings | Longs to pray | Starting piety |
+  |---|---|---|---|
+  | Devout | 1.5× piety | every day | 60 |
+  | Faithful | 1.2× | every 2 days | 40 |
+  | Practical | 1× | every 4 days | 25 |
+  | Doubting | 0.6× | never | 10 |
+
+  "Longs to pray" is an alert like hunger ("You feel far from God: you have not prayed for a
+  day…"), fired once when that long has passed since they last prayed or made an offering.
+  The starting five span devout to doubting; ritual newcomers get a random faith. The model
+  writes their personality to fit their faith. Shown in the inspect panel and their prompt.
 
 ### Priorities (stated in every prompt)
 1. **Survive:** eat, sleep, avoid danger.

@@ -157,7 +157,7 @@ export async function inventVillagers(url: string, preferences: string[]): Promi
   const user =
     `Invent ${preferences.length} villagers for a small, poor medieval village. Give each a short, ` +
     `old-fashioned first name (all different) and a one-sentence personality (under 20 words): who they are and what they are like, without listing weaknesses. ` +
-    `Their preferred work, in order:\n${preferences.map((p, i) => `${i + 1}. ${p}`).join("\n")}\n` +
+    `Their preferred work and their faith in God, in order (let the personality fit both):\n${preferences.map((p, i) => `${i + 1}. ${p}`).join("\n")}\n` +
     `Reply with JSON: {"villagers": [{"name": "...", "personality": "..."}]}, in the same order.`;
   const { value } = await chatJson(url, "You write characters for a medieval village game.", user, IDENTITY_SCHEMA, {
     maxTokens: 120 * preferences.length,

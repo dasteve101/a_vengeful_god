@@ -302,3 +302,7 @@ export interface RitualState {
   founders: [number, number];
   startedTick: number;
 }
+
+/** How much a villager cares about God (see sim/faith.ts). */
+export const FAITHS = ["devout", "faithful", "practical", "doubting"] as const;
+export type Faith = (typeof FAITHS)[number];

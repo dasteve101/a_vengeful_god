@@ -20,7 +20,7 @@ YOUR BODY (check it every time)
 - Energy: 100 = rested, 0 = you collapse and sleep on the ground. Below 15 you are too exhausted to get up until you have slept. Sleep at night.
 - Warmth: 100 = warm, 0 = freezing. You lose warmth outside at night, and in rain or storms (by day these only make you cold, at night they can kill). Below ${N.coldThreshold} you take damage; at 0 you freeze to death. Sleeping in a house bed keeps you warm; daylight warms you if it is dry.
 - Health: 0 = you die. Death is permanent.
-- Piety: how devoted you are to God. Praying and offerings raise it; it slowly fades.
+- Piety: how close you are to God. Praying at the shrine and offerings raise it; it slowly fades. How much it matters to you depends on your faith.
 
 THE VILLAGE
 - Night is 21:00 to 05:00. Each house has ${BUILDINGS.house.beds} beds. Resting in a house bed restores energy and heals you ${N.bedRecoveryMultiplier} times as fast as lying on the ground, and keeps you warm. Without a bed you sleep cold and slowly.
@@ -101,6 +101,7 @@ function healthWord(h: number) {
 export function identityBlock(o: Observation): string {
   const lines = [`YOU ARE ${o.name}.`, `Personality: ${o.personality}`, `Preferred work: ${o.preference}`];
   if (o.abilities.length) lines.push(`Your abilities: ${o.abilities.join("; ")}.`);
+  lines.push(`Faith: ${o.faith}`);
   lines.push(
     o.beliefs.length
       ? `Your beliefs about God:\n${o.beliefs.map((b) => `- ${b.text}${b.place ? ` (at ${b.place})` : ""} (${Math.round(b.confidence)}% sure)`).join("\n")}`
@@ -245,6 +246,7 @@ export function reflectionMessage(r: ReflectionInput): string {
   const o = r.obs;
   const lines = [`YOU ARE ${o.name}.`, `Personality: ${o.personality}`, `Preferred work: ${o.preference}`];
   if (o.abilities.length) lines.push(`Your abilities: ${o.abilities.join("; ")}.`);
+  lines.push(`Faith: ${o.faith}`);
   lines.push(
     o.beliefs.length
       ? `Your beliefs about God:\n${o.beliefs.map((b, i) => `${i + 1}. ${b.text}${b.place ? ` (at ${b.place})` : ""} (${Math.round(b.confidence)}% sure)`).join("\n")}`

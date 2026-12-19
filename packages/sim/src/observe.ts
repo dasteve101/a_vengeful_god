@@ -1,6 +1,7 @@
 import type { BuildingType, Inventory, Item, MemoryEntry, Belief, Vec } from "@avg/shared";
 import { ritualInfo, type RitualInfo } from "./ritual.ts";
 import { describeSkills } from "./skills.ts";
+import { faithOf } from "./faith.ts";
 import { BUILDINGS, CONFIG, MINUTES_PER_DAY } from "./config.ts";
 import { helpersOn } from "./actions.ts";
 import { fireNear } from "./fire.ts";
@@ -90,6 +91,8 @@ export interface Observation {
   personality: string;
   /** "Builds at 0.9× speed"… */
   abilities: string[];
+  /** How they feel about God, as told to them. */
+  faith: string;
   self: {
     health: number;
     hunger: number;
@@ -302,6 +305,7 @@ export function observe(w: World, v: Villager): Observation {
     preference: v.preference,
     personality: v.personality,
     abilities: describeSkills(v.skills),
+    faith: faithOf(v).prompt,
     self: {
       health: r(v.health),
       hunger: r(v.hunger),

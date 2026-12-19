@@ -5,6 +5,7 @@
  * denies what they agreed, or the talk fails. `resolveRitual` applies the outcome.
  */
 import { SKILLS, WORKS, type Building, type Proposal, type Skills, type Work } from "@avg/shared";
+import { rollFaith } from "./faith.ts";
 import { RITUAL_STRENGTH, RITUAL_WEAKNESS, WORK_SKILL, describeSkills } from "./skills.ts";
 import { CONFIG, MINUTES_PER_TICK } from "./config.ts";
 import { experience } from "./divine.ts";
@@ -227,13 +228,13 @@ export function resolveRitual(w: World, outcome: RitualOutcome, proposal?: Propo
   const spot = nearestPassable(w, tileOf({ x: at.x, y: at.y + 1.5 }));
   const nv = newVillager(
     w,
-    { name: proposal.name, personality: proposal.personality, preference: spec.preference, role: spec.role, skills: proposalSkills(proposal) },
+    { name: proposal.name, personality: proposal.personality, preference: spec.preference, role: spec.role, skills: proposalSkills(proposal), faith: rollFaith(w.rng) },
     spot,
     villagerColor(w.villagers.length),
   );
   nv.hunger = 0;
   nv.energy = 100;
-  nv.piety = 40;
+  nv.piety = Math.max(nv.piety, 30); // fresh from God's hand
   nv.knownPlaces = new Set([...a.knownPlaces, ...b.knownPlaces]);
   nv.triggers = [
     `You have just come into being at the shrine, by God's will, at the request of ${a.name} and ${b.name}. They asked for someone like you: "${proposal.personality}" Look around, find out what the village needs, and get to work.`,

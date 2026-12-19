@@ -28,6 +28,7 @@ export function loadWorld(s: SavedWorld): World {
   for (const v of data.villagers) {
     v.reflections ??= [];
     v.skills ??= {};
+    v.faith ??= "faithful";
   }
   const rng = new Rng(0);
   rng.state = data.rng.state;

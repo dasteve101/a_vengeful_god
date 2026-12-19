@@ -1,5 +1,6 @@
 import { spawnWildlife } from "./animals.ts";
-import { TERRAIN, type BuildingType, type Skills, type Vec } from "@avg/shared";
+import { TERRAIN, type BuildingType, type Faith, type Skills, type Vec } from "@avg/shared";
+import { rollFoundingFaiths } from "./faith.ts";
 import { BUILDINGS, CONFIG } from "./config.ts";
 import { Rng, valueNoise } from "./rng.ts";
 import { createWeather } from "./weather.ts";
@@ -26,6 +27,7 @@ export interface VillagerSpec {
   personality: string;
   role?: string;
   skills?: Skills;
+  faith?: Faith;
 }
 
 /** Placeholder founders; the server replaces names/personalities with model-generated ones. */
@@ -98,11 +100,12 @@ export function generateWorld(seed: number, villagers: VillagerSpec[] = DEFAULT_
   }
 
   // Villagers in a ring around the centre.
+  const faiths = rollFoundingFaiths(w.rng, villagers.length);
   villagers.forEach((spec, i) => {
     const ang = (i / villagers.length) * Math.PI * 2;
     const spot = nearestPassable(w, { x: Math.round(c.x + Math.cos(ang) * 3), y: Math.round(c.y + Math.sin(ang) * 3) });
     const skills = spec.skills ?? rollSkills(w.rng, ROLE_SKILL[spec.role ?? ""] ?? "walking");
-    newVillager(w, { ...spec, skills }, spot, villagerColor(i));
+    newVillager(w, { ...spec, skills, faith: spec.faith ?? faiths[i] }, spot, villagerColor(i));
   });
   spawnWildlife(w);
 

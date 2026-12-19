@@ -41,6 +41,11 @@ export function scriptedDecide(o: Observation, role: string): Decision {
     return d("Time to rest.", { type: "sleep" });
   }
 
+  // Feeling far from God (their faith decides when): go and pray.
+  if (o.triggers.some((t) => t.startsWith("You feel far from God")) && s.doing !== "pray" && !o.night) {
+    return d("I feel far from God; I'll pray.", { type: "pray" });
+  }
+
   // The ritual: when the village can feed and house another, the builder and the farmer go
   // (or anyone, once someone is already waiting).
   const ready = v.foodDays >= 3 && v.beds > v.population;

@@ -2,7 +2,7 @@
 // Usage: node packages/brain/src/live.ts [seconds=60] [seed=42] [url=http://127.0.0.1:8080]
 // FIRE_AT=<seconds>: start a fire in trees near the village at that time (FIRE_ON=<building type> to set a building alight).
 // WOLVES_AT=<seconds>: send a pack of 3 wolves at the loneliest villager.
-import { TICK_HZ, addBuilding, describeSkills, findSpot, resolveRitual, clock, dayNumber, featureAt, generateWorld, ignite, invString, livingVillagers, passable, stepWorld } from "@avg/sim";
+import { FAITH, TICK_HZ, addBuilding, describeSkills, findSpot, resolveRitual, clock, dayNumber, featureAt, generateWorld, ignite, invString, livingVillagers, passable, stepWorld } from "@avg/sim";
 import { LlamaBrain, runRitual, Scheduler, inventVillagers, probeServer, userMessage, SYSTEM_PROMPT, takeObservationPreview } from "./index.ts";
 
 const seconds = Number(process.argv[2] ?? 60);
@@ -12,7 +12,7 @@ const url = process.argv[4] ?? "http://127.0.0.1:8080";
 const info = await probeServer(url);
 console.log(`server: ${info.model}, ${info.slots} slots, ctx ${info.ctxPerSlot}/slot`);
 const w = generateWorld(seed);
-const ids = await inventVillagers(url, w.villagers.map((v) => v.preference));
+const ids = await inventVillagers(url, w.villagers.map((v) => `${v.preference} Faith: ${FAITH[v.faith].label.toLowerCase()}.`));
 w.villagers.forEach((v, i) => {
   v.name = ids[i]!.name;
   v.personality = ids[i]!.personality;
@@ -27,7 +27,7 @@ if (process.env.RICH) {
 }
 // START_TICK=<n>: jump the clock (e.g. 1125 = day 2, 04:30) before anyone thinks.
 if (process.env.START_TICK) w.tick = Number(process.env.START_TICK);
-for (const v of w.villagers) console.log(`  ${v.name}: ${v.personality} | ${v.preference} | ${describeSkills(v.skills).join("; ")}`);
+for (const v of w.villagers) console.log(`  ${v.name}: ${v.personality} | ${v.preference} | ${describeSkills(v.skills).join("; ")} | ${v.faith}`);
 
 const sample = userMessage(takeObservationPreview(w, w.villagers[0]!));
 console.log(`\nprompt sizes: system ~${Math.round(SYSTEM_PROMPT.length / 4)} tokens, user ~${Math.round(sample.length / 4)} tokens (chars/4)\n`);

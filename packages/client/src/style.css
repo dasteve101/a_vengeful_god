@@ -153,3 +153,4 @@ button:disabled { opacity: 0.45; cursor: default; }
 #ritual .approve:not(:disabled) { border-color: #8fe08a; color: #8fe08a; }
 #ritual .deny:not(:disabled) { border-color: #e0573f; color: #ff9a7a; }
 #log .ritual, #log .birth { color: #ffd9a0; }
+#inspect .faith { color: #e8d49a; font-size: 12px; margin-top: 4px; }
