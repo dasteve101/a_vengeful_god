@@ -1,0 +1,6 @@
+{
+  "name": "@avg/client",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" }
+}

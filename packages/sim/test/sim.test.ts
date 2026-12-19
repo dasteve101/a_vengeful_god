@@ -1,0 +1,197 @@
+import { describe, expect, it } from "vitest";
+import type { Decision } from "@avg/shared";
+import {
+  TICKS_PER_DAY,
+  addBuilding,
+  applyDecision,
+  bless,
+  dayNumber,
+  editForecast,
+  findPath,
+  findSpot,
+  generateWorld,
+  invCount,
+  stepWorld,
+  takeObservation,
+  tileOf,
+  wantingDecision,
+  type Villager,
+  type World,
+} from "@avg/sim";
+
+const act = (w: World, v: Villager, action: Decision["action"]) => applyDecision(w, v, { thought: "", action });
+const run = (w: World, ticks: number) => {
+  for (let i = 0; i < ticks; i++) stepWorld(w);
+};
+/** Keep everyone idle (waiting) so only the rules under test act on them. */
+const idleAll = (w: World) => {
+  for (const v of wantingDecision(w)) {
+    takeObservation(w, v);
+    act(w, v, { type: "wait", seconds: 30 });
+  }
+};
+const runIdle = (w: World, ticks: number) => {
+  for (let i = 0; i < ticks; i++) {
+    idleAll(w);
+    stepWorld(w);
+  }
+};
+const first = (w: World) => w.villagers[0]!;
+
+describe("world generation", () => {
+  it("is deterministic for a seed", () => {
+    const a = generateWorld(5), b = generateWorld(5);
+    expect(a.center).toEqual(b.center);
+    expect(Buffer.from(a.feature).equals(Buffer.from(b.feature))).toBe(true);
+  });
+  it("starts with the core buildings and 5 villagers", () => {
+    const w = generateWorld(1);
+    const types = [...w.buildings.values()].map((b) => b.type).sort();
+    expect(types).toEqual(["granary", "house", "log_pile", "shrine", "stone_pile"]);
+    expect(w.villagers).toHaveLength(5);
+  });
+});
+
+describe("needs", () => {
+  it("a villager who never eats starves to death", () => {
+    const w = generateWorld(2);
+    runIdle(w, TICKS_PER_DAY * 4);
+    const v = first(w);
+    expect(v.alive).toBe(false);
+    expect(["starvation", "cold"]).toContain(v.causeOfDeath);
+  });
+
+  it("personal blessings alone keep an idle villager alive", () => {
+    const w = generateWorld(2);
+    const v = first(w);
+    for (let day = 0; day < 6; day++) {
+      for (let i = 0; i < TICKS_PER_DAY; i++) {
+        idleAll(w);
+        stepWorld(w);
+        if (v.hunger < 30) bless(w, v, "nourish");
+        if (v.warmth < 40) bless(w, v, "warmth");
+        if (v.energy < 20) bless(w, v, "rest");
+        if (v.health < 50) bless(w, v, "heal");
+      }
+    }
+    expect(v.alive).toBe(true);
+    expect(w.events.some((e) => e.kind === "god")).toBe(true);
+  });
+
+  it("sleeping outside at night is cold; a house keeps you warm", () => {
+    const w = generateWorld(3);
+    const [a, b] = w.villagers;
+    // Advance to 22:00 (night) with everyone idle and warm.
+    runIdle(w, Math.round(16 * 60 / 1.2));
+    a!.warmth = b!.warmth = 100;
+    act(w, a!, { type: "sleep" }); // there's a free house bed
+    for (const v of w.villagers) if (v !== a) { v.wantsDecision = false; v.task = null; }
+    act(w, b!, { type: "wait", seconds: 30 });
+    run(w, 300); // 22:00 → 04:00, before dawn
+    expect(a!.bedId).toBeDefined();
+    expect(a!.warmth).toBeGreaterThan(90);
+    expect(b!.warmth).toBeLessThan(70);
+  });
+});
+
+describe("actions", () => {
+  it("gather fills the hands, deposit stores it", () => {
+    const w = generateWorld(4);
+    const v = first(w);
+    expect(act(w, v, { type: "gather", resource: "wood" })).toBeNull();
+    run(w, 600);
+    expect(invCount(v.inventory, "wood")).toBe(10);
+    const pile = [...w.buildings.values()].find((b) => b.type === "log_pile")!;
+    const before = invCount(pile.stock, "wood");
+    expect(act(w, v, { type: "deposit", item: "wood", qty: 0 })).toBeNull();
+    run(w, 300);
+    expect(invCount(pile.stock, "wood")).toBe(before + 10);
+  });
+
+  it("an impossible action fails with a reason and a short pause", () => {
+    const w = generateWorld(4);
+    const v = first(w);
+    const err = act(w, v, { type: "eat", item: "meat" });
+    expect(err).toMatch(/no meat/);
+    expect(v.recent.at(-1)?.text).toMatch(/Could not eat meat/);
+    expect(wantingDecision(w)).not.toContain(v);
+    run(w, 15);
+    expect(wantingDecision(w)).toContain(v);
+  });
+
+  it("more helpers build faster", () => {
+    const time = (helpers: number) => {
+      const w = generateWorld(6);
+      const spot = findSpot(w, "palisade", tileOf(first(w).pos), 6)!;
+      const b = addBuilding(w, "house", spot.x, spot.y, false);
+      b.needs = {};
+      const crew = w.villagers.slice(0, helpers);
+      for (const v of w.villagers) v.wantsDecision = false;
+      for (const v of crew) expect(act(w, v, { type: "build" })).toBeNull();
+      let t = 0;
+      while (!b.complete && t < 5000) {
+        stepWorld(w);
+        t++;
+      }
+      return t;
+    };
+    const one = time(1), three = time(3);
+    expect(three).toBeLessThan(one * 0.6);
+  });
+
+  it("say is heard nearby, has a cooldown and is capped at 140 chars", () => {
+    const w = generateWorld(7);
+    const [a, b] = w.villagers;
+    b!.pos = { x: a!.pos.x + 1, y: a!.pos.y };
+    expect(act(w, a!, { type: "say", text: "x".repeat(200) })).toBeNull();
+    const heard = b!.recent.at(-1)!.text;
+    expect(heard).toContain(a!.name);
+    expect(heard.match(/x+/)![0].length).toBe(140);
+    expect(act(w, a!, { type: "say", text: "again" })).toMatch(/wait/);
+    run(w, 300);
+    expect(act(w, a!, { type: "say", text: "again" })).toBeNull();
+  });
+
+  it("naming a place teaches it to listeners", () => {
+    const w = generateWorld(7);
+    const [a, b] = w.villagers;
+    b!.pos = { x: a!.pos.x + 1, y: a!.pos.y };
+    expect(act(w, a!, { type: "name_place", name: "Stillwood" })).toBeNull();
+    expect(b!.knownPlaces.has("Stillwood")).toBe(true);
+    expect(act(w, a!, { type: "name_place", name: "stillwood" })).toMatch(/already/);
+  });
+});
+
+describe("pathfinding", () => {
+  it("finds a path around obstacles and none into water", () => {
+    const w = generateWorld(8);
+    const s = tileOf(first(w).pos);
+    const p = findPath(w, s, (x, y) => x === s.x + 5 && y === s.y, { toward: { x: s.x + 5, y: s.y } });
+    expect(p).not.toBeNull();
+    expect(p!.at(-1)).toEqual({ x: s.x + 5, y: s.y });
+  });
+});
+
+describe("weather forecast", () => {
+  it("has 5 days and rolls forward", () => {
+    const w = generateWorld(9);
+    expect(w.weather.forecast.map((d) => d.day)).toEqual([0, 1, 2, 3, 4]);
+    runIdle(w, TICKS_PER_DAY);
+    expect(dayNumber(w)).toBe(1);
+    expect(w.weather.forecast.map((d) => d.day)).toEqual([1, 2, 3, 4, 5]);
+  });
+  it("editing today changes the weather within the hour", () => {
+    const w = generateWorld(9);
+    expect(editForecast(w, 0, { weather: "storm" })).toBe(true);
+    expect(w.weather.current).toBe("clear");
+    runIdle(w, 60);
+    expect(w.weather.current).toBe("storm");
+    expect(w.events.some((e) => e.text.includes("divine"))).toBe(true);
+  });
+  it("editing a future day sticks when it arrives", () => {
+    const w = generateWorld(9);
+    editForecast(w, 2, { weather: "drought" });
+    runIdle(w, TICKS_PER_DAY * 2 + 100);
+    expect(w.weather.current).toBe("drought");
+  });
+});

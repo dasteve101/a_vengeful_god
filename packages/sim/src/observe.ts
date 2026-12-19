@@ -1,0 +1,304 @@
+import type { BuildingType, Inventory, Item, MemoryEntry, Belief, Vec } from "@avg/shared";
+import { BUILDINGS, CONFIG, MINUTES_PER_DAY } from "./config.ts";
+import { helpersOn } from "./actions.ts";
+import { realSecondsToTicks } from "./config.ts";
+import {
+  amountAt,
+  buildingCenter,
+  clock,
+  compass,
+  dayNumber,
+  dist,
+  distToBuilding,
+  featureAt,
+  freeBeds,
+  inBounds,
+  invAdd,
+  invCount,
+  isNight,
+  livingVillagers,
+  terrainAt,
+  tileOf,
+  type Villager,
+  type World,
+} from "./world.ts";
+
+export interface SeenResource {
+  kind: "tree" | "rock" | "bush" | "water";
+  count: number;
+  nearest: number;
+  dir: string;
+}
+
+export interface SeenBuilding {
+  type: BuildingType;
+  dist: number;
+  dir: string;
+  complete: boolean;
+  stock?: Inventory;
+  needs?: Inventory;
+  workLeftMinutes?: number;
+  helpers?: number;
+  freeBeds?: number;
+  crop?: string;
+}
+
+export interface SeenVillager {
+  name: string;
+  dist: number;
+  dir: string;
+  health: number;
+  hunger: number;
+  energy: number;
+  warmth: number;
+  piety: number;
+  doing: string;
+  preference: string;
+  carrying: Inventory;
+  asleep: boolean;
+}
+
+export interface VillageSummary {
+  population: number;
+  beds: number;
+  houses: number;
+  farms: { total: number; empty: number; growing: number; ripe: number };
+  stores: Inventory;
+  /** Days the stored food lasts at current population. */
+  foodDays: number;
+  avgPiety: number;
+  /** Who is doing what, by job. */
+  jobs: Record<string, string[]>;
+  blueprints: { type: BuildingType; needs: Inventory; helpers: number }[];
+}
+
+export interface Observation {
+  name: string;
+  preference: string;
+  personality: string;
+  self: {
+    health: number;
+    hunger: number;
+    energy: number;
+    warmth: number;
+    piety: number;
+    inventory: Inventory;
+    carryLeft: number;
+    doing: string;
+    asleep: boolean;
+    inBed: boolean;
+    pos: Vec;
+    saySecondsLeft: number;
+  };
+  day: number;
+  clock: string;
+  night: boolean;
+  weather: string;
+  wind: string;
+  resources: SeenResource[];
+  buildings: SeenBuilding[];
+  villagers: SeenVillager[];
+  places: { name: string; dist: number; dir: string }[];
+  recent: MemoryEntry[];
+  notes: string[];
+  beliefs: Belief[];
+  village: VillageSummary;
+  triggers: string[];
+}
+
+const r = Math.round;
+
+export function jobOf(v: Villager): string {
+  if (v.asleep) return "sleeping";
+  const a = v.task?.action;
+  if (!a) return "idle";
+  switch (a.type) {
+    case "gather":
+      return a.resource === "berries" ? "food" : a.resource;
+    case "deposit":
+    case "take":
+      return a.item === "wood" || a.item === "stone" ? a.item : "food";
+    case "plant":
+    case "harvest":
+      return "food";
+    case "build":
+    case "place_blueprint":
+      return "building";
+    case "pray":
+    case "offer":
+      return "worship";
+    case "eat":
+      return "eating";
+    default:
+      return "other";
+  }
+}
+
+export function villageSummary(w: World): VillageSummary {
+  const living = livingVillagers(w);
+  const stores: Inventory = {};
+  let beds = 0, houses = 0;
+  const farms = { total: 0, empty: 0, growing: 0, ripe: 0 };
+  const blueprints: VillageSummary["blueprints"] = [];
+  for (const b of w.buildings.values()) {
+    if (!b.complete) {
+      blueprints.push({ type: b.type, needs: { ...b.needs }, helpers: helpersOn(w, b) });
+      continue;
+    }
+    if (BUILDINGS[b.type].stores) for (const [k, n] of Object.entries(b.stock)) invAdd(stores, k as Item, n ?? 0);
+    if (b.type === "house") {
+      houses++;
+      beds += BUILDINGS.house.beds ?? 0;
+    }
+    if (b.type === "farm") {
+      farms.total++;
+      farms[b.crop?.stage ?? "empty"]++;
+    }
+  }
+  const foodValue =
+    invCount(stores, "berries") * (CONFIG.food.berries ?? 0) +
+    invCount(stores, "grain") * (CONFIG.food.grain ?? 0) +
+    invCount(stores, "meat") * (CONFIG.food.meat ?? 0);
+  const needPerDay = Math.max(1, living.length) * CONFIG.needs.hungerPerDay;
+  const jobs: Record<string, string[]> = { wood: [], stone: [], food: [], building: [], worship: [] };
+  for (const v of living) {
+    const j = jobOf(v);
+    (jobs[j] ??= []).push(v.name);
+  }
+  return {
+    population: living.length,
+    beds,
+    houses,
+    farms,
+    stores,
+    foodDays: Math.round((foodValue / needPerDay) * 10) / 10,
+    avgPiety: living.length ? r(living.reduce((a, v) => a + v.piety, 0) / living.length) : 0,
+    jobs,
+    blueprints,
+  };
+}
+
+export function observe(w: World, v: Villager): Observation {
+  const view = CONFIG.villager.viewRadius;
+  const here = tileOf(v.pos);
+
+  // Resources in view, grouped by kind.
+  const res = new Map<SeenResource["kind"], SeenResource>();
+  for (let dy = -view; dy <= view; dy++) {
+    for (let dx = -view; dx <= view; dx++) {
+      const x = here.x + dx, y = here.y + dy;
+      if (!inBounds(w, x, y)) continue;
+      const d = Math.hypot(dx, dy);
+      if (d > view) continue;
+      let kind: SeenResource["kind"] | undefined;
+      const f = featureAt(w, x, y);
+      if ((f === "tree" || f === "rock" || f === "bush") && amountAt(w, x, y) > 0) kind = f;
+      else if (terrainAt(w, x, y) === "water") kind = "water";
+      if (!kind) continue;
+      const cur = res.get(kind);
+      if (!cur) res.set(kind, { kind, count: 1, nearest: r(d), dir: compass(here, { x, y }) });
+      else {
+        cur.count++;
+        if (d < cur.nearest) {
+          cur.nearest = r(d);
+          cur.dir = compass(here, { x, y });
+        }
+      }
+    }
+  }
+
+  const buildings: SeenBuilding[] = [];
+  for (const b of w.buildings.values()) {
+    const d = distToBuilding(v.pos, b);
+    if (d > view) continue;
+    const sb: SeenBuilding = { type: b.type, dist: r(d), dir: compass(v.pos, buildingCenter(b)), complete: b.complete };
+    if (!b.complete) {
+      sb.needs = { ...b.needs };
+      sb.workLeftMinutes = r(b.workLeft);
+      sb.helpers = helpersOn(w, b);
+    }
+    if (BUILDINGS[b.type].stores) sb.stock = { ...b.stock };
+    if (b.type === "house") sb.freeBeds = freeBeds(b);
+    if (b.crop) sb.crop = b.crop.stage === "growing" ? `growing ${r(b.crop.progress * 100)}%` : b.crop.stage;
+    buildings.push(sb);
+  }
+  buildings.sort((a, b) => a.dist - b.dist);
+
+  const villagers: SeenVillager[] = livingVillagers(w)
+    .filter((o) => o.id !== v.id && dist(o.pos, v.pos) <= view)
+    .map((o) => ({
+      name: o.name,
+      dist: r(dist(o.pos, v.pos)),
+      dir: compass(v.pos, o.pos),
+      health: r(o.health),
+      hunger: r(o.hunger),
+      energy: r(o.energy),
+      warmth: r(o.warmth),
+      piety: r(o.piety),
+      doing: o.asleep ? "sleeping" : (o.task?.label ?? "idle"),
+      preference: o.preference,
+      carrying: { ...o.inventory },
+      asleep: o.asleep,
+    }))
+    .sort((a, b) => a.dist - b.dist)
+    .slice(0, 6);
+
+  const places = w.places
+    .filter((p) => v.knownPlaces.has(p.name))
+    .map((p) => ({ name: p.name, dist: r(dist(here, p.pos)), dir: compass(here, p.pos) }));
+
+  const cd = realSecondsToTicks(CONFIG.villager.sayCooldownSeconds) - (w.tick - v.lastSayTick);
+
+  return {
+    name: v.name,
+    preference: v.preference,
+    personality: v.personality,
+    self: {
+      health: r(v.health),
+      hunger: r(v.hunger),
+      energy: r(v.energy),
+      warmth: r(v.warmth),
+      piety: r(v.piety),
+      inventory: { ...v.inventory },
+      carryLeft: CONFIG.villager.carryCapacity - Object.values(v.inventory).reduce((a, b) => a + (b ?? 0), 0),
+      doing: v.asleep ? "sleeping" : (v.task?.label ?? "idle"),
+      asleep: v.asleep,
+      inBed: v.bedId !== undefined,
+      pos: here,
+      saySecondsLeft: Math.max(0, Math.ceil(cd / 10)),
+    },
+    day: dayNumber(w),
+    clock: clock(w),
+    night: isNight(w),
+    weather: w.weather.current,
+    wind: `${w.weather.wind} ${w.weather.windStrength > 0.6 ? "strong" : w.weather.windStrength > 0.3 ? "moderate" : "light"}`,
+    resources: [...res.values()],
+    buildings,
+    villagers,
+    places,
+    recent: [...v.recent],
+    notes: [...v.notes],
+    beliefs: [...v.beliefs],
+    village: villageSummary(w),
+    triggers: [...v.triggers],
+  };
+}
+
+/** Villagers waiting for a decision. */
+export function wantingDecision(w: World): Villager[] {
+  return w.villagers.filter((v) => v.alive && v.wantsDecision && w.tick >= v.decisionNotBefore);
+}
+
+/**
+ * Take a villager's observation for a decision and clear its pending triggers.
+ * Triggers arriving after this will request another decision.
+ */
+export function takeObservation(w: World, v: Villager): Observation {
+  const obs = observe(w, v);
+  v.wantsDecision = false;
+  v.triggers = [];
+  v.lastDecisionTick = w.tick;
+  return obs;
+}
+
+export const minutesToDays = (m: number) => m / MINUTES_PER_DAY;

@@ -1,0 +1,8 @@
+{
+  "name": "@avg/bench",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bench": "node src/bench.ts"
+  }
+}

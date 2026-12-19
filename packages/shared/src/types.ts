@@ -1,0 +1,193 @@
+// Shared vocabulary for sim, server and client.
+
+export interface Vec {
+  x: number;
+  y: number;
+}
+
+// ---------- Terrain and features ----------
+
+export const TERRAIN = ["grass", "water", "dirt", "sand"] as const;
+export type Terrain = (typeof TERRAIN)[number];
+
+/** Something standing on a tile. Trees, rocks and bushes are resource sources. */
+export const FEATURES = ["none", "tree", "sapling", "rock", "bush"] as const;
+export type Feature = (typeof FEATURES)[number];
+
+// ---------- Items ----------
+
+export const ITEMS = ["wood", "stone", "berries", "grain", "meat"] as const;
+export type Item = (typeof ITEMS)[number];
+export const FOOD_ITEMS = ["berries", "grain", "meat"] as const satisfies readonly Item[];
+export type FoodItem = (typeof FOOD_ITEMS)[number];
+
+/** Resources a villager can `gather` directly from the land. */
+export const GATHERABLE = ["wood", "stone", "berries"] as const satisfies readonly Item[];
+export type Gatherable = (typeof GATHERABLE)[number];
+
+export type Inventory = Partial<Record<Item, number>>;
+
+// ---------- Buildings ----------
+
+export const BUILDING_TYPES = [
+  "house",
+  "log_pile",
+  "stone_pile",
+  "granary",
+  "farm",
+  "well",
+  "palisade",
+  "shrine",
+  "temple",
+] as const;
+export type BuildingType = (typeof BUILDING_TYPES)[number];
+
+export type CropState = { stage: "empty" } | { stage: "growing"; progress: number } | { stage: "ripe" };
+
+export interface Building {
+  id: number;
+  type: BuildingType;
+  /** Top-left tile of the footprint. */
+  pos: Vec;
+  w: number;
+  h: number;
+  /** Materials still needed; empty when fully supplied. */
+  needs: Inventory;
+  /** Remaining build work in game minutes; 0 means complete. */
+  workLeft: number;
+  complete: boolean;
+  /** Contents, for stores. */
+  stock: Inventory;
+  /** Villager ids sleeping here (houses). */
+  sleepers: number[];
+  crop?: CropState;
+}
+
+// ---------- Weather ----------
+
+export const WEATHER_KINDS = ["clear", "rain", "storm", "drought"] as const;
+export type WeatherKind = (typeof WEATHER_KINDS)[number];
+
+export const WIND_DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as const;
+export type WindDir = (typeof WIND_DIRS)[number];
+
+export interface DayForecast {
+  /** Absolute day number this forecast is for. */
+  day: number;
+  weather: WeatherKind;
+  wind: WindDir;
+  /** 0..1 */
+  windStrength: number;
+  /** True if the god edited this day. */
+  edited: boolean;
+}
+
+export interface WeatherState {
+  current: WeatherKind;
+  wind: WindDir;
+  windStrength: number;
+  /** Weather we are transitioning to, and the tick it takes effect. */
+  pending?: { weather: WeatherKind; atTick: number; divine: boolean };
+  /** Today + next days. forecast[0] is today. */
+  forecast: DayForecast[];
+}
+
+// ---------- Actions (what a brain may choose) ----------
+
+/**
+ * Target spec strings:
+ *   nearest:<tree|rock|bush|water|farm|...building type|villager>
+ *   villager:<name>
+ *   place:<name>
+ *   building:<type>     (nearest building of that type)
+ *   dir:<N|NE|...>:<tiles>
+ *   pos:<x>,<y>
+ */
+export type TargetSpec = string;
+
+export type Action =
+  | { type: "move_to"; target: TargetSpec }
+  | { type: "gather"; resource: Gatherable }
+  | { type: "deposit"; item: Item; qty: number; store?: TargetSpec }
+  | { type: "take"; item: Item; qty: number; store?: TargetSpec }
+  | { type: "eat"; item: FoodItem }
+  | { type: "sleep" }
+  | { type: "plant"; farm?: TargetSpec }
+  | { type: "harvest"; farm?: TargetSpec }
+  | { type: "place_blueprint"; building: BuildingType; target: TargetSpec }
+  | { type: "build"; blueprint?: TargetSpec }
+  | { type: "pray" }
+  | { type: "offer"; item: Item; qty: number }
+  | { type: "say"; text: string }
+  | { type: "give"; villager: string; item: Item; qty: number }
+  | { type: "name_place"; name: string }
+  | { type: "remember"; text: string }
+  | { type: "wait"; seconds: number };
+
+export type ActionType = Action["type"];
+
+export interface Decision {
+  thought: string;
+  action: Action;
+}
+
+// ---------- Villagers ----------
+
+export interface Belief {
+  text: string;
+  place?: string;
+  confidence: number;
+}
+
+export interface MemoryEntry {
+  tick: number;
+  text: string;
+}
+
+export interface Place {
+  name: string;
+  pos: Vec;
+  namedBy: string;
+}
+
+export interface VillagerPublic {
+  id: number;
+  name: string;
+  color: string;
+  pos: Vec;
+  alive: boolean;
+  health: number;
+  hunger: number;
+  energy: number;
+  warmth: number;
+  piety: number;
+  inventory: Inventory;
+  preference: string;
+  personality: string;
+  /** Short label of current action, e.g. "gather wood". */
+  doing: string;
+  thought: string;
+  asleep: boolean;
+  beliefs: Belief[];
+  notes: string[];
+  recent: MemoryEntry[];
+}
+
+// ---------- Events ----------
+
+export type WorldEventKind =
+  | "speech"
+  | "death"
+  | "birth"
+  | "built"
+  | "god"
+  | "weather"
+  | "info";
+
+export interface WorldEvent {
+  tick: number;
+  kind: WorldEventKind;
+  text: string;
+  pos?: Vec;
+  villagerId?: number;
+}

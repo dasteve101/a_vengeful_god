@@ -1,0 +1,372 @@
+import {
+  FEATURES,
+  TERRAIN,
+  type Action,
+  type Belief,
+  type Building,
+  type BuildingType,
+  type Feature,
+  type Inventory,
+  type Item,
+  type MemoryEntry,
+  type Place,
+  type Terrain,
+  type Vec,
+  type WeatherState,
+  type WorldEvent,
+  type WorldEventKind,
+} from "@avg/shared";
+import { BUILDINGS, CONFIG, MINUTES_PER_DAY, MINUTES_PER_TICK } from "./config.ts";
+import { Rng } from "./rng.ts";
+
+/** Per-action working state. Each action handler uses the fields it needs. */
+export interface Task {
+  action: Action;
+  label: string;
+  /** Remaining waypoints (tile coords) to walk. */
+  path: Vec[];
+  /** Resource tile or other tile being worked on. */
+  targetTile?: Vec;
+  buildingId?: number;
+  villagerId?: number;
+  /** Accumulated game minutes of work on the current unit. */
+  progress: number;
+  /** Units produced/transferred so far. */
+  count: number;
+  /** Tick of the last re-path (for moving targets). */
+  repathTick: number;
+  phase: "walk" | "work";
+  startedTick: number;
+  untilTick?: number;
+}
+
+export interface Villager {
+  id: number;
+  name: string;
+  color: string;
+  /** Continuous position in tile units (tile centre = x + 0.5). */
+  pos: Vec;
+  alive: boolean;
+  causeOfDeath?: string;
+  health: number;
+  hunger: number;
+  energy: number;
+  warmth: number;
+  piety: number;
+  inventory: Inventory;
+  preference: string;
+  personality: string;
+  role: string;
+  beliefs: Belief[];
+  notes: string[];
+  recent: MemoryEntry[];
+  /** Place names this villager knows. */
+  knownPlaces: Set<string>;
+  asleep: boolean;
+  /** Divine warmth: no cold until this tick. */
+  warmUntilTick?: number;
+  /** House id while sleeping in a bed. */
+  bedId?: number;
+  task: Task | null;
+  thought: string;
+  lastSayTick: number;
+  /** Decision bookkeeping. */
+  wantsDecision: boolean;
+  triggers: string[];
+  lastDecisionTick: number;
+  /** No new decision before this tick (short pause after a failure). */
+  decisionNotBefore: number;
+  /** Lowest need-alert thresholds already announced (reset when need recovers). */
+  hungerAlert: number;
+  energyAlert: number;
+  warmthAlert: number;
+  bornTick: number;
+}
+
+export interface World {
+  seed: number;
+  rng: Rng;
+  tick: number;
+  width: number;
+  height: number;
+  terrain: Uint8Array;
+  feature: Uint8Array;
+  /** Units of resource left on the tile's feature. */
+  amount: Uint8Array;
+  /** Game minutes until a feature regrows (bush refill, sapling → tree). */
+  regrow: Float32Array;
+  /** Building id occupying the tile, 0 if none. */
+  buildingAt: Int32Array;
+  buildings: Map<number, Building>;
+  villagers: Villager[];
+  places: Place[];
+  weather: WeatherState;
+  events: WorldEvent[];
+  /** Village centre (the shrine). */
+  center: Vec;
+  nextId: number;
+}
+
+// ---------- Grid helpers ----------
+
+export const idx = (w: World, x: number, y: number) => y * w.width + x;
+export const inBounds = (w: World, x: number, y: number) => x >= 0 && y >= 0 && x < w.width && y < w.height;
+
+export const terrainAt = (w: World, x: number, y: number): Terrain => TERRAIN[w.terrain[idx(w, x, y)] ?? 0] ?? "grass";
+export const featureAt = (w: World, x: number, y: number): Feature => FEATURES[w.feature[idx(w, x, y)] ?? 0] ?? "none";
+export const setFeature = (w: World, x: number, y: number, f: Feature, amount = 0) => {
+  const i = idx(w, x, y);
+  w.feature[i] = FEATURES.indexOf(f);
+  w.amount[i] = amount;
+};
+export const amountAt = (w: World, x: number, y: number) => w.amount[idx(w, x, y)] ?? 0;
+export const buildingAtTile = (w: World, x: number, y: number): Building | undefined => {
+  const id = w.buildingAt[idx(w, x, y)] ?? 0;
+  return id ? w.buildings.get(id) : undefined;
+};
+
+/** Buildings villagers can walk across. */
+const WALKABLE_BUILDINGS = new Set<BuildingType>(["farm"]);
+
+export function passable(w: World, x: number, y: number): boolean {
+  if (!inBounds(w, x, y)) return false;
+  const t = terrainAt(w, x, y);
+  if (t === "water") return false;
+  const f = featureAt(w, x, y);
+  if (f === "tree" || f === "rock") return false;
+  const b = buildingAtTile(w, x, y);
+  if (b && !WALKABLE_BUILDINGS.has(b.type)) return false;
+  return true;
+}
+
+export const tileOf = (p: Vec): Vec => ({ x: Math.floor(p.x), y: Math.floor(p.y) });
+export const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/** Distance from a point to the nearest tile of a building footprint. */
+export function distToBuilding(p: Vec, b: Building): number {
+  const cx = Math.max(b.pos.x, Math.min(p.x, b.pos.x + b.w - 1));
+  const cy = Math.max(b.pos.y, Math.min(p.y, b.pos.y + b.h - 1));
+  return Math.hypot(p.x - cx, p.y - cy);
+}
+
+export function buildingCenter(b: Building): Vec {
+  return { x: b.pos.x + b.w / 2, y: b.pos.y + b.h / 2 };
+}
+
+const DIRS = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"] as const;
+/** Compass direction from a to b (y grows southwards). */
+export function compass(a: Vec, b: Vec): string {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return "here";
+  const ang = Math.atan2(dy, dx);
+  const i = Math.round(ang / (Math.PI / 4));
+  return DIRS[(i + 8) % 8] ?? "E";
+}
+
+// ---------- Time ----------
+
+export function totalMinutes(w: World): number {
+  return CONFIG.time.startMinute + w.tick * MINUTES_PER_TICK;
+}
+export function dayNumber(w: World): number {
+  return Math.floor(totalMinutes(w) / MINUTES_PER_DAY);
+}
+export function minuteOfDay(w: World): number {
+  return totalMinutes(w) % MINUTES_PER_DAY;
+}
+export function clock(w: World): string {
+  const m = Math.floor(minuteOfDay(w));
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+}
+export function isNight(w: World): boolean {
+  const m = minuteOfDay(w);
+  return m >= CONFIG.time.nightStart || m < CONFIG.time.nightEnd;
+}
+
+// ---------- Inventory helpers ----------
+
+export const invCount = (inv: Inventory, item: Item) => inv[item] ?? 0;
+export const invTotal = (inv: Inventory) => Object.values(inv).reduce((a, b) => a + (b ?? 0), 0);
+export function invAdd(inv: Inventory, item: Item, n: number) {
+  const v = (inv[item] ?? 0) + n;
+  if (v <= 0) delete inv[item];
+  else inv[item] = v;
+}
+export function invString(inv: Inventory): string {
+  const parts = Object.entries(inv)
+    .filter(([, n]) => (n ?? 0) > 0)
+    .map(([k, n]) => `${n} ${k}`);
+  return parts.length ? parts.join(", ") : "nothing";
+}
+
+// ---------- Buildings ----------
+
+export function storesItem(b: Building, item: Item): boolean {
+  return b.complete && (BUILDINGS[b.type].stores?.includes(item) ?? false);
+}
+export function storeSpace(b: Building): number {
+  return (BUILDINGS[b.type].capacity ?? 0) - invTotal(b.stock);
+}
+export function freeBeds(b: Building): number {
+  if (!b.complete) return 0;
+  return (BUILDINGS[b.type].beds ?? 0) - b.sleepers.length;
+}
+
+export function canPlace(w: World, type: BuildingType, x: number, y: number): boolean {
+  const spec = BUILDINGS[type];
+  for (let yy = y; yy < y + spec.h; yy++) {
+    for (let xx = x; xx < x + spec.w; xx++) {
+      if (!inBounds(w, xx, yy)) return false;
+      const t = terrainAt(w, xx, yy);
+      if (t === "water") return false;
+      if (featureAt(w, xx, yy) !== "none") return false;
+      if (buildingAtTile(w, xx, yy)) return false;
+      if (w.villagers.some((v) => v.alive && Math.floor(v.pos.x) === xx && Math.floor(v.pos.y) === yy)) return false;
+    }
+  }
+  return true;
+}
+
+export function addBuilding(w: World, type: BuildingType, x: number, y: number, complete: boolean): Building {
+  const spec = BUILDINGS[type];
+  const b: Building = {
+    id: w.nextId++,
+    type,
+    pos: { x, y },
+    w: spec.w,
+    h: spec.h,
+    needs: complete ? {} : { ...spec.cost },
+    workLeft: complete ? 0 : spec.work,
+    complete,
+    stock: {},
+    sleepers: [],
+  };
+  if (type === "farm") b.crop = { stage: "empty" };
+  w.buildings.set(b.id, b);
+  for (let yy = y; yy < y + spec.h; yy++) {
+    for (let xx = x; xx < x + spec.w; xx++) {
+      w.buildingAt[idx(w, xx, yy)] = b.id;
+      // Building on dirt looks nicer; farms become dirt.
+      if (type === "farm") w.terrain[idx(w, xx, yy)] = TERRAIN.indexOf("dirt");
+    }
+  }
+  return b;
+}
+
+// ---------- Events and memory ----------
+
+const MAX_EVENTS = 1000;
+
+export function logEvent(w: World, kind: WorldEventKind, text: string, extra: Partial<WorldEvent> = {}) {
+  w.events.push({ tick: w.tick, kind, text, ...extra });
+  if (w.events.length > MAX_EVENTS) w.events.splice(0, w.events.length - MAX_EVENTS);
+}
+
+export function remember(w: World, v: Villager, text: string) {
+  v.recent.push({ tick: w.tick, text });
+  if (v.recent.length > CONFIG.villager.recentMemory) v.recent.shift();
+}
+
+/** Ask the brain for a new decision, with a reason it will see in the prompt. */
+export function trigger(v: Villager, reason: string) {
+  if (!v.alive) return;
+  v.wantsDecision = true;
+  if (!v.triggers.includes(reason)) v.triggers.push(reason);
+  if (v.triggers.length > 6) v.triggers.shift();
+}
+
+export function villagerByName(w: World, name: string): Villager | undefined {
+  const n = name.trim().toLowerCase();
+  return w.villagers.find((v) => v.alive && v.name.toLowerCase() === n);
+}
+
+export function livingVillagers(w: World): Villager[] {
+  return w.villagers.filter((v) => v.alive);
+}
+
+export function newVillager(
+  w: World,
+  spec: { name: string; preference: string; personality: string; role?: string },
+  pos: Vec,
+  color: string,
+): Villager {
+  const v: Villager = {
+    id: w.nextId++,
+    name: spec.name,
+    color,
+    pos: { x: pos.x + 0.5, y: pos.y + 0.5 },
+    alive: true,
+    health: 100,
+    hunger: 80,
+    energy: 90,
+    warmth: 100,
+    piety: 20,
+    inventory: {},
+    preference: spec.preference,
+    personality: spec.personality,
+    role: spec.role ?? "villager",
+    beliefs: [],
+    notes: [],
+    recent: [],
+    knownPlaces: new Set(),
+    asleep: false,
+    task: null,
+    thought: "",
+    lastSayTick: -1e9,
+    wantsDecision: true,
+    triggers: ["You have just arrived in the village."],
+    lastDecisionTick: w.tick,
+    decisionNotBefore: 0,
+    hungerAlert: 101,
+    energyAlert: 101,
+    warmthAlert: 101,
+    bornTick: w.tick,
+  };
+  w.villagers.push(v);
+  return v;
+}
+
+/** Distinct, readable colours for up to ~50 villagers (golden-angle hues). */
+export function villagerColor(index: number): string {
+  const hue = (index * 137.508) % 360;
+  const light = [62, 50, 72][index % 3] ?? 60;
+  const sat = [75, 85, 65][Math.floor(index / 3) % 3] ?? 75;
+  return hslToHex(hue, sat, light);
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  s /= 100;
+  l /= 100;
+  const k = (n: number) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  const hex = (x: number) =>
+    Math.round(x * 255)
+      .toString(16)
+      .padStart(2, "0");
+  return `#${hex(f(0))}${hex(f(8))}${hex(f(4))}`;
+}
+
+export function createEmptyWorld(seed: number, width: number, height: number, weather: WeatherState): World {
+  const n = width * height;
+  return {
+    seed,
+    rng: new Rng(seed ^ 0x9e3779b9),
+    tick: 0,
+    width,
+    height,
+    terrain: new Uint8Array(n),
+    feature: new Uint8Array(n),
+    amount: new Uint8Array(n),
+    regrow: new Float32Array(n),
+    buildingAt: new Int32Array(n),
+    buildings: new Map(),
+    villagers: [],
+    places: [],
+    weather,
+    events: [],
+    center: { x: 0, y: 0 },
+    nextId: 1,
+  };
+}

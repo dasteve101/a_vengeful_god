@@ -1,0 +1,37 @@
+# A Vengeful God
+
+A 2D top-down medieval village where small local language models control the villagers.
+They must eat, sleep, keep warm and build to survive, and they try to please the god
+watching them: you. See [DESIGN.md](DESIGN.md) for the full design.
+
+## Status
+
+- [x] Model benchmark (llama.cpp, Vulkan)
+- [x] Simulation core (world, needs, actions, pathfinding, weather forecast, blessings)
+- [ ] Browser client
+- [ ] Model-driven villagers
+- [ ] Speech and cooperation
+- [ ] Fire, animals, hazards
+- [ ] God powers, reflection, beliefs
+- [ ] Shrine ritual and population growth
+
+## Development
+
+Requires Node 24+ (TypeScript files run directly, no build step).
+
+```sh
+npm install
+npm test                                   # sim unit tests
+npm run typecheck
+node packages/sim/src/headless.ts 6 42     # run 6 days with scripted villagers, seed 42
+```
+
+### Local model server
+
+Models and llama.cpp binaries aren't in the repo. Download a prebuilt llama.cpp release into
+`vendor/llama.cpp/current/` and GGUF models into `models/`, then:
+
+```sh
+tools/bench/run-server.sh Qwen3-4B-Instruct-2507-Q4_K_M.gguf 8
+node tools/bench/src/bench.ts --label qwen3-4b
+```

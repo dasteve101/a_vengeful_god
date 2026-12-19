@@ -1,0 +1,572 @@
+import { FOOD_ITEMS, type Action, type Building, type Decision, type Item, type Vec } from "@avg/shared";
+import { BUILDINGS, CONFIG, MINUTES_PER_DAY, realSecondsToTicks } from "./config.ts";
+import {
+  resolvePoint,
+  resolveRoute,
+  routeToBuilding,
+  routeToSource,
+  routeToVillager,
+  type Route,
+  type SourceKind,
+} from "./targets.ts";
+import { findSpot } from "./worldgen.ts";
+import {
+  addBuilding,
+  amountAt,
+  dist,
+  distToBuilding,
+  featureAt,
+  freeBeds,
+  idx,
+  invAdd,
+  invCount,
+  invString,
+  invTotal,
+  isNight,
+  logEvent,
+  passable,
+  remember,
+  setFeature,
+  storeSpace,
+  storesItem,
+  tileOf,
+  trigger,
+  villagerByName,
+  type Task,
+  type Villager,
+  type World,
+} from "./world.ts";
+
+const SOURCE_FOR: Record<string, SourceKind> = { wood: "tree", stone: "rock", berries: "bush" };
+const INSTANT = new Set<Action["type"]>(["say", "remember", "name_place"]);
+const MAX_OPEN_BLUEPRINTS = 3;
+/** Pause after a failed action before the next decision (real seconds). */
+const FAIL_PAUSE_SECONDS = 1;
+
+function failed(w: World, v: Villager, label: string, err: string) {
+  remember(w, v, `Could not ${label}: ${err}`);
+  trigger(v, `Your last action failed: ${err}`);
+  v.decisionNotBefore = w.tick + realSecondsToTicks(FAIL_PAUSE_SECONDS);
+}
+
+const nice = (s: string) => s.replace(/_/g, " ");
+const space = (v: Villager) => CONFIG.villager.carryCapacity - invTotal(v.inventory);
+
+export function actionLabel(a: Action): string {
+  switch (a.type) {
+    case "move_to": return `walk to ${a.target}`;
+    case "gather": return `gather ${a.resource}`;
+    case "deposit": return `deposit ${a.item}`;
+    case "take": return `take ${a.item}`;
+    case "eat": return `eat ${a.item}`;
+    case "place_blueprint": return `plan a ${nice(a.building)}`;
+    case "build": return "build";
+    case "offer": return `offer ${a.item}`;
+    case "give": return `give ${a.item} to ${a.villager}`;
+    case "say": return "talk";
+    case "name_place": return "name a place";
+    case "wait": return "wait";
+    default: return a.type;
+  }
+}
+
+// ---------- Applying a decision ----------
+
+/**
+ * Apply a brain's decision. Instant actions (say, remember, name_place) don't interrupt
+ * the current task. Returns an error message if the action could not start.
+ */
+export function applyDecision(w: World, v: Villager, d: Decision): string | null {
+  if (!v.alive) return "dead";
+  v.thought = (d.thought ?? "").slice(0, 120);
+  v.lastDecisionTick = w.tick;
+  const a = d.action;
+
+  if (INSTANT.has(a.type)) {
+    const err = doInstant(w, v, a);
+    if (err) failed(w, v, actionLabel(a), err);
+    else if (!v.task) {
+      trigger(v, "You are free to act.");
+    }
+    return err;
+  }
+
+  if (v.asleep && a.type !== "sleep") wake(w, v);
+  if (a.type === "sleep" && v.asleep) return null; // already sleeping
+  v.task = null;
+  const t = startTask(w, v, a);
+  if (typeof t === "string") {
+    failed(w, v, actionLabel(a), t);
+    return t;
+  }
+  v.task = t;
+  return null;
+}
+
+function newTask(w: World, a: Action, route?: Route): Task {
+  return {
+    action: a,
+    label: actionLabel(a),
+    path: route?.path ?? [],
+    targetTile: route?.targetTile,
+    buildingId: route?.building?.id,
+    villagerId: route?.villager?.id,
+    progress: 0,
+    count: 0,
+    phase: route && route.path.length > 0 ? "walk" : "work",
+    startedTick: w.tick,
+    repathTick: w.tick,
+  };
+}
+
+const storeFor = (item: Item, needSpace: boolean) => (b: Building) =>
+  storesItem(b, item) && (needSpace ? storeSpace(b) > 0 : invCount(b.stock, item) > 0);
+
+function routeToStore(w: World, v: Villager, item: Item, needSpace: boolean, spec?: string): Route | string {
+  if (spec) {
+    const r = resolveRoute(w, v, spec);
+    if (typeof r === "string") return r;
+    if (!r.building || !storesItem(r.building, item)) return `${r.describe} does not store ${item}.`;
+    return r;
+  }
+  return (
+    routeToBuilding(w, v, storeFor(item, needSpace)) ??
+    (needSpace ? `There is no store with room for ${item}.` : `No store has any ${item}.`)
+  );
+}
+
+function startTask(w: World, v: Villager, a: Action): Task | string {
+  switch (a.type) {
+    case "move_to": {
+      const r = resolveRoute(w, v, a.target);
+      return typeof r === "string" ? r : newTask(w, a, r);
+    }
+    case "gather": {
+      const kind = SOURCE_FOR[a.resource];
+      if (!kind) return `You can't gather ${a.resource}. Gatherable: wood, stone, berries.`;
+      if (space(v) <= 0) return `Your hands are full (${invString(v.inventory)}). Deposit something first.`;
+      const r = routeToSource(w, v, kind);
+      return r ? newTask(w, a, r) : `No reachable ${kind} with ${a.resource} left.`;
+    }
+    case "deposit": {
+      if (invCount(v.inventory, a.item) <= 0) return `You aren't carrying any ${a.item}.`;
+      const r = routeToStore(w, v, a.item, true, a.store);
+      return typeof r === "string" ? r : newTask(w, a, r);
+    }
+    case "take": {
+      if (space(v) <= 0) return "Your hands are full.";
+      const r = routeToStore(w, v, a.item, false, a.store);
+      return typeof r === "string" ? r : newTask(w, a, r);
+    }
+    case "eat": {
+      if (!(FOOD_ITEMS as readonly string[]).includes(a.item)) return `${a.item} is not food.`;
+      if (invCount(v.inventory, a.item) > 0) return newTask(w, a);
+      // Walk to a store that has it and eat there.
+      const r = routeToBuilding(w, v, storeFor(a.item, false));
+      return r ? newTask(w, a, r) : `You carry no ${a.item} and no store has any.`;
+    }
+    case "sleep": {
+      const r = routeToBuilding(w, v, (b) => b.type === "house" && freeBeds(b) > 0, 4000);
+      return newTask(w, a, r);
+    }
+    case "plant":
+    case "harvest": {
+      const want = a.type === "plant" ? "empty" : "ripe";
+      const ok = (b: Building) => b.type === "farm" && b.complete && b.crop?.stage === want;
+      let r: Route | string | undefined;
+      if (a.farm) {
+        r = resolveRoute(w, v, a.farm);
+        if (typeof r !== "string" && !(r.building && ok(r.building))) r = `That is not a farm ready to ${a.type}.`;
+      } else r = routeToBuilding(w, v, ok) ?? `No farm is ready to ${a.type}.`;
+      return typeof r === "string" ? r : newTask(w, a, r);
+    }
+    case "place_blueprint":
+      return placeBlueprint(w, v, a.building, a.target);
+    case "build": {
+      const ok = (b: Building) => !b.complete;
+      let r: Route | string | undefined;
+      if (a.blueprint) {
+        r = resolveRoute(w, v, a.blueprint);
+        if (typeof r !== "string" && !(r.building && ok(r.building))) r = "That is not an unfinished building.";
+      } else r = routeToBuilding(w, v, ok) ?? "There are no unfinished buildings. Place a blueprint first.";
+      return typeof r === "string" ? r : newTask(w, a, r);
+    }
+    case "pray": {
+      const r = routeToBuilding(w, v, (b) => (b.type === "shrine" || b.type === "temple") && b.complete);
+      return r ? newTask(w, a, r) : "There is no shrine to pray at.";
+    }
+    case "offer": {
+      if (invCount(v.inventory, a.item) <= 0) return `You aren't carrying any ${a.item} to offer.`;
+      const r = routeToBuilding(w, v, (b) => (b.type === "shrine" || b.type === "temple") && b.complete);
+      return r ? newTask(w, a, r) : "There is no shrine.";
+    }
+    case "give": {
+      const o = villagerByName(w, a.villager);
+      if (!o) return `No living villager named "${a.villager}".`;
+      if (o.id === v.id) return "You can't give to yourself.";
+      if (invCount(v.inventory, a.item) <= 0) return `You aren't carrying any ${a.item}.`;
+      const r = routeToVillager(w, v, o);
+      return r ? newTask(w, a, r) : `Cannot reach ${o.name}.`;
+    }
+    case "wait": {
+      const t = newTask(w, a);
+      t.untilTick = w.tick + realSecondsToTicks(Math.max(1, Math.min(30, a.seconds || 5)));
+      return t;
+    }
+    default:
+      return `Unknown action.`;
+  }
+}
+
+function placeBlueprint(w: World, v: Villager, type: Building["type"], target: string): Task | string {
+  if (type === "shrine") return "There can be only one shrine.";
+  if (!BUILDINGS[type]) return `Unknown building "${type}".`;
+  const open = [...w.buildings.values()].filter((b) => !b.complete).length;
+  if (open >= MAX_OPEN_BLUEPRINTS) return `There are already ${open} unfinished buildings. Finish one first.`;
+  const p = resolvePoint(w, v, target || "here");
+  if (typeof p === "string") return p;
+  const spot = findSpot(w, type, p, 10);
+  if (!spot) return `No free space for a ${nice(type)} near there.`;
+  const b = addBuilding(w, type, spot.x, spot.y, false);
+  const msg = `Planned a ${nice(type)} at (${spot.x},${spot.y}); it needs ${invString(b.needs)}.`;
+  logEvent(w, "info", `${v.name} planned a ${nice(type)}.`, { pos: spot, villagerId: v.id });
+  const t = newTask(w, { type: "place_blueprint", building: type, target });
+  t.untilTick = w.tick; // completes on the next update
+  t.count = b.id;
+  remember(w, v, msg);
+  return t;
+}
+
+// ---------- Instant actions ----------
+
+function doInstant(w: World, v: Villager, a: Action): string | null {
+  switch (a.type) {
+    case "say": {
+      const cd = realSecondsToTicks(CONFIG.villager.sayCooldownSeconds) - (w.tick - v.lastSayTick);
+      if (cd > 0) return `You must wait ${Math.ceil(cd / 10)}s before speaking again.`;
+      const text = a.text.replace(/\s+/g, " ").trim().slice(0, CONFIG.villager.sayMaxChars);
+      if (!text) return "You said nothing.";
+      v.lastSayTick = w.tick;
+      remember(w, v, `You said: "${text}"`);
+      logEvent(w, "speech", text, { villagerId: v.id, pos: { ...v.pos } });
+      for (const o of w.villagers) {
+        if (!o.alive || o.id === v.id || o.asleep) continue;
+        if (dist(o.pos, v.pos) > CONFIG.villager.hearingRadius) continue;
+        remember(w, o, `${v.name} said: "${text}"`);
+        trigger(o, `${v.name} spoke near you.`);
+        for (const p of w.places) if (text.toLowerCase().includes(p.name.toLowerCase())) o.knownPlaces.add(p.name);
+      }
+      return null;
+    }
+    case "remember": {
+      const text = a.text.trim().slice(0, CONFIG.villager.rememberMaxChars);
+      if (!text) return "Nothing to remember.";
+      v.notes.push(text);
+      if (v.notes.length > CONFIG.villager.maxNotes) v.notes.shift();
+      return null;
+    }
+    case "name_place": {
+      const name = a.name.replace(/[^\p{L}\p{N}' -]/gu, "").trim().slice(0, 30);
+      if (name.length < 2) return "That name is too short.";
+      if (w.places.some((p) => p.name.toLowerCase() === name.toLowerCase())) return `"${name}" already names a place.`;
+      const pos = tileOf(v.pos);
+      w.places.push({ name, pos, namedBy: v.name });
+      v.knownPlaces.add(name);
+      remember(w, v, `You named this place "${name}".`);
+      logEvent(w, "info", `${v.name} named a place "${name}".`, { pos, villagerId: v.id });
+      for (const o of w.villagers) {
+        if (o.alive && o.id !== v.id && !o.asleep && dist(o.pos, v.pos) <= CONFIG.villager.hearingRadius) {
+          o.knownPlaces.add(name);
+          remember(w, o, `${v.name} named this place "${name}".`);
+        }
+      }
+      return null;
+    }
+    default:
+      return "not an instant action";
+  }
+}
+
+// ---------- Running tasks ----------
+
+type Step = "running" | { done: string } | { fail: string };
+
+export function updateTask(w: World, v: Villager, minutes: number) {
+  const t = v.task;
+  if (!t) return;
+  let res: Step;
+  if (t.phase === "walk") {
+    res = walk(w, v, t, minutes);
+    if (res === "running" && t.path.length === 0) t.phase = "work";
+    if (res !== "running") return finish(w, v, res);
+    if (t.phase === "walk") return;
+    res = arrive(w, v, t);
+    if (res !== "running") return finish(w, v, res);
+    return;
+  }
+  res = work(w, v, t, minutes);
+  if (res !== "running") finish(w, v, res);
+}
+
+function finish(w: World, v: Villager, r: { done: string } | { fail: string }) {
+  const t = v.task;
+  v.task = null;
+  if ("done" in r) {
+    remember(w, v, r.done);
+    trigger(v, `Finished: ${r.done}`);
+  } else failed(w, v, t ? t.label : "act", r.fail);
+}
+
+function walk(w: World, v: Villager, t: Task, minutes: number): Step {
+  // Follow a moving villager: re-path every 2 real seconds.
+  if (t.villagerId !== undefined && w.tick - t.repathTick > 20) {
+    t.repathTick = w.tick;
+    const o = w.villagers.find((x) => x.id === t.villagerId);
+    if (!o || !o.alive) return { fail: "they are gone." };
+    const r = routeToVillager(w, v, o);
+    if (!r) return { fail: `cannot reach ${o.name}.` };
+    t.path = r.path;
+  }
+  let budget = CONFIG.villager.speed * minutes;
+  while (budget > 0 && t.path.length > 0) {
+    const next = t.path[0]!;
+    if (!passable(w, next.x, next.y)) return { fail: "the way is blocked." };
+    const tx = next.x + 0.5, ty = next.y + 0.5;
+    const dx = tx - v.pos.x, dy = ty - v.pos.y;
+    const d = Math.hypot(dx, dy);
+    if (d <= budget) {
+      v.pos.x = tx;
+      v.pos.y = ty;
+      budget -= d;
+      t.path.shift();
+    } else {
+      v.pos.x += (dx / d) * budget;
+      v.pos.y += (dy / d) * budget;
+      budget = 0;
+    }
+  }
+  return "running";
+}
+
+/** Called once when the walk ends. May finish immediately. */
+function arrive(w: World, v: Villager, t: Task): Step {
+  const a = t.action;
+  const b = t.buildingId !== undefined ? w.buildings.get(t.buildingId) : undefined;
+  switch (a.type) {
+    case "move_to":
+      return { done: `Arrived at ${a.target}.` };
+    case "deposit": {
+      if (!b) return { fail: "the store is gone." };
+      const n = Math.min(a.qty > 0 ? a.qty : Infinity, invCount(v.inventory, a.item), storeSpace(b));
+      if (n <= 0) return { fail: `the ${nice(b.type)} is full.` };
+      invAdd(v.inventory, a.item, -n);
+      invAdd(b.stock, a.item, n);
+      return { done: `Deposited ${n} ${a.item} in the ${nice(b.type)} (it now holds ${invCount(b.stock, a.item)}).` };
+    }
+    case "take": {
+      if (!b) return { fail: "the store is gone." };
+      const n = Math.min(a.qty > 0 ? a.qty : Infinity, invCount(b.stock, a.item), space(v));
+      if (n <= 0) return { fail: `the ${nice(b.type)} has no ${a.item}.` };
+      invAdd(b.stock, a.item, -n);
+      invAdd(v.inventory, a.item, n);
+      return { done: `Took ${n} ${a.item} from the ${nice(b.type)} (${invCount(b.stock, a.item)} left).` };
+    }
+    case "sleep": {
+      if (b && b.type === "house" && freeBeds(b) > 0) {
+        b.sleepers.push(v.id);
+        v.bedId = b.id;
+      }
+      v.asleep = true;
+      return "running";
+    }
+    case "offer": {
+      const n = Math.min(a.qty > 0 ? a.qty : Infinity, invCount(v.inventory, a.item));
+      if (n <= 0) return { fail: `you have no ${a.item}.` };
+      invAdd(v.inventory, a.item, -n);
+      const gain = n * (CONFIG.work.pietyPerOffering[a.item] ?? 1);
+      v.piety = Math.min(100, v.piety + gain);
+      logEvent(w, "god", `${v.name} offered ${n} ${a.item} at the ${b ? nice(b.type) : "shrine"}.`, { villagerId: v.id, pos: { ...v.pos } });
+      return { done: `Offered ${n} ${a.item} to the god (piety ${Math.round(v.piety)}).` };
+    }
+    case "give": {
+      const o = w.villagers.find((x) => x.id === t.villagerId);
+      if (!o || !o.alive) return { fail: "they are gone." };
+      if (dist(o.pos, v.pos) > 2) {
+        t.phase = "walk";
+        t.repathTick = -1e9; // re-path now
+        return "running";
+      }
+      const n = Math.min(a.qty > 0 ? a.qty : Infinity, invCount(v.inventory, a.item), space(o));
+      if (n <= 0) return { fail: `${o.name}'s hands are full.` };
+      invAdd(v.inventory, a.item, -n);
+      invAdd(o.inventory, a.item, n);
+      remember(w, o, `${v.name} gave you ${n} ${a.item}.`);
+      trigger(o, `${v.name} gave you ${n} ${a.item}.`);
+      return { done: `Gave ${n} ${a.item} to ${o.name}.` };
+    }
+    case "build": {
+      if (!b) return { fail: "the building site is gone." };
+      if (b.complete) return { done: `The ${nice(b.type)} is already finished.` };
+      const delivered: string[] = [];
+      for (const [item, need] of Object.entries(b.needs) as [Item, number][]) {
+        const n = Math.min(need, invCount(v.inventory, item));
+        if (n > 0) {
+          invAdd(v.inventory, item, -n);
+          invAdd(b.needs, item, -n);
+          delivered.push(`${n} ${item}`);
+        }
+      }
+      if (invTotal(b.needs) > 0) {
+        const d = delivered.length ? `Delivered ${delivered.join(", ")}. ` : "";
+        return { done: `${d}The ${nice(b.type)} still needs ${invString(b.needs)} before work can start.` };
+      }
+      return "running";
+    }
+    default:
+      return "running";
+  }
+}
+
+function work(w: World, v: Villager, t: Task, minutes: number): Step {
+  const a = t.action;
+  const b = t.buildingId !== undefined ? w.buildings.get(t.buildingId) : undefined;
+  switch (a.type) {
+    case "gather": {
+      const tile = t.targetTile;
+      const kind = SOURCE_FOR[a.resource]!;
+      if (!tile || amountAt(w, tile.x, tile.y) <= 0 || featureAt(w, tile.x, tile.y) !== kind) {
+        // Source used up (maybe by someone else): look for another one nearby.
+        if (space(v) <= 0) return { done: `Gathered ${t.count} ${a.resource}; hands full.` };
+        const r = routeToSource(w, v, kind, 3000);
+        if (!r) return { done: `Gathered ${t.count} ${a.resource}; no more ${kind}s nearby.` };
+        t.path = r.path;
+        t.targetTile = r.targetTile;
+        t.phase = r.path.length ? "walk" : "work";
+        return "running";
+      }
+      t.progress += minutes;
+      const per = CONFIG.work.gatherMinutes[a.resource] ?? 5;
+      while (t.progress >= per) {
+        t.progress -= per;
+        const i = idx(w, tile.x, tile.y);
+        w.amount[i] = (w.amount[i] ?? 1) - 1;
+        invAdd(v.inventory, a.resource, 1);
+        t.count++;
+        if ((w.amount[i] ?? 0) <= 0) depleteSource(w, tile, kind);
+        if (space(v) <= 0) return { done: `Gathered ${t.count} ${a.resource}; hands full (${invString(v.inventory)}).` };
+        if (amountAt(w, tile.x, tile.y) <= 0) break;
+      }
+      return "running";
+    }
+    case "eat": {
+      t.progress += minutes;
+      while (t.progress >= CONFIG.work.eatMinutes) {
+        t.progress -= CONFIG.work.eatMinutes;
+        const fromInv = invCount(v.inventory, a.item) > 0;
+        const store = !fromInv && b && distToBuilding(v.pos, b) < 2.5 && invCount(b.stock, a.item) > 0 ? b : undefined;
+        if (!fromInv && !store) {
+          return t.count ? { done: `Ate ${t.count} ${a.item} (hunger ${Math.round(v.hunger)}).` } : { fail: `no ${a.item} left.` };
+        }
+        if (fromInv) invAdd(v.inventory, a.item, -1);
+        else invAdd(store!.stock, a.item, -1);
+        v.hunger = Math.min(100, v.hunger + (CONFIG.food[a.item] ?? 10));
+        t.count++;
+        if (v.hunger >= 95) return { done: `Ate ${t.count} ${a.item}; you are full (hunger ${Math.round(v.hunger)}).` };
+      }
+      return "running";
+    }
+    case "sleep":
+      // Needs code handles energy. Night sleep lasts until dawn; naps end when rested.
+      if (v.energy >= 100 && !isNight(w)) {
+        wake(w, v);
+        return { done: "Woke up fully rested." };
+      }
+      return "running";
+    case "plant": {
+      if (!b || b.crop?.stage !== "empty") return { fail: "the farm is no longer empty." };
+      t.progress += minutes;
+      if (t.progress >= CONFIG.work.plantMinutes) {
+        b.crop = { stage: "growing", progress: 0 };
+        return { done: `Planted grain; it will be ripe in about ${CONFIG.work.farmGrowDays} days.` };
+      }
+      return "running";
+    }
+    case "harvest": {
+      if (!b || b.crop?.stage !== "ripe") return { fail: "nothing ripe to harvest." };
+      t.progress += minutes;
+      if (t.progress < CONFIG.work.harvestMinutes) return "running";
+      const n = Math.min(invCount(b.stock, "grain"), space(v));
+      if (n <= 0) return { fail: "your hands are full." };
+      invAdd(b.stock, "grain", -n);
+      invAdd(v.inventory, "grain", n);
+      if (invCount(b.stock, "grain") <= 0) b.crop = { stage: "empty" };
+      const left = invCount(b.stock, "grain");
+      return { done: `Harvested ${n} grain${left ? ` (${left} still in the field)` : "; the field is empty and can be planted"}.` };
+    }
+    case "build": {
+      if (!b) return { fail: "the building site is gone." };
+      if (b.complete) return { done: `The ${nice(b.type)} is finished.` };
+      // Every builder subtracts their own work time, so helpers speed it up.
+      b.workLeft -= minutes;
+      if (b.workLeft <= 0) {
+        b.workLeft = 0;
+        b.complete = true;
+        logEvent(w, "built", `A ${nice(b.type)} was finished.`, { pos: { ...b.pos }, villagerId: v.id });
+        // Other helpers see b.complete on their next update and finish too.
+        return { done: `Finished building the ${nice(b.type)}.` };
+      }
+      return "running";
+    }
+    case "pray": {
+      const temple = b?.type === "temple" ? 2 : 1;
+      v.piety = Math.min(100, v.piety + (minutes / CONFIG.work.prayMinutesPerPiety) * temple);
+      t.progress += minutes;
+      if (t.progress >= 60 || v.piety >= 100) return { done: `Prayed for an hour (piety ${Math.round(v.piety)}).` };
+      return "running";
+    }
+    case "place_blueprint": {
+      const nb = w.buildings.get(t.count);
+      return { done: nb ? `The ${nice(nb.type)} blueprint is placed; it needs ${invString(nb.needs)}.` : "Blueprint placed." };
+    }
+    case "wait":
+      return w.tick >= (t.untilTick ?? 0) ? { done: "Finished waiting." } : "running";
+    default:
+      return { done: `${t.label} done.` };
+  }
+}
+
+function depleteSource(w: World, tile: Vec, kind: SourceKind) {
+  const i = idx(w, tile.x, tile.y);
+  if (kind === "tree") {
+    setFeature(w, tile.x, tile.y, "sapling");
+    w.regrow[i] = CONFIG.nodes.saplingGrowDays * MINUTES_PER_DAY;
+  } else if (kind === "bush") {
+    w.amount[i] = 0;
+    w.regrow[i] = CONFIG.nodes.bushRegrowDays * MINUTES_PER_DAY;
+  } else if (kind === "rock") {
+    setFeature(w, tile.x, tile.y, "none");
+  }
+}
+
+export function wake(w: World, v: Villager) {
+  if (v.bedId !== undefined) {
+    const b = w.buildings.get(v.bedId);
+    if (b) b.sleepers = b.sleepers.filter((id) => id !== v.id);
+    v.bedId = undefined;
+  }
+  v.asleep = false;
+  if (v.task?.action.type === "sleep") v.task = null;
+}
+
+/** Villager collapses where they stand (energy hit 0). */
+export function collapse(w: World, v: Villager) {
+  v.task = { ...newTask(w, { type: "sleep" }), phase: "work" };
+  v.asleep = true;
+  remember(w, v, "You collapsed from exhaustion and fell asleep on the ground.");
+  logEvent(w, "info", `${v.name} collapsed from exhaustion.`, { villagerId: v.id, pos: { ...v.pos } });
+}
+
+/** Count villagers currently working on a building (for the UI). */
+export function helpersOn(w: World, b: Building): number {
+  return w.villagers.filter((v) => v.alive && v.task?.action.type === "build" && v.task.buildingId === b.id).length;
+}

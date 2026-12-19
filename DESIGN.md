@@ -1,0 +1,396 @@
+# A Vengeful God — Design
+
+A 2D top-down medieval village sim. Small local language models control the villagers.
+They must survive, follow their preferred work, cooperate (or not), and try to please the
+player, who watches as a god with the power to smite and bless.
+
+All numbers below are **starting values**: they live in one config file and get tuned by playing.
+
+---
+
+## 1. Core principles
+
+- **The model decides; the code executes.** Villagers choose actions at the level of
+  "move to nearest tree", "gather wood", "eat bread". Code handles pathfinding and
+  animation. The model never steers tile by tile.
+- **No survival reflexes.** Villagers must *choose* to eat, sleep, flee fire, or fight
+  back. Villagers who forget to eat starve. Death is permanent.
+- **Time keeps going while villagers think.** A villager keeps doing its current action
+  until its next decision arrives. Slow thinking can kill.
+- **The world never labels meaning.** Nothing is "sacred" or "cursed" in game data.
+  Villagers invent their own explanations for the god's actions.
+- **One model size for everything.** The same small model handles decisions, reflection,
+  naming, and the shrine ritual. Models are swappable (any GGUF file).
+- **Fully local.** Nothing leaves the machine.
+
+---
+
+## 2. Time
+
+| Thing | Value |
+|---|---|
+| One in-game day | 120 s real time |
+| One in-game hour | 5 s real |
+| Simulation tick rate | 10 Hz (fixed step) |
+| Night | 21:00–05:00 (dark tint, wolves active) |
+
+Game time stops only when the game is paused (manual pause, or the shrine ritual pop-up).
+
+---
+
+## 3. World
+
+- Tile grid, about 128×128 to start. Procedurally generated from a seed: grass, forest,
+  rock outcrops, river/lake, berry patches, open fields.
+- A **shrine** already exists near the village centre at world start.
+- **View radius:** about 10 tiles (what a villager can see). **Hearing radius:** about 6 tiles.
+
+### Resources
+
+| Resource | Source | Notes |
+|---|---|---|
+| Wood | Trees | Trees can be felled; they regrow slowly as saplings |
+| Stone | Rock outcrops | Depletes; very slow regeneration |
+| Berries | Bushes | Regrow over days; eaten raw |
+| Grain | Farms | Plant → grows over ~2 days → harvest; drought harms it |
+| Meat | Hunted animals | Spoils after ~2 days unless stored in a granary |
+| Water | River, lake, well | Carried in buckets to fight fires (there is no thirst stat) |
+
+### Buildings
+
+| Building | Purpose | Approx. cost |
+|---|---|---|
+| House | Sleeps 2. Without a bed: villagers get cold, rest poorly and are exposed to wolves | 20 wood, 10 stone |
+| Log pile | Wood store | 5 wood |
+| Stone pile | Stone store | 5 wood |
+| Granary | Food store; slows spoilage | 15 wood, 5 stone |
+| Farm plot | Grows grain. Wild berries regrow too slowly to feed a growing village, so farms are essential | 8 wood, 4 stone |
+| Well | Water near the village | 10 stone |
+| Palisade segment | Blocks animals | 4 wood |
+| Shrine (exists) / Temple (upgrade) | Prayer and offerings; temple gives more piety | Temple: 30 stone, 20 wood |
+
+Construction works like this: place a blueprint, deliver materials, then do build work.
+Several villagers can contribute materials and work at the same time; each builder adds
+their own work, so two builders finish twice as fast. Blueprints show how many are helping.
+
+### Weather and hazards
+- **Clear:** the normal day.
+- **Rain:** puts out fires, waters crops, slows movement slightly.
+- **Storms:** heavy rain, wind, random natural lightning strikes.
+- **Drought:** crops wither, fire spreads faster.
+
+### Weather forecast (editable by the player)
+- The game keeps a **5-day forecast**. Each day has a weather type (clear / rain / storm /
+  drought) and a wind direction and strength. Weather can also change within a day, e.g.
+  "storm in the afternoon".
+- The natural weather generator rolls each new day onto the end of the forecast.
+- **The player can edit any upcoming day** in a forecast strip on screen (click a day,
+  pick its weather). Today can also be changed; the change takes effect after a short
+  transition (~1 in-game hour).
+- This replaces separate "rain", "storm" and "drought" powers: the god controls the
+  weather through the forecast.
+- **Villagers don't see the forecast.** They only see the current sky, plus a vague
+  "clouds gathering" hint in the hours before rain or a storm. If the god changes the
+  weather, villagers can reflect on it the same way as other divine acts, but only when
+  the change happens suddenly (an edit to today); edits to future days look natural.
+- **Fire:** spreads tile to tile across trees, grass and buildings. Speed depends on
+  wind and dryness. Put out by rain or by villagers throwing water.
+  Standing in fire causes heavy damage.
+
+### Animals
+| Animal | Behaviour |
+|---|---|
+| Deer, rabbits | Flee villagers; can be hunted for meat |
+| Boar | Attack if a villager comes too close; dangerous to hunt |
+| Wolves | Packs that come out at night; attack lone villagers; held off by palisades |
+
+---
+
+## 4. Villagers
+
+### Stats (shown in the inspect panel; visible to other villagers within view radius)
+| Stat | Range | Behaviour |
+|---|---|---|
+| Health | 0–100 | Lost through starvation, injury, fire and god powers. 0 = death |
+| Hunger | 0–100 (100 = full) | Drops ~60 per day. At 0, health drains (death after ~1 more day) |
+| Energy | 0–100 | Drops while awake. At 0 the villager collapses and sleeps where they are |
+| Warmth | 0–100 | Drops outside at night, faster in rain/storm/wind. Restored in a house, or outdoors in dry daylight. Below 30: health loss and poor sleep |
+| Piety | 0–100 | Raised by prayer, offerings, temple work. Slowly decays |
+| Inventory | ~10 item slots | What they're carrying |
+
+### Identity
+- **Name:** generated by the model. The starting 5 are named at world creation;
+  new villagers are named by their founders. Names must be unique.
+- **Colour:** a stable, distinct colour per villager, used for their name label,
+  speech bubble border, ritual chat text and inspect panel.
+- **Preference:** the work they *like* to do (e.g. "prefers woodcutting: likes the log
+  pile well stocked"). It is a preference, not a hard goal.
+- **Personality:** a short text description.
+
+### Priorities (stated in every prompt)
+1. **Survive:** eat, sleep, avoid danger.
+2. **Keep the village alive:** if something essential is being neglected, do it,
+   even if it isn't your preferred work. For example, a woodcutter who sees that the
+   food will run out in a day and nobody is farming should go and get food.
+3. **Your preferred work**, when the village's needs are covered.
+4. **Help the village prosper**, and please the god.
+
+To make gaps visible, every prompt includes a **village needs summary**: days of food
+left at the current population, beds vs. villagers, store levels, and **who is doing
+what right now** (e.g. "wood: Aldric; stone: nobody; food: nobody; building: Osric").
+The prompt never tells a villager to switch jobs; it decides for itself.
+
+### Starting villagers (5)
+| Preference | Likes to… |
+|---|---|
+| Woodcutting | Keep the log pile well stocked |
+| Masonry | Keep the stone pile well stocked |
+| Building | See a bed for every villager |
+| Farming/foraging | Keep the granary full |
+| Hunting/guarding | Hunt game and protect the village from animals |
+
+### Memory
+- **Recent events:** a rolling log (last ~10 items) of what they did, saw and heard.
+- **Notes:** a few short self-written memories (`remember` action).
+- **Beliefs about the god:** up to ~8 statements, each with a confidence and an optional
+  place. Created and revised only by reflection (section 7).
+- **Known places:** names they've given or heard, each tied to a location.
+
+---
+
+## 5. Actions (the model's choices)
+
+Each decision returns JSON (constrained by a grammar):
+
+```json
+{ "thought": "<= 100 chars", "action": { "type": "...", ...args } }
+```
+
+`thought` is shown in the inspect panel; it gives the small model a moment to reason.
+
+**Targets** can be written as: `nearest:<thing>`, `villager:<name>`, `place:<name>`,
+`building:<type>` (nearest of that type), or `dir:<N|NE|…>:<tiles>`.
+
+| Action | Arguments | Notes |
+|---|---|---|
+| `move_to` | target | Pathfinding by code |
+| `gather` | resource | Gathers from the nearest source in reach, or walks to it |
+| `deposit` | store, item, qty | |
+| `take` | store, item, qty | |
+| `eat` | item | Must be carrying food |
+| `sleep` | — | Better in an owned or free bed; continues until woken or energy is full |
+| `plant` / `harvest` | farm | |
+| `place_blueprint` | building, target | |
+| `build` | blueprint | Delivers carried materials and does build work |
+| `hunt` / `attack` | target animal | |
+| `flee` | from (hazard/animal/dir) | Moves away until safe or the next decision |
+| `fetch_water` / `douse` | target fire tile | |
+| `pray` | — | Must be at the shrine or temple |
+| `offer` | item, qty | Gives up resources at the shrine (destroyed) |
+| `say` | text ≤ 140 chars | Heard within 6 tiles; 30 s cooldown (real time) |
+| `give` | villager, item, qty | Must be adjacent |
+| `name_place` | name | Names the place where the villager stands (radius ~5) |
+| `remember` | text ≤ 100 chars | Adds a note |
+| `attend_ritual` | — | Go to the shrine for the morning ritual |
+| `wait` | seconds | |
+
+**Helping is a choice.** There is no help mechanic. Requests are made with `say`. The
+listener sees the request in their next prompt and decides for themselves whether to
+`give`, change task, or ignore it.
+
+**Invalid or impossible actions** (no tree nearby, missing item) fail immediately.
+The failure reason goes into the recent events log, and the villager thinks again.
+
+---
+
+## 6. Thinking and batching
+
+### When a villager thinks
+A villager starts a new decision when:
+- its current action completes or fails;
+- it is spoken to;
+- it is damaged, or a hazard/animal enters view;
+- a need crosses a threshold (hunger < 40, < 20; energy < 20; health dropped);
+- a god event happens within view;
+- 10 s real time pass with no decision (maximum wait).
+
+Each villager has at most one request in progress. New triggers while waiting are
+merged into the next prompt.
+
+### Scheduler
+- Requests are sent to `llama-server` (llama.cpp) running with N parallel slots
+  (tunable, start at 8–16), which batches them automatically.
+- Order is first in, first out: there is no danger priority, by design.
+- **Late decisions:** a decision is checked against the *current* world when it
+  arrives. If it's no longer valid, it fails like any invalid action.
+
+### Prompt layout (ordered so llama.cpp can reuse its cache)
+1. **Shared fixed text**, identical for every villager: world rules, god framing,
+   action list, output format.
+2. **Villager identity**, stable for each villager: name, personality, preference, beliefs, notes.
+3. **Current state**, different every time: time/weather, stats, inventory, what they see
+   (compact table), nearby villagers' stats and preferences, recent events and speech,
+   village needs summary (food days left, beds vs. population, stores, who is doing
+   what, average piety).
+
+### The god framing (in the shared fixed text)
+Villagers know they are watched by a god who can punish and reward. They don't know the
+god's rules. Pleasing the god helps them and the village thrive.
+
+---
+
+## 7. The god (the player)
+
+### Powers
+| Punishments | Blessings |
+|---|---|
+| Lightning (one target) | Bountiful harvest (crops grow instantly / big yield) |
+| Fire (starts a fire on a tile) | Healing light (heals a villager) |
+| Meteor (area damage and crater) | Golden glow (piety and morale boost) |
+| Famine (stored food rots, crops blight) | Gift (resources appear at the shrine) |
+
+**Weather** (rain, storms, drought) is controlled through the editable forecast (section 3).
+
+**Personal blessings** target one villager and cover every survival need, so the god can
+keep a villager alive entirely by hand:
+
+| Blessing | Effect |
+|---|---|
+| Nourish | Hunger to full |
+| Warmth | Warmth to full; no cold until the next dawn |
+| Rest | Energy to full |
+| Heal | Health to full |
+
+**Smiting animals counts as protection.** Lightning, fire or a meteor aimed at a wolf,
+boar or other animal is seen as the god protecting the village, not punishing it.
+Villagers who see it (especially anyone the animal was attacking) reflect on it as a blessing.
+Collateral damage still counts: a villager caught in the blast experiences a punishment.
+
+The player can also inspect anything, pause, and pan/zoom.
+
+### Reflection
+After any god action, a **reflection prompt** is sent to:
+- the target (if alive), and
+- every villager who **witnessed** it (within view radius).
+
+The reflection prompt includes what the target was doing over the last ~30 s
+(actions, location and nearby features, place names, carried items, recent speech,
+time of day). The model returns:
+
+```json
+{ "interpretation": "...", "belief": { "text": "...", "place": "<optional name>", "confidence": 0-1 },
+  "replaces": "<optional existing belief to revise>" }
+```
+
+Beliefs can then spread through conversation, as villagers explain their theories to
+each other. Listeners may adopt them through their own `remember` notes or later
+reflections. Different villagers can end up with conflicting beliefs.
+
+The same flow runs after a **denied** ritual (section 8) and after a failed ritual.
+
+---
+
+## 8. The shrine ritual (creating new villagers)
+
+1. **Window:** 05:00–09:00 in-game each morning (about 20 s real time).
+2. Villagers must choose `attend_ritual`. If **2 or more** are at the shrine within the
+   window, the **first two to arrive** become the founders. One ritual per day at most.
+3. **The game pauses** and a full-screen modal opens:
+   *"Aldric and Maren wish to bring a new soul into the village."*
+   - **Left side:** the ritual chat, streaming live, each founder's text in their colour.
+     No speech bubbles appear in the world.
+   - **Right side:** the current proposal (name, personality, preference), updated as they
+     revise it. **250-word limit** across the whole proposal, enforced by code.
+4. **Conversation rules:**
+   - Founders take turns. Each turn is a message (≤ 600 characters) plus an optional
+     revised proposal, or `agree`.
+   - **Limits:** at most 10 messages in total, and at most 90 s real time.
+   - Success: both founders `agree` to the same proposal version.
+   - Failure: the limits run out without agreement. The ritual fails and is shown as such.
+5. **Approve / Deny** become clickable once the founders agree.
+   - **Approve:** the new villager appears at the shrine with full needs and the agreed
+     name, personality and preference. A new colour is assigned.
+   - **Deny:** nothing is created. The founders get a "the god refused" event and reflect on it.
+6. The game resumes when the modal closes.
+
+Population cap: 50 (config).
+
+---
+
+## 9. Interface
+
+- **Map:** PixiJS canvas, tile sprites (free tileset to start), day/night tint,
+  rain/storm overlays, fire and lightning effects. Camera pans and zooms.
+- **Speech bubbles:** above the speaker, bordered in their colour, shown for
+  4 s + 50 ms × characters (140 chars ≈ 11 s).
+- **Name labels** in each villager's colour.
+- **Inspect panel** (click a villager): stats, inventory, preference, personality, current action,
+  last thought, beliefs, notes, recent events.
+- **Event log:** deaths, births, god acts, rituals, fires, attacks.
+- **God toolbar:** select a power, then click a target.
+- **Forecast strip:** the next 5 days, each with a weather icon and wind. Click a day to change it.
+- **Top-right metrics:**
+  - generated tokens/s
+  - prompt tokens/s
+  - queue depth
+  - average decision time
+
+  All are rolling averages over the last ~5 s, read from the timing data
+  `llama-server` returns with each response.
+- **Village summary:** population, stores, houses / capacity, average piety, day number.
+- **Extinction screen** when the last villager dies.
+
+---
+
+## 10. Tech stack
+
+All TypeScript, as npm workspaces.
+
+```
+packages/
+  shared/   shared types: world state, actions, network messages
+  sim/      pure deterministic simulation (no I/O). Fixed 10 Hz tick. World gen from seed,
+            needs, pathfinding (A*), fire, weather, animals, buildings. Unit-tested with Vitest,
+            can run headless with scripted villagers.
+  server/   Node: runs the sim in real time, brain scheduler, prompt builder,
+            llama-server client (JSON schema output, timing metrics), ritual orchestrator,
+            reflection, WebSocket stream to the client.
+  client/   Vite + PixiJS: rendering, UI panels, god toolbar, ritual modal, metrics.
+tools/
+  bench/    model benchmark: sends a sample villager prompt batch to llama-server, reports
+            tokens/s and valid-JSON rate, and saves sample decisions for review.
+```
+
+**Model runtime:** `llama-server` from llama.cpp, built for the RX 6700-series GPU with
+**Vulkan** and with **ROCm** (`HSA_OVERRIDE_GFX_VERSION=10.3.0`); keep whichever is faster.
+It runs with continuous batching and N parallel slots, and requests include a JSON schema.
+Models are GGUF files and swapped via config.
+
+**The server owns the game.** The client only renders snapshots/diffs and sends god actions,
+pause/resume and ritual approve/deny. Refreshing the browser doesn't affect the sim.
+
+---
+
+## 11. Build plan
+
+1. **Model benchmark + llama.cpp build:** compare a few 0.6–4B models on speed and
+   decision quality. Run in parallel with step 2.
+2. **Simulation core:** world gen, resources, needs, actions, pathfinding, scripted villagers.
+3. **Client:** rendering, inspect panel, speech bubbles (fake text), metrics HUD.
+4. **Brains:** scheduler, prompts, model-chosen actions, death by neglect.
+5. **Speech and cooperation:** `say`, `give`, hearing radius and cooldown.
+6. **Hazards:** weather, fire, animals, hunting and protection.
+7. **God layer:** powers, blessings, piety, offerings, reflection, beliefs, place naming.
+8. **Shrine ritual:** modal, founder conversation, approve/deny, population growth to 50.
+9. **Balancing:** need rates, costs, spawn rates, decision triggers, slot count.
+
+---
+
+## 12. Open tuning questions
+
+- Need decay rates versus how often villagers think. Starvation should be possible
+  but not inevitable.
+- Whether nearby villagers' full stats in the prompt cost too many tokens at 50 villagers
+  (maybe include only the 3–5 closest).
+- How villagers adopt beliefs they hear, versus beliefs they form themselves.
+- The parallel slot count against GPU memory (12 GB) and the size of the cached fixed text.
