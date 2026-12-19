@@ -269,7 +269,7 @@ Collateral damage still counts: a villager caught in the blast experiences a pun
 
 ### Speaking to villagers
 Click a villager, type a message and press **Send**. Only that villager hears it, as the
-voice of the god. Up to 500 characters; the last 3 messages are kept in a separate
+voice of the god. Up to 200 characters; the last 5 messages are kept in a separate
 "divine words" memory that doesn't scroll away. It doesn't interrupt them: it prompts a new
 decision, and they can choose `continue` to keep doing what they were doing. Others only
 learn of it if the villager tells them.

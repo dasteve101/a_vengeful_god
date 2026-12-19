@@ -176,6 +176,9 @@ describe("god speech", () => {
     expect(wantingDecision(w)).toContain(a);
     expect(b!.divineWords).toHaveLength(0);
     expect(b!.recent.some((m) => m.text.includes("trees"))).toBe(false);
+    for (let i = 1; i <= 6; i++) godSpeak(w, a!, `message ${i} ${"!".repeat(300)}`);
+    expect(a!.divineWords.map((m) => m.text.split(" ")[1])).toEqual(["2", "3", "4", "5", "6"]);
+    expect(a!.divineWords.every((m) => m.text.length === 200)).toBe(true);
     act(w, a!, { type: "continue" });
     expect(a!.task?.action.type).toBe("gather");
   });

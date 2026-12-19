@@ -49,8 +49,8 @@ export function bless(w: World, v: Villager, kind: PersonalBlessing): boolean {
   return true;
 }
 
-export const GOD_MESSAGE_MAX_CHARS = 500;
-const DIVINE_WORDS_KEPT = 3;
+export const GOD_MESSAGE_MAX_CHARS = 200;
+const DIVINE_WORDS_KEPT = 5;
 
 /**
  * The god speaks privately to one villager. It doesn't interrupt their task: it asks for a
