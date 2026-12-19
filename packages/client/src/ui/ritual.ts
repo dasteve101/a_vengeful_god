@@ -17,6 +17,8 @@ const WORK_LABEL: Record<string, string> = {
  */
 /** After the founders agree, the request is granted if the player neither approves nor denies. */
 const AUTO_APPROVE_MS = 30_000;
+/** A failed ritual's pop-up closes by itself after this long. */
+const AUTO_CLOSE_MS = 10_000;
 
 export class RitualModal {
   root = el("div", { attrs: { id: "ritual" } });
@@ -148,7 +150,15 @@ export class RitualModal {
         this.timer = setInterval(tick, 250);
         this.approveBtn.disabled = this.denyBtn.disabled = false;
       } else {
-        this.status.textContent = `They could not agree (${r.reason}). The ritual failed.`;
+        // Closes by itself after a while.
+        const until = performance.now() + AUTO_CLOSE_MS;
+        const tick = () => {
+          const left = Math.ceil((until - performance.now()) / 1000);
+          if (left <= 0) return finish("failed");
+          this.status.textContent = `They could not agree (${r.reason}). The ritual failed. (closing in ${left} s)`;
+        };
+        tick();
+        this.timer = setInterval(tick, 250);
         this.approveBtn.hidden = this.denyBtn.hidden = true;
         this.closeBtn.hidden = false;
       }

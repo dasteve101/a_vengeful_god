@@ -429,7 +429,8 @@ to argue for what they think the village needs. Near the end they are pushed to 
 The new person's description must be a portrait of at least 40 words. If they deadlock, each
 remembers it and resolves to try with someone else; the nudge won't pair them again for 3 days.
 5. **Approve / Deny** become clickable once they agree. If God says nothing for 30 s, the
-   request is granted (the pop-up counts down).
+   request is granted (the pop-up counts down). If they could not agree, the pop-up closes
+   by itself after 10 s.
    - **Approve:** the new villager appears beside the shrine, fed and rested, piety 40, with
      the agreed name, personality, work and abilities, knowing the places their founders
      know. The founders feel it as a blessing (and reflect); everyone else hears about it.
