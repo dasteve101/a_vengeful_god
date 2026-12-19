@@ -43,9 +43,12 @@ function updateNeeds(w: World, v: Villager, m: number) {
   const indoors = v.asleep && v.bedId !== undefined;
   const cold = v.warmth < n.coldThreshold;
 
-  // Hunger
-  v.hunger = Math.max(0, v.hunger - n.hungerPerDay * perDay);
-  if (v.hunger <= 0) damage(w, v, n.starvePerDay * perDay, "starvation");
+  // Hunger: 0 = full, 100 = starved to death.
+  v.hunger = Math.min(100, v.hunger + n.hungerPerDay * perDay);
+  if (v.hunger >= 100) {
+    die(w, v, "starvation");
+    return;
+  }
 
   // Warmth: lose heat outside at night or in rain/storm; regain indoors or in dry daylight.
   const blessed = v.warmUntilTick !== undefined && w.tick < v.warmUntilTick;
@@ -68,12 +71,15 @@ function updateNeeds(w: World, v: Villager, m: number) {
   }
 
   // Slow healing when fed and warm.
-  if (v.hunger > 30 && !cold && v.energy > 10) v.health = Math.min(100, v.health + n.healthRegenPerDay * perDay);
+  if (v.hunger < n.hungerHealsBelow && !cold && v.energy > 10) v.health = Math.min(100, v.health + n.healthRegenPerDay * perDay);
 
   v.piety = Math.max(0, v.piety - n.pietyDecayPerDay * perDay);
 
   // Alerts, so the brain gets a chance to react.
-  v.hungerAlert = alert(v, v.hunger, v.hungerAlert, n.hungerAlerts, (x) => `You are hungry (hunger ${x}).`);
+  // alert() works on falling "goodness" values, so hunger is passed as 100 - hunger.
+  v.hungerAlert = alert(v, 100 - v.hunger, v.hungerAlert, n.hungerAlerts.map((h) => 100 - h), (x) =>
+    100 - x >= 95 ? `You are starving and about to die (hunger ${100 - x}).` : `You are hungry (hunger ${100 - x}).`,
+  );
   v.energyAlert = alert(v, v.energy, v.energyAlert, n.energyAlerts, (x) => `You are tired (energy ${x}).`);
   v.warmthAlert = alert(v, v.warmth, v.warmthAlert, n.warmthAlerts, (x) => `You are cold (warmth ${x}).`);
 }

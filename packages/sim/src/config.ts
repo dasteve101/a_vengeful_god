@@ -38,9 +38,10 @@ export const CONFIG = {
   },
 
   needs: {
-    hungerPerDay: 60,
-    /** Health lost per day while hunger is 0. */
-    starvePerDay: 100,
+    /** Hunger runs 0 (full) to 100 (starved to death); it rises this much per day (~2.5 days to die). */
+    hungerPerDay: 40,
+    /** Health only regenerates below this hunger. */
+    hungerHealsBelow: 70,
     /** Energy lost per awake game minute (≈100 over 20h). */
     energyPerMinute: 100 / (20 * 60),
     /** Energy gained per sleeping minute in a bed (full in ~8h) / outside. */
@@ -48,8 +49,8 @@ export const CONFIG = {
     sleepOutsidePerMinute: 100 / (16 * 60),
     healthRegenPerDay: 15,
     pietyDecayPerDay: 5,
-    /** Hunger thresholds that trigger a decision. */
-    hungerAlerts: [40, 20, 5],
+    /** Hunger levels (rising) that trigger a decision. */
+    hungerAlerts: [60, 80, 95],
     energyAlerts: [25, 10],
     /** Warmth lost per game minute outside at night, by weather. */
     coldPerMinute: { clear: 100 / (10 * 60), drought: 100 / (12 * 60), rain: 100 / (6 * 60), storm: 100 / (4 * 60) } as Record<string, number>,

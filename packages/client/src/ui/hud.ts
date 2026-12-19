@@ -1,0 +1,178 @@
+import { WEATHER_KINDS, WIND_DIRS, type WeatherKind, type WindDir } from "@avg/shared";
+import { PERSONAL_BLESSINGS, clock, dayNumber, editForecast, villageSummary } from "@avg/sim";
+import type { App, Tool } from "../app.ts";
+import { el, fmt } from "./dom.ts";
+
+const WEATHER_ICON: Record<WeatherKind, string> = { clear: "☀️", rain: "🌧️", storm: "⛈️", drought: "🔥" };
+const TOOL_INFO: Record<Tool, { icon: string; label: string; key: string }> = {
+  inspect: { icon: "🔍", label: "Inspect", key: "1" },
+  nourish: { icon: "🍞", label: "Nourish", key: "2" },
+  warmth: { icon: "🔥", label: "Warmth", key: "3" },
+  rest: { icon: "💤", label: "Rest", key: "4" },
+  heal: { icon: "✚", label: "Heal", key: "5" },
+};
+
+export class StatusBar {
+  root = el("div", { class: "panel", attrs: { id: "status" } });
+  private clockEl = el("span", { class: "clock" });
+  private info = el("span");
+  private pauseBtn: HTMLButtonElement;
+  private app: App;
+  constructor(app: App) {
+    this.app = app;
+    this.pauseBtn = el("button", { text: "⏸", title: "Pause (Space)", on: { click: () => app.setPaused(!app.paused) } });
+    const newBtn = el("button", {
+      text: "⟳",
+      title: "New world",
+      on: {
+        click: () => {
+          const seed = prompt("Start a new world? The current village will be lost.\nSeed:", String(Math.floor(Math.random() * 1e6)));
+          if (seed !== null) app.newWorld(Number(seed) || 1);
+        },
+      },
+    });
+    this.root.append(this.pauseBtn, newBtn, this.clockEl, this.info);
+  }
+  update() {
+    const w = this.app.world;
+    const s = villageSummary(w);
+    this.clockEl.textContent = `Day ${dayNumber(w) + 1} · ${clock(w)}`;
+    const bedsWarn = s.beds < s.population ? " ⚠" : "";
+    const foodWarn = s.foodDays < 1.5 ? " ⚠" : "";
+    this.info.textContent =
+      `👥 ${s.population}   🛏 ${s.beds}${bedsWarn}   🌾 ${s.foodDays}d${foodWarn}   ` +
+      `🪵 ${s.stores.wood ?? 0}   🪨 ${s.stores.stone ?? 0}   🙏 ${s.avgPiety}`;
+    this.pauseBtn.textContent = this.app.paused ? "▶" : "⏸";
+  }
+}
+
+export class MetricsPanel {
+  root = el("div", { class: "panel", attrs: { id: "metrics" } });
+  private app: App;
+  constructor(app: App) {
+    this.app = app;
+  }
+  update() {
+    const m = this.app.scheduler.metrics();
+    const row = (k: string, v: string) => el("div", { class: "row" }, el("span", { text: k }), el("span", { text: v }));
+    this.root.replaceChildren(
+      el("div", { class: "brain", text: `Brain: ${m.brain}` }),
+      el("div", { class: "row" }, el("span", { text: "tokens/s" }), el("span", { class: "big", text: fmt(m.genTps) })),
+      row("prompt tok/s", fmt(m.promptTps)),
+      row("decisions/s", fmt(m.decisionsPerSec, 1)),
+      row("avg decision", m.avgDecisionMs ? `${fmt(m.avgDecisionMs / 1000, 1)} s` : "–"),
+      row("queue / in flight", `${m.queued} / ${m.inFlight}`),
+      ...(m.errors ? [row("errors", String(m.errors))] : []),
+    );
+  }
+}
+
+export class ForecastStrip {
+  root = el("div", { class: "panel", attrs: { id: "forecast" } });
+  menu = el("div", { class: "panel", attrs: { id: "forecast-menu" } });
+  private editing: number | null = null;
+  private app: App;
+  constructor(app: App) {
+    this.app = app;
+    document.addEventListener("pointerdown", (e) => {
+      if (!this.root.contains(e.target as Node) && !this.menu.contains(e.target as Node)) this.close();
+    });
+  }
+  close() {
+    this.editing = null;
+    this.menu.classList.remove("open");
+  }
+  update() {
+    const w = this.app.world;
+    const today = dayNumber(w);
+    this.root.replaceChildren(
+      ...w.weather.forecast.map((d) => {
+        const shown = d.day === today ? (w.weather.pending?.weather ?? w.weather.current) : d.weather;
+        const label = d.day === today ? "Today" : d.day === today + 1 ? "Tomorrow" : `Day ${d.day + 1}`;
+        return el(
+          "div",
+          {
+            class: `fday${d.day === today ? " today" : ""}${d.edited ? " edited" : ""}`,
+            title: `${label}: ${shown}, wind ${d.wind} ${Math.round(d.windStrength * 100)}%${d.edited ? " (edited by you)" : ""}\nClick to change.`,
+            on: { click: () => this.open(d.day) },
+          },
+          el("div", { class: "icon", text: WEATHER_ICON[shown] }),
+          el("div", { class: "lbl", text: label }),
+          el("div", { class: "lbl", text: `${d.wind} ${"·".repeat(1 + Math.round(d.windStrength * 2))}` }),
+        );
+      }),
+    );
+    if (this.editing !== null && !w.weather.forecast.some((d) => d.day === this.editing)) this.close();
+  }
+  private open(day: number) {
+    this.editing = day;
+    const w = this.app.world;
+    const f = w.weather.forecast.find((d) => d.day === day);
+    if (!f) return;
+    const isToday = day === dayNumber(w);
+    const set = (change: { weather?: WeatherKind; wind?: WindDir; windStrength?: number }) => {
+      editForecast(this.app.world, day, change);
+      this.update();
+      this.open(day);
+    };
+    this.menu.replaceChildren(
+      el("div", { text: isToday ? "Change today's weather (arrives within the hour; villagers may notice)" : `Weather for day ${day + 1}` }),
+      el(
+        "div",
+        { class: "opts" },
+        ...WEATHER_KINDS.map((k) =>
+          el("button", { class: f.weather === k ? "on" : "", text: `${WEATHER_ICON[k]} ${k}`, on: { click: () => set({ weather: k }) } }),
+        ),
+      ),
+      el(
+        "div",
+        { class: "opts" },
+        el("span", { class: "lbl", text: "Wind:" }),
+        ...WIND_DIRS.map((d) => el("button", { class: f.wind === d ? "on" : "", text: d, on: { click: () => set({ wind: d }) } })),
+      ),
+      el(
+        "div",
+        { class: "opts" },
+        el("span", { class: "lbl", text: "Strength:" }),
+        ...[0.1, 0.4, 0.7, 1].map((s, i) =>
+          el("button", {
+            class: Math.abs(f.windStrength - s) < 0.15 ? "on" : "",
+            text: ["calm", "breeze", "strong", "gale"][i]!,
+            on: { click: () => set({ windStrength: s }) },
+          }),
+        ),
+      ),
+    );
+    this.menu.classList.add("open");
+  }
+}
+
+export class Toolbar {
+  root = el("div", { class: "panel", attrs: { id: "toolbar" } });
+  private buttons = new Map<Tool, HTMLButtonElement>();
+  private app: App;
+  constructor(app: App) {
+    this.app = app;
+    const tools: Tool[] = ["inspect", ...PERSONAL_BLESSINGS];
+    for (const t of tools) {
+      const info = TOOL_INFO[t];
+      const b = el("button", {
+        text: `${info.icon} ${info.label}`,
+        title: t === "inspect" ? `Click things to inspect them (${info.key})` : `Blessing: click a villager to ${t} them (${info.key})`,
+        on: { click: () => app.setTool(app.tool === t ? "inspect" : t) },
+      });
+      this.buttons.set(t, b);
+      if (t === "nourish") this.root.append(el("span", { class: "group", text: "Bless:" }));
+      this.root.append(b);
+    }
+    this.root.append(el("span", { class: "group", text: "Smite: coming soon" }));
+    addEventListener("keydown", (e) => {
+      if ((e.target as HTMLElement).closest("textarea, input")) return;
+      const t = tools.find((x) => TOOL_INFO[x].key === e.key);
+      if (t) app.setTool(t);
+    });
+  }
+  update() {
+    for (const [t, b] of this.buttons) b.classList.toggle("on", this.app.tool === t);
+  }
+}

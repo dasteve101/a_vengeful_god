@@ -13,6 +13,7 @@
   "include": [
     "packages/shared/src",
     "packages/sim/src",
+    "packages/brain/src",
     "packages/sim/test",
     "tools/bench/src",
     "packages/client/src"

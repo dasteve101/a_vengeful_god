@@ -13,7 +13,7 @@ served by [llama.cpp](https://github.com/ggml-org/llama.cpp) running on your own
 
 - [x] Model benchmark (llama.cpp, Vulkan)
 - [x] Simulation core (world, needs, actions, pathfinding, weather forecast, blessings)
-- [ ] Browser client
+- [x] Browser client (map, inspect, god speech, blessings, editable forecast, bubbles, saving)
 - [ ] Model-driven villagers
 - [ ] Speech and cooperation
 - [ ] Fire, animals, hazards
@@ -31,6 +31,9 @@ npm test                                   # sim unit tests
 npm run typecheck
 node packages/sim/src/headless.ts 6 42     # run 6 days with scripted villagers, seed 42
 ```
+
+URL options: `?seed=N` starts a fresh world from a seed, `?new` forces a new random world,
+`?speed=N` runs the world N times faster (for testing). Otherwise the saved village is resumed.
 
 ### Local model server
 

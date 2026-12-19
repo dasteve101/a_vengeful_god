@@ -4,18 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>A Vengeful God</title>
-    <style>
-      html, body { margin: 0; height: 100%; background: #111; color: #ddd; font: 14px system-ui, sans-serif; overflow: hidden; }
-      canvas { display: block; image-rendering: pixelated; }
-      #hud { position: fixed; top: 8px; left: 8px; background: #000a; padding: 6px 10px; border-radius: 6px; }
-      #note { position: fixed; bottom: 8px; left: 8px; background: #000a; padding: 6px 10px; border-radius: 6px; opacity: .8; }
-    </style>
   </head>
   <body>
     <canvas id="map"></canvas>
-    <div id="hud"></div>
-    <div id="note">Early preview: scripted villagers, no language models yet. Drag to pan, scroll to zoom.</div>
-    <script>addEventListener("error", e => document.getElementById("note").textContent = "ERROR: " + e.message + " @ " + e.filename + ":" + e.lineno);</script>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

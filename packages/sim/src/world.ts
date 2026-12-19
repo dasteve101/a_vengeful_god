@@ -107,6 +107,7 @@ export interface World {
   /** Village centre (the shrine). */
   center: Vec;
   nextId: number;
+  eventSeq: number;
 }
 
 // ---------- Grid helpers ----------
@@ -261,7 +262,7 @@ export function addBuilding(w: World, type: BuildingType, x: number, y: number, 
 const MAX_EVENTS = 1000;
 
 export function logEvent(w: World, kind: WorldEventKind, text: string, extra: Partial<WorldEvent> = {}) {
-  w.events.push({ tick: w.tick, kind, text, ...extra });
+  w.events.push({ seq: w.eventSeq++, tick: w.tick, kind, text, ...extra });
   if (w.events.length > MAX_EVENTS) w.events.splice(0, w.events.length - MAX_EVENTS);
 }
 
@@ -300,7 +301,7 @@ export function newVillager(
     pos: { x: pos.x + 0.5, y: pos.y + 0.5 },
     alive: true,
     health: 100,
-    hunger: 80,
+    hunger: 20,
     energy: 90,
     warmth: 100,
     piety: 20,
@@ -371,5 +372,6 @@ export function createEmptyWorld(seed: number, width: number, height: number, we
     events: [],
     center: { x: 0, y: 0 },
     nextId: 1,
+    eventSeq: 0,
   };
 }

@@ -112,7 +112,7 @@ their own work, so two builders finish twice as fast. Blueprints show how many a
 | Stat | Range | Behaviour |
 |---|---|---|
 | Health | 0–100 | Lost through starvation, injury, fire and god powers. 0 = death |
-| Hunger | 0–100 (100 = full) | Drops ~60 per day. At 0, health drains (death after ~1 more day) |
+| Hunger | 0–100 (0 = full, 100 = starved to death) | Rises ~40 per day, so death about 2.5 days after a full meal. Eating lowers it. Health only regenerates below 70 |
 | Energy | 0–100 | Drops while awake. At 0 the villager collapses and sleeps where they are |
 | Warmth | 0–100 | Drops outside at night, faster in rain/storm/wind. Restored in a house, or outdoors in dry daylight. Below 30: health loss and poor sleep |
 | Piety | 0–100 | Raised by prayer, offerings, temple work. Slowly decays |
@@ -211,7 +211,7 @@ A villager starts a new decision when:
 - its current action completes or fails;
 - it is spoken to;
 - it is damaged, or a hazard/animal enters view;
-- a need crosses a threshold (hunger < 40, < 20; energy < 20; health dropped);
+- a need crosses a threshold (hunger above 60, 80, 95; energy below 25, 10; warmth below 40, 20);
 - a god event happens within view;
 - 10 s real time pass with no decision (maximum wait).
 
@@ -257,7 +257,7 @@ keep a villager alive entirely by hand:
 
 | Blessing | Effect |
 |---|---|
-| Nourish | Hunger to full |
+| Nourish | Hunger to 0 (full) |
 | Warmth | Warmth to full; no cold until the next dawn |
 | Rest | Energy to full |
 | Heal | Health to full |

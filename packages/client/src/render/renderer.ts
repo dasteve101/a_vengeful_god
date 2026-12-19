@@ -1,0 +1,392 @@
+import type { Vec } from "@avg/shared";
+import { BUILDINGS, amountAt, featureAt, minuteOfDay, terrainAt, type Villager, type World } from "@avg/sim";
+import { T, buildingSprite, drawFeature, drawGround } from "./sprites.ts";
+
+export interface Camera {
+  /** Centre of view, in tiles. */
+  x: number;
+  y: number;
+  /** CSS pixels per tile. */
+  zoom: number;
+}
+
+export interface Bubble {
+  villagerId: number;
+  text: string;
+  color: string;
+  until: number;
+}
+
+export interface Effect {
+  kind: "nourish" | "warmth" | "rest" | "heal";
+  pos: Vec;
+  villagerId?: number;
+  start: number;
+  dur: number;
+}
+
+const EFFECT_COLOR: Record<Effect["kind"], string> = {
+  nourish: "255, 210, 90",
+  warmth: "255, 140, 60",
+  rest: "140, 180, 255",
+  heal: "140, 255, 160",
+};
+
+/** How dark the night is, 0..1, with dusk 19–21 and dawn 5–7. */
+export function darkness(minute: number): number {
+  const h = minute / 60;
+  if (h >= 21 || h < 5) return 1;
+  if (h >= 19) return (h - 19) / 2;
+  if (h < 7) return 1 - (h - 5) / 2;
+  return 0;
+}
+
+export class Renderer {
+  private ctx: CanvasRenderingContext2D;
+  private terrain: HTMLCanvasElement;
+  private tctx: CanvasRenderingContext2D;
+  /** Per-tile signature of what was drawn, to redraw only changed tiles. */
+  private drawnSig: Int16Array;
+  private rain: { x: number; y: number; s: number }[] = [];
+  bubbles: Bubble[] = [];
+  effects: Effect[] = [];
+
+  private canvas: HTMLCanvasElement;
+  private world: World;
+
+  constructor(canvas: HTMLCanvasElement, world: World) {
+    this.canvas = canvas;
+    this.world = world;
+    this.ctx = canvas.getContext("2d")!;
+    this.terrain = document.createElement("canvas");
+    this.terrain.width = world.width * T;
+    this.terrain.height = world.height * T;
+    this.tctx = this.terrain.getContext("2d")!;
+    this.drawnSig = new Int16Array(world.width * world.height).fill(-1);
+    this.updateTerrain();
+  }
+
+  setWorld(w: World) {
+    this.world = w;
+    this.drawnSig.fill(-1);
+    this.bubbles = [];
+    this.effects = [];
+    this.updateTerrain();
+  }
+
+  private sig(x: number, y: number): number {
+    const w = this.world;
+    const i = y * w.width + x;
+    const berries = featureAt(w, x, y) === "bush" && amountAt(w, x, y) > 0 ? 1 : 0;
+    return (w.terrain[i]! << 8) | (w.feature[i]! << 1) | berries;
+  }
+
+  /** Redraw tiles whose terrain/feature changed since last time. */
+  updateTerrain() {
+    const w = this.world;
+    const c = this.tctx;
+    for (let y = 0; y < w.height; y++) {
+      for (let x = 0; x < w.width; x++) {
+        const s = this.sig(x, y);
+        const i = y * w.width + x;
+        if (this.drawnSig[i] === s) continue;
+        this.drawnSig[i] = s;
+        drawGround(c, x * T, y * T, terrainAt(w, x, y), x, y);
+        const f = featureAt(w, x, y);
+        if (f !== "none") drawFeature(c, x * T, y * T, f, amountAt(w, x, y), x, y);
+      }
+    }
+  }
+
+  screenToWorld(cam: Camera, sx: number, sy: number): Vec {
+    const W = this.canvas.clientWidth, H = this.canvas.clientHeight;
+    return { x: (sx - W / 2) / cam.zoom + cam.x, y: (sy - H / 2) / cam.zoom + cam.y };
+  }
+
+  worldToScreen(cam: Camera, p: Vec): Vec {
+    const W = this.canvas.clientWidth, H = this.canvas.clientHeight;
+    return { x: (p.x - cam.x) * cam.zoom + W / 2, y: (p.y - cam.y) * cam.zoom + H / 2 };
+  }
+
+  draw(cam: Camera, now: number, selectedId: number | undefined, hover: Vec | undefined) {
+    const w = this.world;
+    const ctx = this.ctx;
+    const dpr = devicePixelRatio || 1;
+    const W = this.canvas.clientWidth, H = this.canvas.clientHeight;
+    const k = (cam.zoom / T) * dpr;
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = "#0d0f12";
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+    // World space (sprite pixels).
+    ctx.setTransform(k, 0, 0, k, (W / 2 - cam.x * cam.zoom) * dpr, (H / 2 - cam.y * cam.zoom) * dpr);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(this.terrain, 0, 0);
+
+    for (const b of w.buildings.values()) {
+      const x = b.pos.x * T, y = b.pos.y * T;
+      if (b.complete) {
+        ctx.drawImage(buildingSprite(b), x, y);
+        continue;
+      }
+      // Blueprint: ghost sprite, dashed outline, progress bar.
+      ctx.globalAlpha = 0.35;
+      ctx.drawImage(buildingSprite(b), x, y);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = "#e8e2c8";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 2]);
+      ctx.strokeRect(x + 0.5, y + 0.5, b.w * T - 1, b.h * T - 1);
+      ctx.setLineDash([]);
+      const spec = BUILDINGS[b.type];
+      const total = Object.values(spec.cost).reduce((a, n) => a + (n ?? 0), 0);
+      const left = Object.values(b.needs).reduce((a, n) => a + (n ?? 0), 0);
+      const frac = 0.5 * (total ? 1 - left / total : 1) + 0.5 * (spec.work ? 1 - b.workLeft / spec.work : 1);
+      ctx.fillStyle = "#222";
+      ctx.fillRect(x + 1, y + b.h * T - 3, b.w * T - 2, 2);
+      ctx.fillStyle = "#e6c35c";
+      ctx.fillRect(x + 1, y + b.h * T - 3, (b.w * T - 2) * frac, 2);
+    }
+
+    // Villagers.
+    for (const v of w.villagers) {
+      if (!v.alive) {
+        this.drawGrave(ctx, v);
+        continue;
+      }
+      if (v.asleep && v.bedId !== undefined) continue; // inside a house
+      this.drawVillager(ctx, v, now, v.id === selectedId);
+    }
+
+    // Effects (blessings).
+    this.effects = this.effects.filter((e) => now - e.start < e.dur);
+    for (const e of this.effects) {
+      const v = e.villagerId !== undefined ? w.villagers.find((x) => x.id === e.villagerId) : undefined;
+      const p = v ? v.pos : e.pos;
+      const t = (now - e.start) / e.dur;
+      const r = (0.6 + t * 1.6) * T;
+      const g = ctx.createRadialGradient(p.x * T, p.y * T, 0, p.x * T, p.y * T, r);
+      const col = EFFECT_COLOR[e.kind];
+      g.addColorStop(0, `rgba(${col}, ${0.8 * (1 - t)})`);
+      g.addColorStop(1, `rgba(${col}, 0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(p.x * T, p.y * T, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (hover) {
+      ctx.strokeStyle = "rgba(255,255,255,0.35)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(Math.floor(hover.x) * T + 0.5, Math.floor(hover.y) * T + 0.5, T - 1, T - 1);
+    }
+
+    // Screen space (CSS pixels).
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.drawWeather(ctx, W, H);
+    const dark = darkness(minuteOfDay(w));
+    if (dark > 0) {
+      ctx.fillStyle = `rgba(12, 18, 52, ${0.5 * dark})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+    this.drawLabels(ctx, cam, now, selectedId);
+    this.drawBubbles(ctx, cam, now);
+  }
+
+  private drawVillager(ctx: CanvasRenderingContext2D, v: Villager, now: number, selected: boolean) {
+    const x = v.pos.x * T, y = v.pos.y * T;
+    const walking = v.task?.phase === "walk" && (v.task.path.length ?? 0) > 0;
+    const bob = walking ? Math.sin(now / 90 + v.id) * 0.8 : 0;
+    if (selected) {
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(x, y + 4, 7, 3.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(0,0,0,0.3)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + 4, 5, 2.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (v.asleep) {
+      // Lying on the ground.
+      ctx.fillStyle = v.color;
+      ctx.fillRect(x - 6, y - 2, 9, 5);
+      ctx.fillStyle = "#e9c39b";
+      ctx.beginPath();
+      ctx.arc(x + 4.5, y + 0.5, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+    ctx.fillStyle = v.color;
+    ctx.strokeStyle = "rgba(0,0,0,0.6)";
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.ellipse(x, y + bob, 4.5, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#e9c39b";
+    ctx.beginPath();
+    ctx.arc(x, y - 4 + bob, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Carrying something: a small bundle.
+    const carried = Object.entries(v.inventory).find(([, n]) => (n ?? 0) > 0)?.[0];
+    if (carried) {
+      ctx.fillStyle = { wood: "#8b5a2b", stone: "#9a9aa0", berries: "#c2304f", grain: "#e0b83c", meat: "#b5523b" }[carried] ?? "#fff";
+      ctx.fillRect(x + 3, y - 1 + bob, 4, 4);
+    }
+  }
+
+  private drawGrave(ctx: CanvasRenderingContext2D, v: Villager) {
+    const x = v.pos.x * T, y = v.pos.y * T;
+    ctx.fillStyle = "#77736a";
+    ctx.fillRect(x - 3, y - 5, 6, 8);
+    ctx.fillStyle = "#5b5850";
+    ctx.fillRect(x - 1, y - 4, 2, 5);
+    ctx.fillRect(x - 3, y - 2, 6, 1.5);
+  }
+
+  private drawLabels(ctx: CanvasRenderingContext2D, cam: Camera, now: number, selectedId: number | undefined) {
+    const w = this.world;
+    const showNames = cam.zoom >= 14;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    for (const v of w.villagers) {
+      if (!v.alive) continue;
+      const indoors = v.asleep && v.bedId !== undefined;
+      if (indoors) continue;
+      const s = this.worldToScreen(cam, v.pos);
+      const top = s.y - cam.zoom * 0.6;
+      if (showNames || v.id === selectedId) {
+        ctx.font = "600 11px system-ui, sans-serif";
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "rgba(0,0,0,0.75)";
+        ctx.strokeText(v.name, s.x, top);
+        ctx.fillStyle = v.color;
+        ctx.fillText(v.name, s.x, top);
+      }
+      if (v.asleep) {
+        ctx.font = "italic 11px system-ui";
+        ctx.fillStyle = "#cfe0ff";
+        ctx.fillText("z".repeat(1 + (Math.floor(now / 500) % 3)), s.x + cam.zoom * 0.5, top - (showNames ? 10 : 0));
+      }
+    }
+    // Sleepers inside houses.
+    for (const b of w.buildings.values()) {
+      if (b.type !== "house" || b.sleepers.length === 0) continue;
+      const s = this.worldToScreen(cam, { x: b.pos.x + b.w / 2, y: b.pos.y });
+      ctx.font = "italic 11px system-ui";
+      ctx.fillStyle = "#cfe0ff";
+      ctx.fillText(`${"z".repeat(1 + (Math.floor(now / 500) % 3))} ${b.sleepers.length}`, s.x, s.y);
+    }
+  }
+
+  private drawBubbles(ctx: CanvasRenderingContext2D, cam: Camera, now: number) {
+    this.bubbles = this.bubbles.filter((b) => b.until > now);
+    ctx.font = "12px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    const lh = 15;
+    // Lay out first, then nudge overlapping bubbles upwards so every one stays readable.
+    const laid: { b: Bubble; lines: string[]; x: number; y: number; w: number; h: number; ax: number; ay: number }[] = [];
+    for (const b of this.bubbles) {
+      const v = this.world.villagers.find((x) => x.id === b.villagerId);
+      if (!v) continue;
+      const lines = wrap(ctx, b.text, 190);
+      const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 14;
+      const h = lines.length * lh + 10;
+      const s = this.worldToScreen(cam, v.pos);
+      const ay = s.y - cam.zoom * 0.9 - 6;
+      laid.push({ b, lines, x: Math.round(s.x - w / 2), y: Math.round(ay - h - 8), w, h, ax: s.x, ay });
+    }
+    laid.sort((a, b) => b.y - a.y);
+    for (let i = 0; i < laid.length; i++) {
+      const me = laid[i]!;
+      for (let guard = 0; guard < 20; guard++) {
+        const hit = laid.slice(0, i).find((o) => me.x < o.x + o.w + 4 && o.x < me.x + me.w + 4 && me.y < o.y + o.h + 4 && o.y < me.y + me.h + 4);
+        if (!hit) break;
+        me.y = hit.y - me.h - 6;
+      }
+    }
+    // Tails first, then bodies on top, so tails never cross another bubble's text.
+    for (const { b, y, h, ax, ay } of laid) {
+      ctx.globalAlpha = Math.min(1, (b.until - now) / 400);
+      ctx.fillStyle = "rgba(250, 246, 235, 0.96)";
+      ctx.strokeStyle = b.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ax - 4, y + h - 1);
+      ctx.lineTo(ax, ay);
+      ctx.lineTo(ax + 4, y + h - 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    for (const { b, lines, x, y, w, h } of laid) {
+      ctx.globalAlpha = Math.min(1, (b.until - now) / 400);
+      ctx.fillStyle = "rgba(250, 246, 235, 0.98)";
+      ctx.strokeStyle = b.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 7);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#1d1b16";
+      lines.forEach((l, i) => ctx.fillText(l, x + 7, y + 5 + i * lh));
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  private drawWeather(ctx: CanvasRenderingContext2D, W: number, H: number) {
+    const wx = this.world.weather.current;
+    if (wx === "drought") {
+      ctx.fillStyle = "rgba(255, 170, 60, 0.12)";
+      ctx.fillRect(0, 0, W, H);
+      return;
+    }
+    if (wx !== "rain" && wx !== "storm") {
+      this.rain = [];
+      return;
+    }
+    const want = wx === "storm" ? 420 : 180;
+    while (this.rain.length < want) this.rain.push({ x: Math.random() * W, y: Math.random() * H, s: 0.7 + Math.random() * 0.6 });
+    this.rain.length = want;
+    if (wx === "storm") {
+      ctx.fillStyle = "rgba(20, 24, 40, 0.28)";
+      ctx.fillRect(0, 0, W, H);
+    }
+    const slant = wx === "storm" ? 5 : 2;
+    ctx.strokeStyle = "rgba(190, 210, 255, 0.45)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const d of this.rain) {
+      d.y += 14 * d.s;
+      d.x += slant * d.s;
+      if (d.y > H) {
+        d.y = -10;
+        d.x = Math.random() * W;
+      }
+      if (d.x > W) d.x -= W;
+      ctx.moveTo(d.x, d.y);
+      ctx.lineTo(d.x - slant * 1.5, d.y - 10 * d.s);
+    }
+    ctx.stroke();
+  }
+}
+
+function wrap(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {
+  const words = text.split(" ");
+  const lines: string[] = [];
+  let cur = "";
+  for (const word of words) {
+    const t = cur ? `${cur} ${word}` : word;
+    if (ctx.measureText(t).width > max && cur) {
+      lines.push(cur);
+      cur = word;
+    } else cur = t;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}

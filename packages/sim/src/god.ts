@@ -24,7 +24,7 @@ export function bless(w: World, v: Villager, kind: PersonalBlessing): boolean {
   if (!v.alive) return false;
   switch (kind) {
     case "nourish":
-      v.hunger = 100;
+      v.hunger = 0;
       break;
     case "warmth":
       v.warmth = 100;

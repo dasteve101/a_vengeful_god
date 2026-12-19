@@ -6,6 +6,8 @@ import {
   applyDecision,
   bless,
   godSpeak,
+  loadWorld,
+  saveWorld,
   dayNumber,
   editForecast,
   findPath,
@@ -69,7 +71,7 @@ describe("needs", () => {
       for (let i = 0; i < TICKS_PER_DAY; i++) {
         idleAll(w);
         stepWorld(w);
-        if (v.hunger < 30) bless(w, v, "nourish");
+        if (v.hunger > 70) bless(w, v, "nourish");
         if (v.warmth < 40) bless(w, v, "warmth");
         if (v.energy < 20) bless(w, v, "rest");
         if (v.health < 50) bless(w, v, "heal");
@@ -215,5 +217,19 @@ describe("weather forecast", () => {
     editForecast(w, 2, { weather: "drought" });
     runIdle(w, TICKS_PER_DAY * 2 + 100);
     expect(w.weather.current).toBe("drought");
+  });
+});
+
+describe("save and load", () => {
+  it("round-trips and continues identically", () => {
+    const w = generateWorld(11);
+    runIdle(w, 500);
+    const copy = loadWorld(saveWorld(w));
+    expect(copy.buildings.get(1)).toEqual(w.buildings.get(1));
+    expect(copy.villagers[0]!.knownPlaces).toBeInstanceOf(Set);
+    runIdle(w, 300);
+    runIdle(copy, 300);
+    expect(copy.villagers.map((v) => v.pos)).toEqual(w.villagers.map((v) => v.pos));
+    expect(copy.rng.next()).toBe(w.rng.next());
   });
 });

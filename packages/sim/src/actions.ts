@@ -474,9 +474,9 @@ function work(w: World, v: Villager, t: Task, minutes: number): Step {
         }
         if (fromInv) invAdd(v.inventory, a.item, -1);
         else invAdd(store!.stock, a.item, -1);
-        v.hunger = Math.min(100, v.hunger + (CONFIG.food[a.item] ?? 10));
+        v.hunger = Math.max(0, v.hunger - (CONFIG.food[a.item] ?? 10));
         t.count++;
-        if (v.hunger >= 95) return { done: `Ate ${t.count} ${a.item}; you are full (hunger ${Math.round(v.hunger)}).` };
+        if (v.hunger <= 5) return { done: `Ate ${t.count} ${a.item}; you are full (hunger ${Math.round(v.hunger)}).` };
       }
       return "running";
     }

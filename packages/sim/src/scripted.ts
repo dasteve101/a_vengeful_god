@@ -13,8 +13,14 @@ export function scriptedDecide(o: Observation, role: string): Decision {
   const v = o.village;
   const food: FoodItem | undefined = (["meat", "grain", "berries"] as const).find((f) => carrying(f) > 0);
 
+  // Occasionally say something about the village's needs (so speech can be seen without a model).
+  if (s.saySecondsLeft === 0 && o.villagers.length > 0 && o.triggers.some((t) => t.startsWith("Finished"))) {
+    const line = remark(o);
+    if (line) return d("Telling the others.", { type: "say", text: line });
+  }
+
   // Survival first.
-  if (s.hunger < 35) {
+  if (s.hunger > 65) {
     if (food) return d("I'm hungry, eating what I carry.", { type: "eat", item: food });
     const stored = (["grain", "berries", "meat"] as const).find((f) => invCount(v.stores, f) > 0);
     if (stored) return d("I'm hungry, going to eat at the granary.", { type: "eat", item: stored });
@@ -92,4 +98,14 @@ export function scriptedDecide(o: Observation, role: string): Decision {
       if (carrying("berries") >= 6) return d("Storing berries.", { type: "deposit", item: "berries", qty: 0 });
       return d("Foraging.", { type: "gather", resource: "berries" });
   }
+}
+
+function remark(o: Observation): string | undefined {
+  const v = o.village;
+  const near = o.villagers[0]?.name;
+  if (v.foodDays < 1.5) return `${near}, the granary is nearly empty. We need berries or a harvest soon!`;
+  if (v.beds < v.population) return `There are ${v.population} of us and only ${v.beds} beds. Help build a house?`;
+  if (o.self.hunger > 60) return "My stomach is growling. I should eat soon.";
+  if (o.self.piety < 15) return "I haven't prayed in a while. I hope the god isn't angry.";
+  return undefined;
 }

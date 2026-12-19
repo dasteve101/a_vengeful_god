@@ -189,6 +189,8 @@ export type WorldEventKind =
   | "info";
 
 export interface WorldEvent {
+  /** Increasing sequence number, so consumers can tell which events are new. */
+  seq: number;
   tick: number;
   kind: WorldEventKind;
   text: string;
