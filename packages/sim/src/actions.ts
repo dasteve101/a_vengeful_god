@@ -42,6 +42,8 @@ const INSTANT = new Set<Action["type"]>(["say", "remember", "name_place"]);
 const MAX_OPEN_BLUEPRINTS = 3;
 /** Pause after a failed action before the next decision (real seconds). */
 const FAIL_PAUSE_SECONDS = 1;
+/** A sleeping villager below this energy can't get up. */
+const EXHAUSTED = 15;
 
 function failed(w: World, v: Villager, label: string, err: string) {
   remember(w, v, `Could not ${label}: ${err}`);
@@ -50,6 +52,11 @@ function failed(w: World, v: Villager, label: string, err: string) {
 }
 
 const nice = (s: string) => s.replace(/_/g, " ");
+/** Whole-word, case-insensitive mention of a name in some text. */
+export function mentions(text: string, name: string): boolean {
+  const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^\\p{L}])${esc}($|[^\\p{L}])`, "iu").test(text);
+}
 const space = (v: Villager) => CONFIG.villager.carryCapacity - invTotal(v.inventory);
 
 export function actionLabel(a: Action): string {
@@ -82,6 +89,8 @@ export function applyDecision(w: World, v: Villager, d: Decision): string | null
   v.thought = (d.thought ?? "").slice(0, 120);
   v.lastDecisionTick = w.tick;
   const a = d.action;
+  // Speech that comes with the decision. Too soon after the last time: it stays unsaid.
+  if (d.say?.trim() && a.type !== "say" && !v.asleep) doInstant(w, v, { type: "say", text: d.say });
 
   if (INSTANT.has(a.type)) {
     const err = doInstant(w, v, a);
@@ -95,6 +104,11 @@ export function applyDecision(w: World, v: Villager, d: Decision): string | null
   if (a.type === "continue") {
     if (!v.task) trigger(v, "You have nothing to continue; choose something to do.");
     return null;
+  }
+  if (v.asleep && a.type !== "sleep" && v.energy < EXHAUSTED) {
+    // Not a reflex: the body simply can't get up yet. No new decision is requested.
+    remember(w, v, `You tried to ${actionLabel(a)} but are too exhausted to get up (energy ${Math.round(v.energy)}).`);
+    return "too exhausted to get up";
   }
   if (v.asleep && a.type !== "sleep") wake(w, v);
   if (a.type === "sleep" && v.asleep) return null; // already sleeping
@@ -136,7 +150,9 @@ function routeToStore(w: World, v: Villager, item: Item, needSpace: boolean, spe
   }
   return (
     routeToBuilding(w, v, storeFor(item, needSpace)) ??
-    (needSpace ? `There is no store with room for ${item}.` : `No store has any ${item}.`)
+    (needSpace
+      ? `Every store for ${item} is full (or unreachable). Use it to build, give it away, or place a new ${item === "wood" ? "log_pile" : item === "stone" ? "stone_pile" : "granary"} blueprint.`
+      : `No store has any ${item}.`)
   );
 }
 
@@ -194,7 +210,10 @@ function startTask(w: World, v: Villager, a: Action): Task | string {
         r = resolveRoute(w, v, a.blueprint);
         if (typeof r !== "string" && !(r.building && ok(r.building))) r = "That is not an unfinished building.";
       } else r = routeToBuilding(w, v, ok) ?? "There are no unfinished buildings. Place a blueprint first.";
-      return typeof r === "string" ? r : newTask(w, a, r);
+      if (typeof r === "string") return r;
+      const t = newTask(w, a, r);
+      t.siteId = r.building!.id;
+      return t;
     }
     case "pray": {
       const r = routeToBuilding(w, v, (b) => (b.type === "shrine" || b.type === "temple") && b.complete);
@@ -253,12 +272,16 @@ function doInstant(w: World, v: Villager, a: Action): string | null {
       v.lastSayTick = w.tick;
       remember(w, v, `You said: "${text}"`);
       logEvent(w, "speech", text, { villagerId: v.id, pos: { ...v.pos } });
-      for (const o of w.villagers) {
-        if (!o.alive || o.id === v.id || o.asleep) continue;
-        if (dist(o.pos, v.pos) > CONFIG.villager.hearingRadius) continue;
-        remember(w, o, `${v.name} said: "${text}"`);
-        trigger(o, `${v.name} spoke near you.`);
-        for (const p of w.places) if (text.toLowerCase().includes(p.name.toLowerCase())) o.knownPlaces.add(p.name);
+      const hearers = w.villagers.filter(
+        (o) => o.alive && o.id !== v.id && !o.asleep && dist(o.pos, v.pos) <= CONFIG.villager.hearingRadius,
+      );
+      // If the speaker names people, only they are prompted to respond; others just overhear.
+      const named = hearers.filter((o) => mentions(text, o.name));
+      for (const o of hearers) {
+        const addressed = named.length === 0 || named.includes(o);
+        remember(w, o, `${v.name} said${addressed && named.length ? " to you" : ""}: "${text}"`);
+        if (addressed) trigger(o, `${v.name} said${named.length ? " to you" : ""}: "${text}"`);
+        for (const p of w.places) if (mentions(text, p.name)) o.knownPlaces.add(p.name);
       }
       return null;
     }
@@ -408,27 +431,72 @@ function arrive(w: World, v: Villager, t: Task): Step {
       trigger(o, `${v.name} gave you ${n} ${a.item}.`);
       return { done: `Gave ${n} ${a.item} to ${o.name}.` };
     }
-    case "build": {
-      if (!b) return { fail: "the building site is gone." };
-      if (b.complete) return { done: `The ${nice(b.type)} is already finished.` };
-      const delivered: string[] = [];
-      for (const [item, need] of Object.entries(b.needs) as [Item, number][]) {
-        const n = Math.min(need, invCount(v.inventory, item));
-        if (n > 0) {
-          invAdd(v.inventory, item, -n);
-          invAdd(b.needs, item, -n);
-          delivered.push(`${n} ${item}`);
-        }
-      }
-      if (invTotal(b.needs) > 0) {
-        const d = delivered.length ? `Delivered ${delivered.join(", ")}. ` : "";
-        return { done: `${d}The ${nice(b.type)} still needs ${invString(b.needs)} before work can start.` };
-      }
-      return "running";
-    }
+    case "build":
+      return arriveBuild(w, v, t);
     default:
       return "running";
   }
+}
+
+/**
+ * Build: deliver what you carry; if the site still needs materials, fetch them from the
+ * stores (looping between store and site); once everything is delivered, work on it.
+ */
+function arriveBuild(w: World, v: Villager, t: Task): Step {
+  const site = w.buildings.get(t.siteId ?? t.buildingId ?? -1);
+  if (!site) return { fail: "the building site is gone." };
+  if (site.complete) return { done: `The ${nice(site.type)} is already finished.` };
+  const goTo = (id: number, stage: Task["stage"]): Step => {
+    const r = routeToBuilding(w, v, (x) => x.id === id);
+    if (!r) return { fail: "cannot reach it." };
+    t.path = r.path;
+    t.buildingId = id;
+    t.stage = stage;
+    t.phase = "walk"; // an empty path re-arrives on the next tick
+    return "running";
+  };
+
+  if (t.stage === "fetch") {
+    // At a store: take what the site still needs.
+    const store = t.buildingId !== undefined ? w.buildings.get(t.buildingId) : undefined;
+    const took: string[] = [];
+    if (store) {
+      for (const [item, need] of Object.entries(site.needs) as [Item, number][]) {
+        const n = Math.min(need - invCount(v.inventory, item), invCount(store.stock, item), space(v));
+        if (n > 0) {
+          invAdd(store.stock, item, -n);
+          invAdd(v.inventory, item, n);
+          took.push(`${n} ${item}`);
+        }
+      }
+    }
+    if (took.length) remember(w, v, `Took ${took.join(", ")} from the ${store ? nice(store.type) : "store"} for the ${nice(site.type)}.`);
+    return goTo(site.id, "deliver");
+  }
+
+  // At the site: deliver what we carry.
+  const delivered: string[] = [];
+  for (const [item, need] of Object.entries(site.needs) as [Item, number][]) {
+    const n = Math.min(need, invCount(v.inventory, item));
+    if (n > 0) {
+      invAdd(v.inventory, item, -n);
+      invAdd(site.needs, item, -n);
+      delivered.push(`${n} ${item}`);
+    }
+  }
+  if (delivered.length) remember(w, v, `Delivered ${delivered.join(", ")} to the ${nice(site.type)}.`);
+  t.buildingId = site.id;
+  t.stage = undefined;
+  if (invTotal(site.needs) === 0) return "running"; // start working
+
+  // Still short: fetch from a store that has some of what's missing.
+  const missing = (Object.entries(site.needs) as [Item, number][]).filter(([, n]) => n > 0).map(([i]) => i);
+  if (space(v) <= 0) return { done: `The ${nice(site.type)} still needs ${invString(site.needs)}, but your hands are full of other things.` };
+  const store = routeToBuilding(w, v, (x) => x.complete && missing.some((i) => storesItem(x, i) && invCount(x.stock, i) > 0));
+  if (!store) {
+    return { done: `The ${nice(site.type)} still needs ${invString(site.needs)}, and no store has any. Someone must gather it.` };
+  }
+  return goTo(store.building!.id, "fetch");
 }
 
 function work(w: World, v: Villager, t: Task, minutes: number): Step {
@@ -572,5 +640,5 @@ export function collapse(w: World, v: Villager) {
 
 /** Count villagers currently working on a building (for the UI). */
 export function helpersOn(w: World, b: Building): number {
-  return w.villagers.filter((v) => v.alive && v.task?.action.type === "build" && v.task.buildingId === b.id).length;
+  return w.villagers.filter((v) => v.alive && v.task?.action.type === "build" && (v.task.siteId ?? v.task.buildingId) === b.id).length;
 }

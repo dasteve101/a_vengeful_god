@@ -27,7 +27,12 @@ export interface Task {
   path: Vec[];
   /** Resource tile or other tile being worked on. */
   targetTile?: Vec;
+  /** Building currently walked to / worked at. */
   buildingId?: number;
+  /** For `build`: the construction site (buildingId may point at a store while fetching). */
+  siteId?: number;
+  /** For `build`: fetching materials from a store, or delivering them to the site. */
+  stage?: "fetch" | "deliver";
   villagerId?: number;
   /** Accumulated game minutes of work on the current unit. */
   progress: number;
@@ -48,6 +53,8 @@ export interface Villager {
   pos: Vec;
   alive: boolean;
   causeOfDeath?: string;
+  /** Tick of death (the gravestone shows for a while after). */
+  diedTick?: number;
   health: number;
   hunger: number;
   energy: number;

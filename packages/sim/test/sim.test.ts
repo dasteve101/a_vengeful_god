@@ -185,6 +185,24 @@ describe("actions", () => {
     expect(act(w, a!, { type: "say", text: "again" })).toBeNull();
   });
 
+  it("only villagers named in speech are prompted to respond; others overhear", () => {
+    const w = generateWorld(7);
+    const [a, b, c] = w.villagers;
+    b!.pos = { x: a!.pos.x + 1, y: a!.pos.y };
+    c!.pos = { x: a!.pos.x, y: a!.pos.y + 1 };
+    for (const v of w.villagers) takeObservation(w, v);
+    act(w, a!, { type: "say", text: `${b!.name}, can you bring me stone?` });
+    expect(b!.wantsDecision).toBe(true);
+    expect(b!.triggers.at(-1)).toContain("said to you");
+    expect(c!.wantsDecision).toBe(false);
+    expect(c!.recent.at(-1)?.text).toContain("can you bring me stone");
+    // No names: everyone nearby is prompted.
+    run(w, 300);
+    for (const v of w.villagers) takeObservation(w, v);
+    act(w, a!, { type: "say", text: "Who wants berries?" });
+    expect(b!.wantsDecision && c!.wantsDecision).toBe(true);
+  });
+
   it("naming a place teaches it to listeners", () => {
     const w = generateWorld(7);
     const [a, b] = w.villagers;
@@ -292,5 +310,42 @@ describe("new stores and shrines", () => {
     const planned = [...w.buildings.values()].filter((b) => !b.complete).map((b) => b.type).sort();
     expect(planned).toEqual(["granary", "log_pile", "shrine"]);
     expect([...w.buildings.values()].find((b) => b.type === "shrine" && !b.complete)!.needs).toEqual({ stone: 10, wood: 5 });
+  });
+});
+
+describe("death and building logistics", () => {
+  it("a villager whose warmth reaches 0 freezes to death", () => {
+    const w = generateWorld(21);
+    const v = first(w);
+    runIdle(w, Math.round((16 * 60) / 1.2)); // 22:00, outside
+    v.warmth = 1;
+    v.health = 100;
+    runIdle(w, 100);
+    expect(v.alive).toBe(false);
+    expect(v.causeOfDeath).toBe("cold");
+    expect(v.diedTick).toBeGreaterThan(0);
+  });
+
+  it("build fetches missing materials from the stores, delivers and finishes", () => {
+    const w = generateWorld(22);
+    const v = first(w);
+    for (const o of w.villagers) if (o !== v) o.alive = false;
+    expect(act(w, v, { type: "place_blueprint", building: "log_pile", target: "dir:E:4" })).toBeNull();
+    run(w, 5);
+    const site = [...w.buildings.values()].find((b) => !b.complete)!;
+    expect(act(w, v, { type: "build" })).toBeNull();
+    for (let i = 0; i < 3000 && !site.complete; i++) run(w, 1);
+    expect(site.complete).toBe(true);
+    expect(v.recent.some((m) => m.text.startsWith("Took "))).toBe(true);
+  });
+
+  it("an exhausted sleeper can't get up", () => {
+    const w = generateWorld(23);
+    const v = first(w);
+    act(w, v, { type: "sleep" });
+    v.asleep = true;
+    v.energy = 5;
+    expect(act(w, v, { type: "gather", resource: "wood" })).toMatch(/exhausted/);
+    expect(v.asleep).toBe(true);
   });
 });

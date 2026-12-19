@@ -17,7 +17,7 @@ import {
 } from "@avg/sim";
 import type { Vec } from "@avg/shared";
 import type { App, Selection, Tool } from "./app.ts";
-import { Renderer, type Camera } from "./render/renderer.ts";
+import { Renderer, graveVisible, type Camera } from "./render/renderer.ts";
 import { storeWorld, restoreWorld } from "./storage.ts";
 import { el } from "./ui/dom.ts";
 import { ForecastStrip, MetricsPanel, StatusBar, Toolbar } from "./ui/hud.ts";
@@ -246,6 +246,7 @@ function pickVillager(p: Vec) {
   let bestD = 0.8;
   for (const v of app.world.villagers) {
     if (v.alive && v.asleep && v.bedId !== undefined) continue; // indoors
+    if (!v.alive && !graveVisible(v, app.world.tick)) continue;
     const d = Math.hypot(v.pos.x - p.x, v.pos.y - (p.y + 0.1)) - (v.alive ? 0.2 : 0);
     if (d < bestD) {
       bestD = d;

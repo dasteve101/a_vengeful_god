@@ -115,7 +115,7 @@ their own work, so two builders finish twice as fast. Blueprints show how many a
 | Health | 0–100 | Lost through starvation, injury, fire and god powers. 0 = death |
 | Hunger | 0–100 (0 = full, 100 = starved to death) | Rises ~40 per day, so death about 2.5 days after a full meal. Eating lowers it. Health only regenerates below 70 |
 | Energy | 0–100 | Drops while awake. At 0 the villager collapses and sleeps where they are |
-| Warmth | 0–100 | Drops outside at night, faster in rain/storm/wind. Restored in a house, or outdoors in dry daylight. Below 30: health loss and poor sleep |
+| Warmth | 0–100 | Drops outside at night, faster in rain/storm/wind. Restored in a house, or outdoors in dry daylight. Below 30: health loss and poor sleep. At 0 the villager freezes to death |
 | Piety | 0–100 | Raised by prayer, offerings, temple work. Slowly decays |
 | Inventory | ~10 item slots | What they're carrying |
 
@@ -276,6 +276,14 @@ The god can make a **tree**, **berry bush** or **rock** appear on any empty land
 Lightning, fire and meteors also hit what they land on: they damage or destroy houses,
 farms and blueprints, and burn or scatter the contents of the log pile, stone pile and
 granary. (Built with the other smite powers in step 7.)
+
+### Villager speech
+Every decision the model makes has a `say` field next to its action ("" = silence), so a
+villager can answer, ask for help or warn while carrying on with their work. Speaking as a
+separate action never happened in testing: the model always preferred doing something.
+If a villager names someone, only the people named are prompted to respond; others in
+earshot just overhear it. The 140-character cap and 30-second cooldown still apply. The
+Talk tab in the log keeps a history of everything said.
 
 ### Speaking to villagers
 Click a villager, type a message and press **Send**. Only that villager hears it, as the

@@ -41,7 +41,11 @@ button:disabled { opacity: 0.45; cursor: default; }
 #toolbar .group { color: var(--dim); font-size: 11px; padding: 0 4px; }
 
 /* Event log */
-#log { bottom: 8px; left: 8px; width: 340px; max-height: 190px; overflow: hidden; padding: 6px 9px; font-size: 12px; display: flex; flex-direction: column; justify-content: flex-end; }
+#log { bottom: 62px; left: 8px; width: 360px; padding: 4px 9px 6px; font-size: 12px; display: flex; flex-direction: column; }
+#log .tabs { display: flex; gap: 4px; margin-bottom: 3px; }
+#log .tabs button { padding: 1px 8px; font-size: 11px; }
+#log .list { max-height: 175px; overflow-y: hidden; }
+#log.talk .list { max-height: 260px; overflow-y: auto; }
 #log .ev { padding: 1px 0; }
 #log .t { color: var(--dim); font-variant-numeric: tabular-nums; margin-right: 6px; }
 #log .death { color: #ff8a80; }

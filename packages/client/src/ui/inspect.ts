@@ -35,6 +35,7 @@ export class InspectPanel {
   private sendBtn: HTMLButtonElement;
   private lastKey = "";
   private promptOpen = false;
+  private memOpen = false;
 
   private app: App;
   constructor(app: App) {
@@ -144,8 +145,15 @@ export class InspectPanel {
       out.push(el("h3", { text: "Places they know" }));
       out.push(el("div", { text: [...v.knownPlaces].join(", ") }));
     }
-    out.push(el("h3", { text: "Recent memory" }));
-    out.push(el("ul", {}, ...[...v.recent].reverse().map((m) => el("li", { text: `${tickTime(m.tick)} ${m.text}` }))));
+    const mem = el(
+      "details",
+      {},
+      el("summary", { text: "Memories" }),
+      el("ul", {}, ...[...v.recent].reverse().map((m) => el("li", { text: `${tickTime(m.tick)} ${m.text}` }))),
+    );
+    mem.open = this.memOpen;
+    mem.addEventListener("toggle", () => (this.memOpen = mem.open));
+    out.push(mem);
     const brain = this.app.scheduler.brain;
     const ex = brain instanceof LlamaBrain ? brain.lastExchange.get(v.name) : undefined;
     if (ex) {

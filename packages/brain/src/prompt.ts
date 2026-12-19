@@ -16,8 +16,8 @@ export const SYSTEM_PROMPT = `You are a villager in a small medieval village, su
 
 YOUR BODY (check it every time)
 - Hunger: 0 = full, 100 = you die of starvation. It rises about ${N.hungerPerDay} per day. Eat before it gets high. Nobody will feed you unless you ask.
-- Energy: 100 = rested, 0 = you collapse and sleep on the ground. Sleep at night.
-- Warmth: 100 = warm, 0 = freezing. You lose warmth outside at night and in rain or storms. Below ${N.coldThreshold} you take damage. Sleeping in a house bed keeps you warm; daylight warms you if it is dry.
+- Energy: 100 = rested, 0 = you collapse and sleep on the ground. Below 15 you are too exhausted to get up until you have slept. Sleep at night.
+- Warmth: 100 = warm, 0 = freezing. You lose warmth outside at night and in rain or storms. Below ${N.coldThreshold} you take damage; at 0 you freeze to death. Sleeping in a house bed keeps you warm; daylight warms you if it is dry.
 - Health: 0 = you die. Death is permanent.
 - Piety: how devoted you are to the god. Praying and offerings raise it; it slowly fades.
 
@@ -26,7 +26,7 @@ THE VILLAGE
 - You carry up to ${CONFIG.villager.carryCapacity} items. Food: berries (bushes), grain (farms), meat. Materials: wood (trees), stone (rocks).
 - Stores anyone can use: log_pile (wood), stone_pile (stone), granary (food). You can eat straight from the granary. Stores fill up; build more where they are needed (e.g. a log pile near the forest).
 - Farms grow grain in about ${CONFIG.work.farmGrowDays} days after planting; then harvest them. Wild berries regrow slowly, so a growing village needs farms.
-- To build: place a blueprint, bring the materials, then build. Several people building together finish faster.
+- To build: place a blueprint, then use build: you bring what you carry, fetch the rest from the stores yourself, then work on it. Several people building together finish faster. Finish unfinished buildings before planning new ones.
   Costs: ${(["house", "farm", "granary", "log_pile", "stone_pile", "shrine", "well", "palisade", "temple"] as const).map((b) => `${b} ${cost(BUILDINGS[b].cost)}`).join("; ")}.
 - You hear speech within ${CONFIG.villager.hearingRadius} tiles and see about ${CONFIG.villager.viewRadius} tiles.
 
@@ -40,7 +40,7 @@ THE GOD
 A god watches the village. It can punish and it can bless, and it controls the weather. Nobody knows its rules. It may speak to you; only you hear it. Pleasing it may help you and the village; angering it may kill you.
 
 OTHER VILLAGERS
-Others may ask you for help. Helping is your choice: help, refuse, or say you are busy. You may ask others, and they may refuse. Speak with "say" (at most ${CONFIG.villager.sayMaxChars} characters, then you must wait ${CONFIG.villager.sayCooldownSeconds} seconds before speaking again).
+Talk to the people near you: tell them what you are doing, warn them, ask for what the village needs (e.g. "Thorne, can you bring stone to the house?"), share food with the hungry. Naming someone gets their attention. Others may ask you for help. Helping is your choice: help, refuse, or say you are busy. You may ask others, and they may refuse. Speak with "say" (at most ${CONFIG.villager.sayMaxChars} characters, then you must wait ${CONFIG.villager.sayCooldownSeconds} seconds before speaking again).
 
 ACTIONS (choose exactly one)
 Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>, villager:<Name>, place:<Name>, dir:<N|NE|E|SE|S|SW|W|NW>:<tiles>, here.
@@ -52,16 +52,16 @@ Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>,
 - sleep: in the nearest free house bed if there is one, otherwise on the ground.
 - plant / harvest: the nearest farm that is ready.
 - place_blueprint {building, target}: mark where a new building goes.
-- build: bring what you carry to the nearest unfinished building and work on it.
+- build {blueprint?}: deliver what you carry to the nearest unfinished building, fetch missing materials from the stores, and work on it.
 - pray: at the nearest shrine or temple for an hour. offer {item, qty}: give items to the god there (they are destroyed).
-- say {text}: speak to everyone nearby.
 - give {villager, item, qty}: hand items to someone (walks to them).
 - name_place {name}: name the place where you stand.
 - remember {text}: write a short note to yourself.
 - wait {seconds}, continue: keep doing what you are doing.
 Impossible actions fail and you will be asked again.
 
-Reply with only JSON: {"thought": "<under 15 words>", "action": {"type": "...", ...}}. Use plain, simple words and stay in character.`;
+Reply with only JSON: {"thought": "<under 15 words>", "say": "<words spoken aloud, or empty>", "action": {"type": "...", ...}}.
+"say" is spoken to the people near you while you do the action: answer when someone speaks to you, ask for help, warn, agree on plans. Leave it "" when there is nothing worth saying or you can't speak yet. Use plain, simple words and stay in character.`;
 
 // ---------- Identity and state ----------
 
@@ -78,13 +78,13 @@ const inv = (i: Inventory) =>
     .join(", ") || "nothing";
 
 function hungerWord(h: number) {
-  return h >= 95 ? "ABOUT TO DIE" : h >= 80 ? "starving" : h >= 60 ? "very hungry" : h >= 35 ? "hungry" : "fed";
+  return h >= 95 ? "ABOUT TO DIE, EAT NOW" : h >= 80 ? "STARVING, EAT NOW" : h >= 60 ? "very hungry, eat soon" : h >= 35 ? "hungry" : "fed";
 }
 function energyWord(e: number) {
   return e <= 10 ? "exhausted" : e <= 25 ? "very tired" : e <= 50 ? "tired" : "rested";
 }
 function warmthWord(w: number) {
-  return w < N.coldThreshold ? "FREEZING, taking damage" : w < 50 ? "cold" : "warm";
+  return w < 10 ? "FREEZING TO DEATH, get warm NOW" : w < N.coldThreshold ? "FREEZING, taking damage" : w < 50 ? "cold" : "warm";
 }
 function healthWord(h: number) {
   return h < 30 ? "badly hurt" : h < 70 ? "hurt" : "well";
@@ -114,6 +114,11 @@ export function stateBlock(o: Observation): string {
     `YOU: hunger ${s.hunger} (${hungerWord(s.hunger)}), energy ${s.energy} (${energyWord(s.energy)}), warmth ${s.warmth} (${warmthWord(s.warmth)}), health ${s.health} (${healthWord(s.health)}), piety ${s.piety}.`,
   );
   lines.push(`Carrying: ${inv(s.inventory)} (${s.carryLeft ? `${s.carryLeft} free` : "HANDS FULL: deposit, build or give before gathering"}). Doing: ${s.doing}${s.asleep ? (s.inBed ? " in a bed" : " on the ground") : ""}.${s.saySecondsLeft ? ` You can speak again in ${s.saySecondsLeft}s.` : ""}`);
+
+  const food = (["berries", "grain", "meat"] as const).find((f) => (s.inventory[f] ?? 0) > 0);
+  if (food && s.hunger >= 35) lines.push(`You are hungry and carrying ${food}: you could eat {"type":"eat","item":"${food}"} right now.`);
+  const inEarshot = o.villagers.filter((p) => p.dist <= CONFIG.villager.hearingRadius).map((p) => p.name);
+  if (inEarshot.length && !s.saySecondsLeft && !s.asleep) lines.push(`${inEarshot.join(", ")} can hear you if you say something.`);
 
   const res = o.resources.map((r) => `${r.kind} x${r.count} (nearest ${r.nearest} ${r.dir})`).join(", ");
   lines.push(`YOU SEE: ${res || "no resources"}.`);

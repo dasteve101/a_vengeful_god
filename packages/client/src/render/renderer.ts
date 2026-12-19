@@ -1,6 +1,10 @@
 import type { Vec } from "@avg/shared";
-import { BUILDINGS, amountAt, featureAt, minuteOfDay, terrainAt, type Villager, type World } from "@avg/sim";
+import { BUILDINGS, TICK_HZ, amountAt, featureAt, minuteOfDay, terrainAt, type Villager, type World } from "@avg/sim";
 import { T, buildingSprite, drawFeature, drawGround } from "./sprites.ts";
+
+/** How long a gravestone stays after a death (real seconds at normal speed). */
+export const GRAVE_SECONDS = 30;
+export const graveVisible = (v: Villager, tick: number) => !v.alive && tick - (v.diedTick ?? -1e9) < GRAVE_SECONDS * TICK_HZ;
 
 export interface Camera {
   /** Centre of view, in tiles. */
@@ -152,7 +156,7 @@ export class Renderer {
     // Villagers.
     for (const v of w.villagers) {
       if (!v.alive) {
-        this.drawGrave(ctx, v);
+        if (graveVisible(v, w.tick)) this.drawGrave(ctx, v, w.tick);
         continue;
       }
       if (v.asleep && v.bedId !== undefined) continue; // inside a house
@@ -239,13 +243,17 @@ export class Renderer {
     }
   }
 
-  private drawGrave(ctx: CanvasRenderingContext2D, v: Villager) {
+  private drawGrave(ctx: CanvasRenderingContext2D, v: Villager, tick: number) {
     const x = v.pos.x * T, y = v.pos.y * T;
+    // Fade out over the last 3 seconds.
+    const left = GRAVE_SECONDS * TICK_HZ - (tick - (v.diedTick ?? tick));
+    ctx.globalAlpha = Math.max(0, Math.min(1, left / (3 * TICK_HZ)));
     ctx.fillStyle = "#77736a";
     ctx.fillRect(x - 3, y - 5, 6, 8);
     ctx.fillStyle = "#5b5850";
     ctx.fillRect(x - 1, y - 4, 2, 5);
     ctx.fillRect(x - 3, y - 2, 6, 1.5);
+    ctx.globalAlpha = 1;
   }
 
   private drawLabels(ctx: CanvasRenderingContext2D, cam: Camera, now: number, selectedId: number | undefined) {

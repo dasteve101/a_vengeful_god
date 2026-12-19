@@ -130,6 +130,8 @@ export type ActionType = Action["type"];
 
 export interface Decision {
   thought: string;
+  /** Spoken aloud alongside the action ("" = silence). Subject to the speech cooldown. */
+  say?: string;
   action: Action;
 }
 

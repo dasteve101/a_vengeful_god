@@ -58,6 +58,10 @@ function updateNeeds(w: World, v: Villager, m: number) {
     const dayFactor = night ? 1 : 0.5;
     v.warmth = Math.max(0, v.warmth - base * dayFactor * (1 + n.windChill * w.weather.windStrength) * m);
   } else v.warmth = Math.min(100, v.warmth + n.warmDaylightPerMinute * m);
+  if (v.warmth <= 0) {
+    die(w, v, "cold");
+    return;
+  }
   if (v.warmth < n.coldThreshold) damage(w, v, n.coldDamagePerDay * perDay * (1 - v.warmth / n.coldThreshold), "cold");
   if (!v.alive) return;
 
@@ -109,6 +113,7 @@ export function die(w: World, v: Villager, cause: string) {
   v.health = 0;
   v.alive = false;
   v.causeOfDeath = cause;
+  v.diedTick = w.tick;
   if (v.asleep) wake(w, v);
   v.task = null;
   v.wantsDecision = false;

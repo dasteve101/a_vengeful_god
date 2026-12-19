@@ -3,42 +3,73 @@ import type { App } from "../app.ts";
 import { el } from "./dom.ts";
 import { tickTime } from "./inspect.ts";
 
-const MAX_LINES = 9;
+const MAX_EVENTS = 9;
+const MAX_TALK = 60;
 
+/** Bottom-left panel with two tabs: world events, and a history of what villagers said. */
 export class EventLog {
   root = el("div", { class: "panel", attrs: { id: "log" } });
+  private list = el("div", { class: "list" });
+  private tabs: Record<"events" | "talk", HTMLButtonElement>;
+  private tab: "events" | "talk" = "events";
   private lastSeq = -1;
-  private lines: WorldEvent[] = [];
+  private events: WorldEvent[] = [];
+  private talk: WorldEvent[] = [];
+  private unread = 0;
   private app: App;
   constructor(app: App) {
     this.app = app;
+    const mk = (t: "events" | "talk", label: string) =>
+      el("button", { text: label, on: { click: () => this.show(t) } });
+    this.tabs = { events: mk("events", "Events"), talk: mk("talk", "Talk") };
+    this.root.append(el("div", { class: "tabs" }, this.tabs.events, this.tabs.talk), this.list);
+    this.show("events");
   }
   reset() {
     this.lastSeq = -1;
-    this.lines = [];
-    this.root.replaceChildren();
+    this.events = [];
+    this.talk = [];
+    this.unread = 0;
+    this.render();
+  }
+  private show(t: "events" | "talk") {
+    this.tab = t;
+    if (t === "talk") this.unread = 0;
+    this.tabs.events.classList.toggle("on", t === "events");
+    this.tabs.talk.classList.toggle("on", t === "talk");
+    this.root.classList.toggle("talk", t === "talk");
+    this.render();
   }
   update() {
     const fresh = this.app.world.events.filter((e) => e.seq > this.lastSeq);
     if (!fresh.length) return;
     this.lastSeq = fresh[fresh.length - 1]!.seq;
-    // Speech goes in bubbles, not the log.
-    this.lines.push(...fresh.filter((e) => e.kind !== "speech"));
-    this.lines = this.lines.slice(-MAX_LINES);
-    this.root.replaceChildren(
-      ...this.lines.map((e) =>
-        el(
-          "div",
-          {
-            class: `ev ${e.kind}`,
-            on: e.pos ? { click: () => this.app.centerOn(e.pos!.x, e.pos!.y) } : undefined,
-            style: e.pos ? { cursor: "pointer" } : undefined,
-          },
-          el("span", { class: "t", text: tickTime(e.tick) }),
-          e.text,
-        ),
-      ),
-    );
+    const said = fresh.filter((e) => e.kind === "speech");
+    this.talk = [...this.talk, ...said].slice(-MAX_TALK);
+    this.events = [...this.events, ...fresh.filter((e) => e.kind !== "speech")].slice(-MAX_EVENTS);
+    if (this.tab !== "talk") this.unread += said.length;
+    this.render();
+  }
+  private render() {
+    this.tabs.talk.textContent = this.unread ? `Talk (${this.unread})` : "Talk";
+    const w = this.app.world;
+    const rows = (this.tab === "talk" ? this.talk : this.events).map((e) => {
+      const v = e.villagerId !== undefined ? w.villagers.find((x) => x.id === e.villagerId) : undefined;
+      return el(
+        "div",
+        {
+          class: `ev ${e.kind}`,
+          on: e.pos ? { click: () => this.app.centerOn(e.pos!.x, e.pos!.y) } : undefined,
+          style: e.pos ? { cursor: "pointer" } : undefined,
+        },
+        el("span", { class: "t", text: tickTime(e.tick) }),
+        e.kind === "speech" && v ? el("b", { text: `${v.name}: `, style: { color: v.color } }) : null,
+        e.text,
+      );
+    });
+    const atBottom = this.list.scrollTop + this.list.clientHeight >= this.list.scrollHeight - 4;
+    this.list.replaceChildren(...rows);
+    if (atBottom || this.tab === "events") this.list.scrollTop = this.list.scrollHeight;
   }
 }
 
