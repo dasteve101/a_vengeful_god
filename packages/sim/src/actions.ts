@@ -17,7 +17,7 @@ import { routeToPoint } from "./targets.ts";
 import { skill } from "./skills.ts";
 import { faithOf, prayed } from "./faith.ts";
 import { experience } from "./divine.ts";
-import { arriveAtRitual, cannotAttend, shrineAvailable, waitAtRitual } from "./ritual.ts";
+import { arriveAtRitual, cannotAttend, ritualShrineFor, shrineAvailable, waitAtRitual } from "./ritual.ts";
 import {
   addBuilding,
   amountAt,
@@ -90,6 +90,27 @@ export function actionLabel(a: Action): string {
     case "attend_ritual": return "attend the ritual";
     default: return a.type;
   }
+}
+
+// ---------- The ritual: which shrine ----------
+
+/** To the open shrine where others wait, else the nearest open one. */
+function routeToRitual(w: World, v: Villager): Route | undefined {
+  const join = ritualShrineFor(w, v);
+  return (join && routeToBuilding(w, v, (b) => b.id === join.id)) || routeToBuilding(w, v, (b) => shrineAvailable(w, b));
+}
+
+/** This shrine can't hold the ritual (used today, or the others wait elsewhere): walk to the right one. */
+function moveToRitual(w: World, v: Villager, t: Task): Step {
+  const r = routeToRitual(w, v);
+  if (!r) return { done: "No shrine that can still hold a ritual today can be reached." };
+  if (r.building?.id === t.buildingId) return "running";
+  remember(w, v, `You went on to the other shrine for the ritual${ritualShrineFor(w, v) ? ", where someone is waiting" : ""}.`);
+  t.path = r.path;
+  t.buildingId = r.building!.id;
+  t.phase = "walk";
+  t.arrivedTick = undefined;
+  return "running";
 }
 
 // ---------- Applying a decision ----------
@@ -260,7 +281,7 @@ function startTask(w: World, v: Villager, a: Action): Task | string {
       if (v.task?.action.type === "attend_ritual") return "You are already going to the ritual.";
       const why = cannotAttend(w);
       if (why) return why;
-      const r = routeToBuilding(w, v, (b) => shrineAvailable(w, b));
+      const r = routeToRitual(w, v);
       return r ? newTask(w, a, r) : "No shrine that can still hold a ritual today can be reached.";
     }
     case "give": {
@@ -453,6 +474,8 @@ function walk(w: World, v: Villager, t: Task, minutes: number): Step {
 function arrive(w: World, v: Villager, t: Task): Step {
   const a = t.action;
   if (a.type === "attend_ritual") {
+    const here = t.buildingId !== undefined ? w.buildings.get(t.buildingId) : undefined;
+    if (!here || !shrineAvailable(w, here)) return moveToRitual(w, v, t);
     arriveAtRitual(w, v);
     return "running";
   }
@@ -591,7 +614,10 @@ function arriveBuild(w: World, v: Villager, t: Task): Step {
 }
 
 function work(w: World, v: Villager, t: Task, minutes: number): Step {
-  if (t.action.type === "attend_ritual") return waitAtRitual(w, v);
+  if (t.action.type === "attend_ritual") {
+    const s = waitAtRitual(w, v);
+    return s === "move" ? moveToRitual(w, v, t) : s;
+  }
   const a = t.action;
   const b = t.buildingId !== undefined ? w.buildings.get(t.buildingId) : undefined;
   switch (a.type) {

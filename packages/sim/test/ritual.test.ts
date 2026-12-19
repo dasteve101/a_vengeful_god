@@ -191,3 +191,28 @@ describe("expansionist", () => {
     expect(observe(w, exp[0]!).drive).toMatch(/Expansionist/);
   });
 });
+
+describe("two shrines", () => {
+  it("a villager goes to the shrine where someone is already waiting, and leaves a used one", () => {
+    const w = calm(62);
+    w.tick = 100;
+    const s1 = [...w.buildings.values()].find((b) => b.type === "shrine")!;
+    const spot = findSpot(w, "shrine", { x: s1.pos.x - 12, y: s1.pos.y + 8 }, 20)!;
+    const s2 = addBuilding(w, "shrine", spot.x, spot.y, true);
+    for (const v of w.villagers) (v.hunger = 0), (v.energy = 100);
+    const [a, b] = w.villagers as [Villager, Villager];
+    // a waits at the far shrine.
+    a.pos = { x: s2.pos.x - 1, y: s2.pos.y + 0.5 };
+    attend(w, a);
+    expect(a.task!.buildingId).toBe(s2.id);
+    run(w, 30, () => a.task?.arrivedTick !== undefined);
+    // b stands next to the other shrine, but joins a.
+    b.pos = { x: s1.pos.x - 1, y: s1.pos.y + 0.5 };
+    attend(w, b);
+    expect(b.task!.buildingId).toBe(s2.id);
+    // If s2 is used up before b gets there, b goes on to s1.
+    s2.ritualDay = Math.floor((CONFIG.time.startMinute + w.tick * 1.2) / 1440);
+    run(w, 400, () => b.task?.buildingId === s1.id && b.task.arrivedTick !== undefined);
+    expect(b.task?.buildingId).toBe(s1.id);
+  });
+});

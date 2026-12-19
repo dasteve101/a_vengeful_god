@@ -96,6 +96,24 @@ function attendees(w: World): Villager[] {
     .sort((a, b) => a.task!.arrivedTick! - b.task!.arrivedTick!);
 }
 
+/**
+ * The shrine a villager should go to for the ritual: the open shrine where the most others are
+ * already waiting (or on their way), earliest arrival first. Undefined if nobody is: go to the nearest.
+ */
+export function ritualShrineFor(w: World, v: Villager): Building | undefined {
+  const score = new Map<number, number>();
+  for (const o of livingVillagers(w)) {
+    if (o.id === v.id || o.task?.action.type !== "attend_ritual" || o.task.buildingId === undefined) continue;
+    const b = w.buildings.get(o.task.buildingId);
+    if (!b || !shrineAvailable(w, b)) continue;
+    // Someone already there counts for more than someone on their way.
+    score.set(b.id, (score.get(b.id) ?? 0) + (o.task.arrivedTick !== undefined ? 10 : 1));
+  }
+  let best: Building | undefined, bestScore = 0;
+  for (const [id, s] of score) if (s > bestScore) (best = w.buildings.get(id)), (bestScore = s);
+  return best;
+}
+
 /** Can a villager set off for the ritual now? Null if so, else why not. */
 export function cannotAttend(w: World): string | null {
   const r = ritualInfo(w);
@@ -118,10 +136,21 @@ export function arriveAtRitual(w: World, v: Villager) {
 }
 
 /** While attending: keep waiting, or finish if the ritual can't happen. */
-export function waitAtRitual(w: World, v: Villager): "running" | { done: string } {
+export function waitAtRitual(w: World, v: Villager): "running" | "move" | { done: string } {
   if (w.ritual?.founders.includes(v.id)) return "running"; // talking (the game is paused)
   const shrine = v.task?.buildingId !== undefined ? w.buildings.get(v.task.buildingId) : undefined;
-  if (!shrine || !shrineAvailable(w, shrine)) return { done: "This shrine has held its ritual today." };
+  if (!shrine || !shrineAvailable(w, shrine)) return "move";
+  // Alone here while someone waits at another open shrine: go and join them.
+  const here = attendees(w).filter((o) => o.task!.buildingId === shrine.id);
+  const best = ritualShrineFor(w, v);
+  if (here.length <= 1 && best && best.id !== shrine.id) {
+    // Only the later of two lone waiters moves, or they would swap shrines for ever.
+    const mine = [v.task!.arrivedTick ?? w.tick, v.id] as const;
+    const earlierThere = attendees(w).some(
+      (o) => o.task!.buildingId === best.id && (o.task!.arrivedTick! < mine[0] || (o.task!.arrivedTick === mine[0] && o.id < mine[1])),
+    );
+    if (earlierThere) return "move";
+  }
   const r = ritualInfo(w);
   if (r.blocked) return { done: r.blocked };
   const waited = (w.tick - (v.task?.arrivedTick ?? w.tick)) * MINUTES_PER_TICK;
