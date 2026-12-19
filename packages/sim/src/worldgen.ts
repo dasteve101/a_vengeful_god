@@ -1,8 +1,9 @@
 import { spawnWildlife } from "./animals.ts";
-import { TERRAIN, type BuildingType, type Vec } from "@avg/shared";
+import { TERRAIN, type BuildingType, type Skills, type Vec } from "@avg/shared";
 import { BUILDINGS, CONFIG } from "./config.ts";
 import { Rng, valueNoise } from "./rng.ts";
 import { createWeather } from "./weather.ts";
+import { ROLE_SKILL, rollSkills } from "./skills.ts";
 import {
   addBuilding,
   canPlace,
@@ -24,6 +25,7 @@ export interface VillagerSpec {
   preference: string;
   personality: string;
   role?: string;
+  skills?: Skills;
 }
 
 /** Placeholder founders; the server replaces names/personalities with model-generated ones. */
@@ -99,7 +101,8 @@ export function generateWorld(seed: number, villagers: VillagerSpec[] = DEFAULT_
   villagers.forEach((spec, i) => {
     const ang = (i / villagers.length) * Math.PI * 2;
     const spot = nearestPassable(w, { x: Math.round(c.x + Math.cos(ang) * 3), y: Math.round(c.y + Math.sin(ang) * 3) });
-    newVillager(w, spec, spot, villagerColor(i));
+    const skills = spec.skills ?? rollSkills(w.rng, ROLE_SKILL[spec.role ?? ""] ?? "walking");
+    newVillager(w, { ...spec, skills }, spot, villagerColor(i));
   });
   spawnWildlife(w);
 

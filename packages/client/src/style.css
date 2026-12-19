@@ -118,3 +118,38 @@ button:disabled { opacity: 0.45; cursor: default; }
 #log .danger { color: #ffb36b; }
 .bad { color: #ff9a7a; margin: 4px 0; }
 #inspect li.belief { color: #d7c8ff; }
+.abilities { margin: 4px 0 2px; font-size: 12px; }
+.abilities .strong { color: #8fe08a; }
+.abilities .strong::before { content: "▲ "; }
+.abilities .weak { color: #f0a070; }
+.abilities .weak::before { content: "▼ "; }
+
+/* Shrine ritual */
+#ritual { position: fixed; inset: 0; background: rgba(5, 8, 12, 0.6); display: none; align-items: center; justify-content: center; z-index: 50; }
+#ritual.open { display: flex; }
+#ritual .box { position: static; width: min(900px, 94vw); max-height: 86vh; display: flex; flex-direction: column; padding: 16px 20px; }
+#ritual h2 { margin: 0 0 10px; font-size: 18px; text-align: center; }
+#ritual h3 { margin: 0 0 6px; font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.05em; }
+#ritual .body { display: flex; gap: 18px; min-height: 0; flex: 1; }
+#ritual .left { flex: 3; display: flex; flex-direction: column; min-height: 0; }
+#ritual .right { flex: 2; }
+#ritual .chat { flex: 1; overflow-y: auto; min-height: 260px; max-height: 52vh; font-size: 14px; line-height: 1.45; padding-right: 6px; }
+#ritual .chat .line { margin-bottom: 8px; }
+#ritual .chat .note { color: var(--dim); font-style: italic; margin-bottom: 8px; }
+#ritual .chat .thinking { color: var(--dim); font-style: italic; }
+#ritual .card { background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px; padding: 12px; }
+#ritual .card .empty { color: var(--dim); font-style: italic; }
+#ritual .pname { font-size: 20px; font-weight: bold; color: var(--gold); }
+#ritual .pwork { color: var(--dim); margin-bottom: 6px; }
+#ritual .ppers { margin-bottom: 6px; }
+#ritual .pmeta { color: var(--dim); font-size: 11px; margin: 6px 0; }
+#ritual .pagree { display: flex; gap: 12px; }
+#ritual .pagree .yes { color: #8fe08a; }
+#ritual .pagree .no { color: var(--dim); }
+#ritual .foot { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; gap: 12px; }
+#ritual .status { color: var(--dim); }
+#ritual .buttons { display: flex; gap: 8px; }
+#ritual .buttons button { padding: 6px 18px; font-size: 14px; }
+#ritual .approve:not(:disabled) { border-color: #8fe08a; color: #8fe08a; }
+#ritual .deny:not(:disabled) { border-color: #e0573f; color: #ff9a7a; }
+#log .ritual, #log .birth { color: #ffd9a0; }

@@ -1,4 +1,5 @@
 import type { Decision, Reflection } from "@avg/shared";
+import { scriptedRitualTurn, type RitualTurnInput, type RitualTurnResult } from "./ritual.ts";
 import {
   observe,
   applyDecision,
@@ -41,6 +42,8 @@ export interface Brain {
   decide(obs: Observation, villager: { name: string; role: string }): Promise<BrainResult>;
   /** Make sense of a divine act: returns a new or revised belief. */
   reflect(input: ReflectionInput, villager: { name: string; role: string }): Promise<ReflectResult>;
+  /** One founder's turn in the shrine ritual conversation. */
+  ritualTurn(input: RitualTurnInput, villager: { name: string; role: string }): Promise<RitualTurnResult>;
 }
 
 /** A simple belief from the kind of act and what the villager was doing (no model). */
@@ -68,6 +71,9 @@ export class ScriptedBrain implements Brain {
   async reflect(input: ReflectionInput): Promise<ReflectResult> {
     return { reflection: scriptedReflect(input) };
   }
+  async ritualTurn(input: RitualTurnInput): Promise<RitualTurnResult> {
+    return { turn: scriptedRitualTurn(input) };
+  }
 }
 
 export interface Metrics {
@@ -91,6 +97,8 @@ interface Done {
   waitMs: number;
   stats?: RequestStats;
   reflection?: boolean;
+  /** Other model calls (the ritual): count tokens only. */
+  other?: boolean;
 }
 
 const WINDOW_MS = 5000;
@@ -207,6 +215,11 @@ export class Scheduler {
       });
   }
 
+  /** Count a model call made outside the scheduler (e.g. the ritual) in the token rates. */
+  record(stats: RequestStats) {
+    this.done.push({ at: this.now(), waitMs: 0, stats, other: true });
+  }
+
   metrics(): Metrics {
     const t = this.now();
     this.done = this.done.filter((d) => t - d.at <= WINDOW_MS);
@@ -215,6 +228,7 @@ export class Scheduler {
     for (const d of this.done) {
       gen += d.stats?.genTokens ?? 0;
       prompt += (d.stats?.promptTokens ?? 0) - (d.stats?.cachedTokens ?? 0);
+      if (d.other) continue;
       if (d.reflection) reflections++;
       else {
         wait += d.waitMs;
@@ -238,6 +252,7 @@ export class Scheduler {
 export * from "./schema.ts";
 export * from "./prompt.ts";
 export * from "./llama.ts";
+export * from "./ritual.ts";
 
 /** Observation without consuming the villager's triggers (for previews and debugging). */
 export function takeObservationPreview(w: World, v: Villager): Observation {

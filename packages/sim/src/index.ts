@@ -14,3 +14,5 @@ export * from "./animals.ts";
 export * from "./fire.ts";
 export * from "./divine.ts";
 export * from "./save.ts";
+export * from "./ritual.ts";
+export * from "./skills.ts";

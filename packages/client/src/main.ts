@@ -1,9 +1,12 @@
 import "./style.css";
+import type { Decision } from "@avg/shared";
 import { ScriptedBrain, Scheduler, inventVillagers } from "@avg/brain";
 import { connect, loadSettings } from "./brainSettings.ts";
 import { SettingsPanel } from "./ui/settings.ts";
+import { RitualModal } from "./ui/ritual.ts";
 import {
   AIMED_SMITES,
+  applyDecision,
   CREATIONS,
   SMITES,
   SMITE_RADIUS,
@@ -46,6 +49,8 @@ const world = await initialWorld();
 const renderer = new Renderer(canvas, world);
 const cam: Camera = { x: world.center.x, y: world.center.y, zoom: 26 };
 
+// Created after the app (it needs it); the app checks it before then.
+let ritual: RitualModal | undefined;
 const app: App = {
   world,
   scheduler: new Scheduler(new ScriptedBrain()),
@@ -70,12 +75,14 @@ const app: App = {
     toolbar.update();
   },
   setPaused(p: boolean) {
+    if (!p && ritual?.active) return; // God must answer the ritual first
     app.paused = p;
     pausedBadge.classList.toggle("open", p);
     status.update();
   },
   newWorld(seed: number) {
     const w = generateWorld(seed);
+    ritual?.cancel();
     app.world = w;
     app.scheduler.reset();
     renderer.setWorld(w);
@@ -123,11 +130,21 @@ const help = el(
 const helpBtn = el("button", { text: "?", title: "Help", on: { click: () => help.classList.toggle("open") } });
 const settings = new SettingsPanel(applyBrain);
 const settingsBtn = el("button", { text: "⚙", title: "Villager minds (model settings)", on: { click: () => settings.toggle() } });
+ritual = new RitualModal(app, (born) => {
+  if (born) {
+    renderer.effects.push({ kind: "heal", pos: { ...born.pos }, villagerId: born.id, start: performance.now(), dur: 2500 });
+    app.select({ kind: "villager", id: born.id });
+    app.centerOn(born.pos.x, born.pos.y);
+  }
+  roster.update();
+  log.update();
+  void storeWorld(app.world);
+});
 const naming = el("div", { class: "panel", attrs: { id: "naming" } }, el("div", { text: "The villagers are waking up and remembering who they are…" }));
 status.root.append(settingsBtn, helpBtn);
 document.body.append(
   status.root, metrics.root, forecast.root, forecast.menu, toolbar.root, inspect.root,
-  log.root, roster.root, pausedBadge, banner, help, settings.root, naming,
+  log.root, roster.root, pausedBadge, banner, help, settings.root, naming, ritual!.root,
 );
 
 /** Connect to the brain chosen in settings; returns a status line. */
@@ -383,6 +400,10 @@ function frame(now: number) {
   if (!app.paused) {
     acc += dt * speed;
     while (acc >= 1000 / TICK_HZ) {
+      if (w.ritual) {
+        acc = 0;
+        break;
+      }
       acc -= 1000 / TICK_HZ;
       app.scheduler.pump(w);
       stepWorld(w);
@@ -393,6 +414,8 @@ function frame(now: number) {
       app.setPaused(true);
     }
   }
+  // A ritual has begun (or was under way when the game was saved): God must hear it.
+  if (w.ritual && ritual && !ritual.active && w.named !== false && !naming.classList.contains("open")) ritual.start(w);
   if (app.follow && app.selection?.kind === "villager") {
     const id = app.selection.id;
     const v = w.villagers.find((x) => x.id === id);
@@ -437,3 +460,5 @@ requestAnimationFrame(frame);
 
 // Exposed for debugging and automated browser tests.
 (globalThis as unknown as { avg: App }).avg = app;
+// Debug: make a villager act (e.g. avgAct(v, { type: "attend_ritual" })).
+(globalThis as unknown as { avgAct: unknown }).avgAct = (v: Villager, action: Decision["action"]) => applyDecision(app.world, v, { thought: "", action });

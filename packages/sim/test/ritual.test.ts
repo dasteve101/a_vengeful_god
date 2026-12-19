@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+import {
+  CONFIG,
+  TICKS_PER_DAY,
+  addBuilding,
+  applyDecision,
+  checkProposal,
+  findSpot,
+  generateWorld,
+  livingVillagers,
+  observe,
+  resolveRitual,
+  ritualInfo,
+  scriptedDecide,
+  stepWorld,
+  type Villager,
+  type World,
+} from "@avg/sim";
+
+const calm = (seed: number) => {
+  const w = generateWorld(seed);
+  w.animals = [];
+  return w;
+};
+const attend = (w: World, v: Villager) => expect(applyDecision(w, v, { thought: "", action: { type: "attend_ritual" } })).toBeNull();
+const run = (w: World, ticks: number, until?: () => boolean) => {
+  for (let i = 0; i < ticks && !until?.(); i++) stepWorld(w);
+};
+const proposal = { name: "Brannoc", personality: "A cheerful giant who sings while he works.", work: "farming" as const, strength: "farming" as const, weakness: "walking" as const };
+
+describe("the shrine ritual", () => {
+  it("the first two at the shrine in the dawn window become founders", () => {
+    const w = calm(81); // day 0 starts at 06:00, inside the window
+    const [a, b, c] = w.villagers;
+    attend(w, a!);
+    attend(w, b!);
+    attend(w, c!);
+    run(w, 300, () => !!w.ritual);
+    expect(w.ritual).toBeDefined();
+    expect(w.ritual!.founders).toHaveLength(2);
+    expect(w.events.some((e) => e.kind === "ritual" && /began the ritual/.test(e.text))).toBe(true);
+    // Only one ritual a day.
+    expect(ritualInfo(w).held).toBe(true);
+  });
+
+  it("approval brings the agreed villager to the shrine; the founders feel blessed", () => {
+    const w = calm(82);
+    const [a, b] = w.villagers;
+    attend(w, a!);
+    attend(w, b!);
+    run(w, 300, () => !!w.ritual);
+    const before = livingVillagers(w).length;
+    const nv = resolveRitual(w, "approved", proposal)!;
+    expect(nv.name).toBe("Brannoc");
+    expect(nv.role).toBe("farmer");
+    expect(nv.skills).toEqual({ farming: 1.2, walking: 0.8 });
+    expect(livingVillagers(w).length).toBe(before + 1);
+    expect(w.ritual).toBeUndefined();
+    expect(a!.task).toBeNull();
+    expect(a!.reflections.at(-1)).toMatchObject({ kind: "blessing" });
+    expect(w.events.some((e) => e.kind === "birth")).toBe(true);
+    // The new person's name is now taken.
+    expect(checkProposal(w, proposal)).toMatch(/taken/);
+  });
+
+  it("a denial creates nobody and the founders reflect on the refusal", () => {
+    const w = calm(83);
+    const [a, b] = w.villagers;
+    attend(w, a!);
+    attend(w, b!);
+    run(w, 300, () => !!w.ritual);
+    const before = livingVillagers(w).length;
+    expect(resolveRitual(w, "denied", proposal)).toBeUndefined();
+    expect(livingVillagers(w).length).toBe(before);
+    expect(b!.reflections.at(-1)).toMatchObject({ kind: "refusal" });
+  });
+
+  it("someone alone waits, then gives up when the window closes", () => {
+    const w = calm(84);
+    const [a] = w.villagers;
+    attend(w, a!);
+    run(w, TICKS_PER_DAY / 4);
+    expect(w.ritual).toBeUndefined();
+    expect(a!.task).toBeNull();
+    expect(a!.recent.some((m) => /Nobody else came/.test(m.text))).toBe(true);
+    expect(applyDecision(w, a!, { thought: "", action: { type: "attend_ritual" } })).toMatch(/at dawn/);
+  });
+
+  it("checks proposals: name, length", () => {
+    const w = calm(85);
+    expect(checkProposal(w, proposal)).toBeNull();
+    expect(checkProposal(w, { ...proposal, name: "two words" })).toMatch(/not a name/);
+    expect(checkProposal(w, { ...proposal, name: w.villagers[0]!.name })).toMatch(/taken/);
+    expect(checkProposal(w, { ...proposal, personality: "word ".repeat(CONFIG.ritual.maxProposalWords) })).toMatch(/fewer/);
+    expect(checkProposal(w, { ...proposal, weakness: "farming" })).toMatch(/different/);
+  });
+
+  it("scripted villagers go to the ritual when there is food and a spare bed", () => {
+    const w = calm(86);
+    const t = findSpot(w, "house", w.center, 12)!;
+    addBuilding(w, "house", t.x, t.y, true);
+    addBuilding(w, "house", findSpot(w, "house", w.center, 12)!.x, findSpot(w, "house", w.center, 12)!.y, true);
+    const granary = [...w.buildings.values()].find((b) => b.type === "granary")!;
+    granary.stock.grain = 200;
+    const builder = w.villagers.find((v) => v.role === "builder")!;
+    const d = scriptedDecide(observe(w, builder), builder.role);
+    expect(d.action.type).toBe("attend_ritual");
+  });
+});

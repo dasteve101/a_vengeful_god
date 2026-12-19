@@ -1,4 +1,6 @@
 import type { BuildingType, Inventory, Item, MemoryEntry, Belief, Vec } from "@avg/shared";
+import { ritualInfo, type RitualInfo } from "./ritual.ts";
+import { describeSkills } from "./skills.ts";
 import { BUILDINGS, CONFIG, MINUTES_PER_DAY } from "./config.ts";
 import { helpersOn } from "./actions.ts";
 import { fireNear } from "./fire.ts";
@@ -86,6 +88,8 @@ export interface Observation {
   name: string;
   preference: string;
   personality: string;
+  /** "Builds at 0.9× speed"… */
+  abilities: string[];
   self: {
     health: number;
     hunger: number;
@@ -118,6 +122,8 @@ export interface Observation {
   notes: string[];
   beliefs: Belief[];
   village: VillageSummary;
+  /** The dawn ritual, when it can be attended (shortly before and during the window). */
+  ritual?: RitualInfo;
   triggers: string[];
 }
 
@@ -141,6 +147,7 @@ export function jobOf(v: Villager): string {
       return "building";
     case "pray":
     case "offer":
+    case "attend_ritual":
       return "worship";
     case "eat":
       return "eating";
@@ -294,6 +301,7 @@ export function observe(w: World, v: Villager): Observation {
     name: v.name,
     preference: v.preference,
     personality: v.personality,
+    abilities: describeSkills(v.skills),
     self: {
       health: r(v.health),
       hunger: r(v.hunger),
@@ -325,6 +333,10 @@ export function observe(w: World, v: Villager): Observation {
     notes: [...v.notes],
     beliefs: [...v.beliefs],
     village: villageSummary(w),
+    ritual: (() => {
+      const ri = ritualInfo(w);
+      return ri.canAttend && !ri.blocked ? ri : undefined;
+    })(),
     triggers: [...v.triggers],
   };
 }

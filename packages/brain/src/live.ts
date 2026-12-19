@@ -2,8 +2,8 @@
 // Usage: node packages/brain/src/live.ts [seconds=60] [seed=42] [url=http://127.0.0.1:8080]
 // FIRE_AT=<seconds>: start a fire in trees near the village at that time (FIRE_ON=<building type> to set a building alight).
 // WOLVES_AT=<seconds>: send a pack of 3 wolves at the loneliest villager.
-import { TICK_HZ, clock, dayNumber, featureAt, generateWorld, ignite, invString, livingVillagers, passable, stepWorld } from "@avg/sim";
-import { LlamaBrain, Scheduler, inventVillagers, probeServer, userMessage, SYSTEM_PROMPT, takeObservationPreview } from "./index.ts";
+import { TICK_HZ, addBuilding, describeSkills, findSpot, resolveRitual, clock, dayNumber, featureAt, generateWorld, ignite, invString, livingVillagers, passable, stepWorld } from "@avg/sim";
+import { LlamaBrain, runRitual, Scheduler, inventVillagers, probeServer, userMessage, SYSTEM_PROMPT, takeObservationPreview } from "./index.ts";
 
 const seconds = Number(process.argv[2] ?? 60);
 const seed = Number(process.argv[3] ?? 42);
@@ -17,7 +17,17 @@ w.villagers.forEach((v, i) => {
   v.name = ids[i]!.name;
   v.personality = ids[i]!.personality;
 });
-for (const v of w.villagers) console.log(`  ${v.name}: ${v.personality} | ${v.preference}`);
+if (process.env.RICH) {
+  // RICH=1: two spare houses and a full granary, so the village is ready to grow at once.
+  for (let i = 0; i < 3; i++) {
+    const t = findSpot(w, "house", w.center, 14);
+    if (t) addBuilding(w, "house", t.x, t.y, true);
+  }
+  [...w.buildings.values()].find((b) => b.type === "granary")!.stock.grain = 150;
+}
+// START_TICK=<n>: jump the clock (e.g. 1125 = day 2, 04:30) before anyone thinks.
+if (process.env.START_TICK) w.tick = Number(process.env.START_TICK);
+for (const v of w.villagers) console.log(`  ${v.name}: ${v.personality} | ${v.preference} | ${describeSkills(v.skills).join("; ")}`);
 
 const sample = userMessage(takeObservationPreview(w, w.villagers[0]!));
 console.log(`\nprompt sizes: system ~${Math.round(SYSTEM_PROMPT.length / 4)} tokens, user ~${Math.round(sample.length / 4)} tokens (chars/4)\n`);
@@ -69,9 +79,23 @@ const seen = new Map<number, string>();
 let lastEvent = -1;
 const t0 = performance.now();
 let ticks = 0;
-while (performance.now() - t0 < seconds * 1000) {
-  const due = Math.floor(((performance.now() - t0) / 1000) * TICK_HZ);
-  while (ticks < due) {
+let paused = 0; // ms spent in rituals (the game is paused then)
+while (performance.now() - t0 - paused < seconds * 1000) {
+  if (w.ritual) {
+    const r0 = performance.now();
+    const [a, b] = w.ritual.founders.map((id) => w.villagers.find((v) => v.id === id)!);
+    console.log(`[${clock(w)}]   ** RITUAL: ${a!.name} and ${b!.name} (game paused)`);
+    const res = await runRitual(w, (inp) => brain.ritualTurn(inp), {
+      onLine: (l) => console.log(l.speakerId === undefined ? `        (${l.text})` : `        ${l.speaker}: ${l.text}`),
+      onProposal: (c) => console.log(`        >> ${c.proposal.name} [${c.proposal.work}; strong: ${c.proposal.strength}; weak: ${c.proposal.weakness}] "${c.proposal.personality}" (agreed: ${c.supporters.join(", ")})`),
+    });
+    const outcome = !res.agreed ? "failed" : process.env.RITUAL === "deny" ? "denied" : "approved";
+    console.log(`        -> ${res.agreed ? "agreed" : `failed (${res.reason})`} in ${((performance.now() - r0) / 1000).toFixed(1)} s; God: ${outcome}`);
+    resolveRitual(w, outcome, res.proposal);
+    paused += performance.now() - r0;
+  }
+  const due = Math.floor(((performance.now() - t0 - paused) / 1000) * TICK_HZ);
+  while (ticks < due && !w.ritual) {
     sched.pump(w);
     stepWorld(w);
     ticks++;

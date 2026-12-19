@@ -5,6 +5,7 @@ import { applyDecision } from "./actions.ts";
 import { takeObservation, villageSummary, wantingDecision } from "./observe.ts";
 import { scriptedDecide } from "./scripted.ts";
 import { stepWorld } from "./tick.ts";
+import { resolveRitual, scriptedProposal } from "./ritual.ts";
 import { generateWorld } from "./worldgen.ts";
 import { clock, dayNumber, invString, livingVillagers } from "./world.ts";
 
@@ -23,6 +24,8 @@ for (let i = 0; i < days * TICKS_PER_DAY; i++) {
     decisions++;
   }
   stepWorld(w);
+  // God approves every ritual (no model here to talk it through).
+  if (w.ritual) resolveRitual(w, "approved", scriptedProposal(w));
   for (; lastEvent < w.events.length; lastEvent++) {
     const e = w.events[lastEvent]!;
     if (e.kind !== "speech") console.log(`  [day ${dayNumber(w)} ${clock(w)}] ${e.text}`);

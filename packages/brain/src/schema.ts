@@ -34,6 +34,7 @@ export const ACTION_SCHEMAS: JsonSchema[] = [
   act("place_blueprint", { building: en(BUILDABLE), target }),
   act("build", { building: en(["any", ...BUILDABLE]) }),
   act("pray"),
+  act("attend_ritual"),
   act("offer", { item: en(ITEMS), qty: int(1, 10) }),
   act("say", { text: str(140) }),
   act("give", { villager: str(20, { pattern: "^[A-Za-z' -]{1,20}$" }), item: en(ITEMS), qty: int(1, 10) }),

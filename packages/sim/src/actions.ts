@@ -14,6 +14,8 @@ import { animalById, hurtAnimal, isPredator, nearestAnimal } from "./animals.ts"
 import { extinguish, fireNear, isBurning } from "./fire.ts";
 import { findPath } from "./path.ts";
 import { routeToPoint } from "./targets.ts";
+import { skill } from "./skills.ts";
+import { arriveAtRitual, cannotAttend, isShrine, waitAtRitual } from "./ritual.ts";
 import {
   addBuilding,
   amountAt,
@@ -82,6 +84,7 @@ export function actionLabel(a: Action): string {
     case "hunt": return `hunt ${a.animal}`;
     case "flee": return "flee";
     case "douse": return "fight the fire";
+    case "attend_ritual": return "attend the ritual";
     default: return a.type;
   }
 }
@@ -244,6 +247,13 @@ function startTask(w: World, v: Villager, a: Action): Task | string {
     case "offer": {
       if (invCount(v.inventory, a.item) <= 0) return `You aren't carrying any ${a.item} to offer.`;
       const r = routeToBuilding(w, v, (b) => (b.type === "shrine" || b.type === "temple") && b.complete);
+      return r ? newTask(w, a, r) : "There is no shrine.";
+    }
+    case "attend_ritual": {
+      if (v.task?.action.type === "attend_ritual") return "You are already going to the ritual.";
+      const why = cannotAttend(w);
+      if (why) return why;
+      const r = routeToBuilding(w, v, isShrine);
       return r ? newTask(w, a, r) : "There is no shrine.";
     }
     case "give": {
@@ -411,7 +421,7 @@ function walk(w: World, v: Villager, t: Task, minutes: number): Step {
     if (!r) return { fail: `the ${an.kind} got away.` };
     t.path = r.path;
   }
-  let budget = CONFIG.villager.speed * minutes;
+  let budget = CONFIG.villager.speed * skill(v, "walking") * minutes;
   while (budget > 0 && t.path.length > 0) {
     const next = t.path[0]!;
     if (!passable(w, next.x, next.y)) return { fail: "the way is blocked." };
@@ -435,6 +445,10 @@ function walk(w: World, v: Villager, t: Task, minutes: number): Step {
 /** Called once when the walk ends. May finish immediately. */
 function arrive(w: World, v: Villager, t: Task): Step {
   const a = t.action;
+  if (a.type === "attend_ritual") {
+    arriveAtRitual(w, v);
+    return "running";
+  }
   const b = t.buildingId !== undefined ? w.buildings.get(t.buildingId) : undefined;
   switch (a.type) {
     case "move_to":
@@ -569,6 +583,7 @@ function arriveBuild(w: World, v: Villager, t: Task): Step {
 }
 
 function work(w: World, v: Villager, t: Task, minutes: number): Step {
+  if (t.action.type === "attend_ritual") return waitAtRitual(w, v);
   const a = t.action;
   const b = t.buildingId !== undefined ? w.buildings.get(t.buildingId) : undefined;
   switch (a.type) {
@@ -585,7 +600,7 @@ function work(w: World, v: Villager, t: Task, minutes: number): Step {
         t.phase = r.path.length ? "walk" : "work";
         return "running";
       }
-      t.progress += minutes;
+      t.progress += minutes * skill(v, a.resource);
       const per = CONFIG.work.gatherMinutes[a.resource] ?? 5;
       while (t.progress >= per) {
         t.progress -= per;
@@ -625,7 +640,7 @@ function work(w: World, v: Villager, t: Task, minutes: number): Step {
       return "running";
     case "plant": {
       if (!b || b.crop?.stage !== "empty") return { fail: "the farm is no longer empty." };
-      t.progress += minutes;
+      t.progress += minutes * skill(v, "farming");
       if (t.progress >= CONFIG.work.plantMinutes) {
         b.crop = { stage: "growing", progress: 0 };
         return { done: `Planted grain; it will be ripe in about ${CONFIG.work.farmGrowDays} days.` };
@@ -634,7 +649,7 @@ function work(w: World, v: Villager, t: Task, minutes: number): Step {
     }
     case "harvest": {
       if (!b || b.crop?.stage !== "ripe") return { fail: "nothing ripe to harvest." };
-      t.progress += minutes;
+      t.progress += minutes * skill(v, "farming");
       if (t.progress < CONFIG.work.harvestMinutes) return "running";
       const n = Math.min(invCount(b.stock, "grain"), space(v));
       if (n <= 0) return { fail: "your hands are full." };
@@ -648,7 +663,7 @@ function work(w: World, v: Villager, t: Task, minutes: number): Step {
       if (!b) return { fail: "the building site is gone." };
       if (b.complete) return { done: `The ${nice(b.type)} is finished.` };
       // Every builder subtracts their own work time, so helpers speed it up.
-      b.workLeft -= minutes;
+      b.workLeft -= minutes * skill(v, "building");
       if (b.workLeft <= 0) {
         b.workLeft = 0;
         b.complete = true;
@@ -678,7 +693,7 @@ function work(w: World, v: Villager, t: Task, minutes: number): Step {
       if (d > 1.6) {
         // Close: step straight at it (paths only reach the next tile, which can still be 2 tiles off).
         if (d < 3.5) {
-          const step = Math.min(CONFIG.villager.speed * minutes, d - 1.2);
+          const step = Math.min(CONFIG.villager.speed * skill(v, "walking") * minutes, d - 1.2);
           const nx = v.pos.x + ((an.pos.x - v.pos.x) / d) * step, ny = v.pos.y + ((an.pos.y - v.pos.y) / d) * step;
           if (passable(w, Math.floor(nx), Math.floor(ny))) {
             v.pos.x = nx;
@@ -693,7 +708,7 @@ function work(w: World, v: Villager, t: Task, minutes: number): Step {
         t.repathTick = -1e9;
         return "running";
       }
-      if (hurtAnimal(w, an, CONFIG.animals.villagerAttack * minutes, v)) {
+      if (hurtAnimal(w, an, CONFIG.animals.villagerAttack * skill(v, "hunting") * minutes, v)) {
         return { done: `Killed the ${a.animal}. You carry ${invString(v.inventory)}.` };
       }
       return "running";

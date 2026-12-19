@@ -18,7 +18,7 @@ served by [llama.cpp](https://github.com/ggml-org/llama.cpp) running on your own
 - [x] Speech and cooperation (talk while working, addressed speech, Talk log)
 - [x] Fire, animals, hazards (wolves, boars, game, hunting, fleeing, firefighting)
 - [x] God powers, reflection, beliefs (lightning, fire, meteor, drought, famine; offerings)
-- [ ] Shrine ritual and population growth
+- [x] Shrine ritual and population growth (founders talk it through; you approve or deny); villager strengths and weaknesses
 
 ## Development
 

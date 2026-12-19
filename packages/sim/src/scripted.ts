@@ -41,6 +41,14 @@ export function scriptedDecide(o: Observation, role: string): Decision {
     return d("Time to rest.", { type: "sleep" });
   }
 
+  // The dawn ritual: when the village can feed and house another, the builder and the farmer go
+  // (or anyone, once someone is already waiting).
+  const ready = v.foodDays >= 3 && v.beds > v.population;
+  if (o.ritual && !o.ritual.held && ready && s.doing !== "attend the ritual" && (role === "builder" || role === "farmer" || o.ritual.waiting.length === 1)) {
+    return d("The village can feed another; going to the ritual.", { type: "attend_ritual" });
+  }
+  if (s.doing === "attend the ritual") return d("Waiting for the ritual.", { type: "continue" });
+
   // Carrying something a blueprint needs? Deliver it.
   const needy = v.blueprints.find((b) => (["wood", "stone"] as const).some((i) => (b.needs[i] ?? 0) > 0 && carrying(i) > 0));
   if (needy) return d(`Bringing materials to the ${needy.type}.`, { type: "build" });

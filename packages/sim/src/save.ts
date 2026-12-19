@@ -25,7 +25,10 @@ export function loadWorld(s: SavedWorld): World {
   data.animals ??= [];
   data.fire ??= new Float32Array(data.width * data.height);
   data.burning ??= [];
-  for (const v of data.villagers) v.reflections ??= [];
+  for (const v of data.villagers) {
+    v.reflections ??= [];
+    v.skills ??= {};
+  }
   const rng = new Rng(0);
   rng.state = data.rng.state;
   return { ...data, rng };

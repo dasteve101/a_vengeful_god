@@ -277,11 +277,20 @@ export interface WorldEvent {
 export const WORKS = ["woodcutting", "masonry", "building", "farming", "hunting"] as const;
 export type Work = (typeof WORKS)[number];
 
+/** Things a villager can be faster or slower at than most. */
+export const SKILLS = ["wood", "stone", "berries", "farming", "building", "hunting", "walking"] as const;
+export type Skill = (typeof SKILLS)[number];
+/** Speed multipliers (missing = 1). */
+export type Skills = Partial<Record<Skill, number>>;
+
 /** Who the founders ask God for. */
 export interface Proposal {
   name: string;
   personality: string;
   work: Work;
+  /** What they will be faster at, and slower at. */
+  strength: Skill;
+  weakness: Skill;
 }
 
 /** A ritual under way: two founders at a shrine, talking until they agree or run out. */

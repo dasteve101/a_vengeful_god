@@ -12,6 +12,7 @@ import {
   isBurning,
   terrainAt,
   type Villager,
+  describeSkills,
 } from "@avg/sim";
 import type { Animal, Building } from "@avg/shared";
 import type { App } from "../app.ts";
@@ -108,6 +109,10 @@ export class InspectPanel {
     out.push(el("h2", { text: v.name, style: { color: v.color } }));
     out.push(el("div", { class: "sub", text: v.preference }));
     out.push(el("div", { class: "sub", text: v.personality }));
+    const abilities = describeSkills(v.skills);
+    if (abilities.length) {
+      out.push(el("div", { class: "abilities" }, ...abilities.map((t) => el("div", { class: Number(/at ([\d.]+)×/.exec(t)?.[1]) < 1 ? "weak" : "strong", text: t }))));
+    }
     if (!v.alive) {
       out.push(el("h3", { text: "Dead" }));
       out.push(el("div", { text: `Died of ${v.causeOfDeath ?? "unknown causes"}.` }));

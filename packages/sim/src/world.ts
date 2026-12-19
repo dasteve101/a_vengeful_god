@@ -18,6 +18,7 @@ import {
   type WorldEvent,
   type WorldEventKind,
   type RitualState,
+  type Skills,
 } from "@avg/shared";
 import { BUILDINGS, CONFIG, MINUTES_PER_DAY, MINUTES_PER_TICK } from "./config.ts";
 import { Rng } from "./rng.ts";
@@ -72,6 +73,8 @@ export interface Villager {
   preference: string;
   personality: string;
   role: string;
+  /** Speed multipliers for work they are better or worse at (missing = 1). */
+  skills: Skills;
   beliefs: Belief[];
   notes: string[];
   recent: MemoryEntry[];
@@ -328,7 +331,7 @@ export function livingVillagers(w: World): Villager[] {
 
 export function newVillager(
   w: World,
-  spec: { name: string; preference: string; personality: string; role?: string },
+  spec: { name: string; preference: string; personality: string; role?: string; skills?: Skills },
   pos: Vec,
   color: string,
 ): Villager {
@@ -347,6 +350,7 @@ export function newVillager(
     preference: spec.preference,
     personality: spec.personality,
     role: spec.role ?? "villager",
+    skills: { ...spec.skills },
     beliefs: [],
     reflections: [],
     notes: [],

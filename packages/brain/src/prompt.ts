@@ -58,6 +58,7 @@ Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>,
 - place_blueprint {building, target}: mark where a new building goes.
 - build {building}: work on an unfinished building of that type ("any" = the nearest): deliver what you carry, fetch missing materials from the stores, then build it.
 - pray: at the nearest shrine or temple for an hour. offer {item, qty}: give items to God there (they are destroyed).
+- attend_ritual: go to the shrine for the dawn ritual (05:00-09:00). When two villagers are there, they ask God for a new person to join the village, and God decides.
 - give {villager, item, qty}: hand items to someone (walks to them).
 - name_place {name}: name the place where you stand.
 - remember {text}: write a short note to yourself.
@@ -99,6 +100,7 @@ function healthWord(h: number) {
 
 export function identityBlock(o: Observation): string {
   const lines = [`YOU ARE ${o.name}.`, `Personality: ${o.personality}`, `Preferred work: ${o.preference}`];
+  if (o.abilities.length) lines.push(`Your abilities: ${o.abilities.join("; ")}.`);
   lines.push(
     o.beliefs.length
       ? `Your beliefs about God:\n${o.beliefs.map((b) => `- ${b.text}${b.place ? ` (at ${b.place})` : ""} (${Math.round(b.confidence)}% sure)`).join("\n")}`
@@ -169,6 +171,17 @@ export function stateBlock(o: Observation): string {
     );
   }
 
+  lines.push(...villageLines(o));
+  if (o.recent.length) lines.push(`RECENT:\n${o.recent.slice(-8).map((m) => `- [${clockOf(m.tick)}] ${m.text}`).join("\n")}`);
+  lines.push(`WHY YOU ARE THINKING NOW:\n${(o.triggers.length ? o.triggers : ["Time to decide."]).map((t) => `- ${t}`).join("\n")}`);
+  lines.push("Choose your next action.");
+  return lines.join("\n");
+}
+
+/** The village's state, needs and work, and the ritual if it can be held now. */
+export function villageLines(o: Observation): string[] {
+  const v = o.village;
+  const lines: string[] = [];
   const jobs = Object.entries(v.jobs)
     .filter(([k, names]) => ["wood", "stone", "food", "hunting", "building", "worship"].includes(k) || (k === "firefighting" && names.length > 0))
     .map(([k, names]) => `${k}: ${names.length ? names.join(", ") : "nobody"}`)
@@ -184,11 +197,17 @@ export function stateBlock(o: Observation): string {
       `Unfinished: ${v.blueprints.map((b) => `${b.type} (needs ${inv(b.needs) === "nothing" ? "only work" : inv(b.needs)}; ${b.helpers ? `${b.helpers} building it` : "NOBODY is building it"})`).join("; ")}.`,
     );
   }
-
-  if (o.recent.length) lines.push(`RECENT:\n${o.recent.slice(-8).map((m) => `- [${clockOf(m.tick)}] ${m.text}`).join("\n")}`);
-  lines.push(`WHY YOU ARE THINKING NOW:\n${(o.triggers.length ? o.triggers : ["Time to decide."]).map((t) => `- ${t}`).join("\n")}`);
-  lines.push("Choose your next action.");
-  return lines.join("\n");
+  const r = o.ritual;
+  if (r) {
+    lines.push(
+      r.held
+        ? "RITUAL: the dawn ritual has already been held today."
+        : `RITUAL: ${r.open ? "the dawn ritual can be held at the shrine now, until 09:00" : "the dawn ritual at the shrine opens at 05:00"}. ` +
+            (r.waiting.length ? `Waiting at the shrine: ${r.waiting.join(", ")}${r.waiting.length === 1 ? " (one more person is needed)" : ""}.` : "Nobody is waiting at the shrine yet.") +
+            (r.ready ? " The village can afford another person: if you want it to grow, attend_ritual (and ask someone to come with you)." : ""),
+    );
+  }
+  return lines;
 }
 
 /** Targets for houses and farms, counting what is already planned, and readiness to grow. */
@@ -209,7 +228,7 @@ export function villageNeeds(v: Observation["village"]): string {
   const ready = v.foodDays >= 3 && v.beds > v.population;
   parts.push(
     ready
-      ? "ready to welcome a new person"
+      ? "ready to welcome a new person: two villagers can ask God for one at the dawn ritual (attend_ritual, 05:00-09:00)"
       : `not yet ready for a new person (needs ${[v.foodDays < 3 ? "3+ days of food" : "", v.beds <= v.population ? "a spare bed" : ""].filter(Boolean).join(" and ")})`,
   );
   return `VILLAGE NEEDS: ${parts.join("; ")}.`;
@@ -225,6 +244,7 @@ export function userMessage(o: Observation): string {
 export function reflectionMessage(r: ReflectionInput): string {
   const o = r.obs;
   const lines = [`YOU ARE ${o.name}.`, `Personality: ${o.personality}`, `Preferred work: ${o.preference}`];
+  if (o.abilities.length) lines.push(`Your abilities: ${o.abilities.join("; ")}.`);
   lines.push(
     o.beliefs.length
       ? `Your beliefs about God:\n${o.beliefs.map((b, i) => `${i + 1}. ${b.text}${b.place ? ` (at ${b.place})` : ""} (${Math.round(b.confidence)}% sure)`).join("\n")}`

@@ -1,5 +1,6 @@
 import type { Observation, ReflectionInput } from "@avg/sim";
 import type { Brain, BrainResult, ReflectResult } from "./index.ts";
+import { RITUAL_SCHEMA, parseRitualTurn, ritualMessage, type RitualTurnInput, type RitualTurnResult } from "./ritual.ts";
 import { SYSTEM_PROMPT, reflectionMessage, userMessage } from "./prompt.ts";
 import { DECISION_SCHEMA, REFLECTION_SCHEMA, parseDecision, parseReflection, type JsonSchema } from "./schema.ts";
 
@@ -102,6 +103,12 @@ export class LlamaBrain implements Brain {
     this.lastReflection.set(v.name, { prompt: user, reply: JSON.stringify(value) });
     return { reflection: parseReflection(value, input.obs.beliefs.length), stats: statsOf(timings, t0) };
   }
+
+  async ritualTurn(input: RitualTurnInput): Promise<RitualTurnResult> {
+    const t0 = performance.now();
+    const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, ritualMessage(input), RITUAL_SCHEMA, { maxTokens: 300, temperature: 0.9 });
+    return { turn: parseRitualTurn(value), stats: statsOf(timings, t0) };
+  }
 }
 
 export function statsOf(timings: ChatResponse["timings"], t0: number) {
@@ -149,7 +156,7 @@ const IDENTITY_SCHEMA: JsonSchema = {
 export async function inventVillagers(url: string, preferences: string[]): Promise<Identity[]> {
   const user =
     `Invent ${preferences.length} villagers for a small, poor medieval village. Give each a short, ` +
-    `old-fashioned first name (all different) and a one-sentence personality (under 20 words) with a strength and a flaw. ` +
+    `old-fashioned first name (all different) and a one-sentence personality (under 20 words): who they are and what they are like, without listing weaknesses. ` +
     `Their preferred work, in order:\n${preferences.map((p, i) => `${i + 1}. ${p}`).join("\n")}\n` +
     `Reply with JSON: {"villagers": [{"name": "...", "personality": "..."}]}, in the same order.`;
   const { value } = await chatJson(url, "You write characters for a medieval village game.", user, IDENTITY_SCHEMA, {

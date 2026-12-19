@@ -145,7 +145,13 @@ their own work, so two builders finish twice as fast. Blueprints show how many a
   speech bubble border, ritual chat text and inspect panel.
 - **Preference:** the work they *like* to do (e.g. "prefers woodcutting: likes the log
   pile well stocked"). It is a preference, not a hard goal.
-- **Personality:** a short text description.
+- **Personality:** a short text description of who they are (no flaws written in).
+- **Abilities:** one strength and one weakness that change how fast they work: e.g. "Gathers
+  berries at 1.2× speed", "Builds at 0.8× speed". Skills: cutting wood, quarrying stone,
+  gathering berries, planting and harvesting, building, hunting and fighting, walking.
+  The starting five are strong (1.1–1.3×) at their preferred work and equally weak at one
+  other thing; villagers made at the ritual get 1.2× and 0.8× in what the founders chose.
+  Abilities are shown in the inspect panel and in the villager's own prompt.
 
 ### Priorities (stated in every prompt)
 1. **Survive:** eat, sleep, avoid danger.
@@ -363,38 +369,41 @@ what a watching god would see (what they do and say, their condition, beliefs, n
 
 ---
 
-## 8. The shrine ritual (creating new villagers)
+## 8. The shrine ritual (creating new villagers) ✅
 
-**Why villagers want to grow the village:** more people means more hands to build, farm
-and gather, and a bigger store of food set aside for hard times. The prompt tells them that
-when food is plentiful (roughly 3+ days stored) and there are spare beds (or the materials
-to build them), the village can afford another person, and they should consider attending
-the morning ritual. When food is short, a new mouth is a risk. The state block already shows
-days of food stored and beds vs. people, so they can judge it themselves.
+**Why villagers want to grow the village:** more people means more hands to build, farm and
+gather, and a better chance of getting through hard times (priority 4 in every prompt). The
+village-needs line says whether the village is *ready for a new person*: 3+ days of food
+stored and a spare bed. When it is, the dawn reminder says it's a good morning to ask God
+for someone, and that two people are needed.
 
-1. **Window:** 05:00–09:00 in-game each morning (about 20 s real time).
-2. Villagers must choose `attend_ritual`. If **2 or more** are at the same shrine (any
-   shrine counts) within the window, the **first two to arrive there** become the founders.
-   One ritual per day at most.
-3. **The game pauses** and a full-screen modal opens:
-   *"Aldric and Maren wish to bring a new soul into the village."*
-   - **Left side:** the ritual chat, streaming live, each founder's text in their colour.
-     No speech bubbles appear in the world.
-   - **Right side:** the current proposal (name, personality, preference), updated as they
-     revise it. **250-word limit** across the whole proposal, enforced by code.
-4. **Conversation rules:**
-   - Founders take turns. Each turn is a message (≤ 600 characters) plus an optional
-     revised proposal, or `agree`.
-   - **Limits:** at most 10 messages in total, and at most 90 s real time.
-   - Success: both founders `agree` to the same proposal version.
-   - Failure: the limits run out without agreement. The ritual fails and is shown as such.
-5. **Approve / Deny** become clickable once the founders agree.
-   - **Approve:** the new villager appears at the shrine with full needs and the agreed
-     name, personality and preference. A new colour is assigned.
-   - **Deny:** nothing is created. The founders get a "the god refused" event and reflect on it.
-6. The game resumes when the modal closes.
+1. **Window:** 05:00–09:00 each morning (villagers may set off from 04:00). Villagers choose
+   `attend_ritual`: they walk to a shrine (or temple) and wait. The first to arrive lets the
+   village know one more person is needed. If nobody else comes by 09:00, they give up.
+2. When **two** are waiting at the same shrine in the window, the first two become the
+   founders. One ritual per day; none at 50 villagers or without a shrine.
+3. **The game pauses** and a pop-up opens: *"Aldric and Maren wish to bring a new soul into
+   the village."* Left: the conversation, each founder in their colour, with "… is speaking".
+   Right: the current proposal (name, preferred work, personality, strength and weakness, word
+   count, and who has agreed). No speech bubbles appear in the world.
+4. **Conversation:** founders take turns. Each turn is a message (≤ 600 characters) and an
+   action: `propose` (a new or changed proposal), `agree` (to the current one as it stands) or
+   `discuss`. The opening message is always talk (what the village needs), not a proposal.
+   A proposal is checked by code (one capitalised word as the name, not taken by anyone living
+   or dead; strength ≠ weakness; ≤ 250 words); if rejected, both see why and the proposer is
+   told on their next turn. Limits: 10 messages, 90 s real time.
+   - **Success:** both founders back the same proposal (proposing it counts as backing it).
+   - **Failure:** limits run out. The pop-up says so; closing it tells the founders they
+     could not agree.
+5. **Approve / Deny** become clickable once they agree.
+   - **Approve:** the new villager appears beside the shrine, fed and rested, piety 40, with
+     the agreed name, personality, work and abilities, knowing the places their founders
+     know. The founders feel it as a blessing (and reflect); everyone else hears about it.
+   - **Deny:** nobody appears; the founders experience a *refusal* and reflect on it.
+6. The game resumes as it was when the pop-up closes.
 
-Population cap: 50 (config).
+Typical with Qwen3-4B: 4–6 messages, 5–10 s. Founders usually ask for what the village lacks
+(farmers when there are no farms) and talk each other round.
 
 ---
 
@@ -472,7 +481,7 @@ refresh resumes the village. Closing the tab pauses the world.
 5. **Speech and cooperation:** `say`, `give`, hearing radius and cooldown.
 6. **Hazards:** weather, fire, animals, hunting and protection. ✅ (protection by the god is in step 7)
 7. ✅ **God layer:** powers, blessings, piety, offerings, reflection, beliefs, place naming.
-8. **Shrine ritual:** modal, founder conversation, approve/deny, population growth to 50.
+8. ✅ **Shrine ritual:** modal, founder conversation, approve/deny, population growth to 50.
 9. **Balancing:** need rates, costs, spawn rates, decision triggers, slot count.
 
 ---
