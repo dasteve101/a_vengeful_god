@@ -169,6 +169,8 @@ export function jobOf(v: Villager): string {
       return "firefighting";
     case "flee":
       return "fleeing";
+    case "shelter":
+      return "sheltering";
     default:
       return "other";
   }
@@ -346,7 +348,7 @@ export function observe(w: World, v: Villager): Observation {
       saySecondsLeft: Math.max(0, Math.ceil(cd / 10)),
       freezeHours: (() => {
         const c = coldPerMinute(w, v);
-        return c > 0 && isNight(w) ? Math.round((v.warmth / c / 60) * 10) / 10 : undefined;
+        return c > 0 ? Math.round((v.warmth / c / 60) * 10) / 10 : undefined;
       })(),
     },
     day: dayNumber(w),

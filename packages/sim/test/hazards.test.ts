@@ -218,3 +218,22 @@ describe("blizzard", () => {
     expect(inside.warmth).toBeGreaterThan(90);
   });
 });
+
+describe("shelter", () => {
+  it("in a blizzard, villagers are told to get inside; sheltering in a house keeps them warm", () => {
+    const w = quiet(52);
+    const [v] = w.villagers as [Villager];
+    for (const o of w.villagers.slice(1)) o.alive = false;
+    const spot = findSpot(w, "house", tileOf(v.pos), 20)!;
+    addBuilding(w, "house", spot.x, spot.y, true);
+    w.weather.pending = { weather: "blizzard", atTick: w.tick + 1, divine: false };
+    for (const f of w.weather.forecast) f.weather = "blizzard";
+    v.hunger = 0;
+    run(w, 3);
+    expect(v.triggers.some((t) => /BLIZZARD has begun/.test(t))).toBe(true);
+    act(w, v, { type: "shelter" });
+    runWith(w, (4 * 60) / 1.2, [v]);
+    expect(v.task?.action.type).toBe("shelter");
+    expect(v.warmth).toBeGreaterThan(90);
+  });
+});

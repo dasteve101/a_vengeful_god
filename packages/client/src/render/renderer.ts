@@ -1,5 +1,5 @@
 import type { Animal, Vec } from "@avg/shared";
-import { BUILDINGS, TICK_HZ, amountAt, featureAt, minuteOfDay, shrineAvailable, terrainAt, type Villager, type World } from "@avg/sim";
+import { BUILDINGS, TICK_HZ, amountAt, featureAt, isIndoors, minuteOfDay, shrineAvailable, terrainAt, type Villager, type World } from "@avg/sim";
 import { T, buildingSprite, drawFeature, drawGround } from "./sprites.ts";
 
 /** How long a gravestone stays after a death (real seconds at normal speed). */
@@ -200,7 +200,7 @@ export class Renderer {
         if (graveVisible(v, w.tick)) this.drawGrave(ctx, v, w.tick);
         continue;
       }
-      if (v.asleep && v.bedId !== undefined) continue; // inside a house
+      if (isIndoors(v)) continue; // inside a house
       this.drawVillager(ctx, v, now, v.id === selectedId);
     }
 
@@ -526,7 +526,7 @@ export class Renderer {
     ctx.textBaseline = "bottom";
     for (const v of w.villagers) {
       if (!v.alive) continue;
-      const indoors = v.asleep && v.bedId !== undefined;
+      const indoors = isIndoors(v);
       if (indoors) continue;
       const s = this.worldToScreen(cam, v.pos);
       const top = s.y - cam.zoom * 0.6;

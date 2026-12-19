@@ -32,15 +32,24 @@ const NODE_UPDATE_EVERY = 10; // ticks
 export function stepWorld(w: World) {
   w.tick++;
   const m = MINUTES_PER_TICK;
+  const wasWeather = w.weather.current;
   const divineChange = updateWeather(w);
   if (divineChange) divineWeather(w, divineChange);
+  const blizzardStarts = w.weather.current === "blizzard" && wasWeather !== "blizzard";
   // Every whole hour of the night after nightfall, those still up are reminded to sleep.
   const mod = minuteOfDay(w);
   const nightHour = isNight(w) && Math.floor(mod / 60) !== Math.floor((mod - m + 1440) % 1440 / 60) && Math.floor(mod) !== CONFIG.time.nightStart;
   const nightfall = Math.floor(minuteOfDay(w)) === CONFIG.time.nightStart && Math.floor(minuteOfDay(w) - m) < CONFIG.time.nightStart;
+  const newHour = Math.floor(mod / 60) !== Math.floor(((mod - m + 1440) % 1440) / 60);
   for (const v of w.villagers) {
     if (!v.alive) continue;
-    if (nightHour && !v.asleep && v.task?.action.type !== "sleep") {
+    // Blizzard: told when it starts, and every hour while they are out in it.
+    if (w.weather.current === "blizzard" && !v.asleep && !isIndoors(v) && (blizzardStarts || newHour)) {
+      trigger(
+        v,
+        `${blizzardStarts ? "A BLIZZARD has begun" : "The blizzard rages on"}: you are outside and freezing fast (warmth ${Math.round(v.warmth)}). Go inside a house now (shelter), or sleep in a house bed, until it passes.`,
+      );
+    } else if (nightHour && !v.asleep && v.task?.action.type !== "sleep") {
       trigger(v, `It is ${clock(w)} at night and you are still up (energy ${Math.round(v.energy)}, warmth ${Math.round(v.warmth)}). Go to sleep in a house bed.`);
     }
     if (nightfall && !v.asleep) trigger(v, `Night has fallen (21:00). It gets cold outside${w.weather.current === "storm" || w.weather.current === "rain" || w.weather.current === "blizzard" ? `, and in this ${w.weather.current} dangerously so` : ""}; wolves may come.`);
@@ -60,10 +69,15 @@ export function stepWorld(w: World) {
   }
 }
 
+/** In a house bed, or sheltering inside a house. */
+export function isIndoors(v: Villager): boolean {
+  return (v.asleep && v.bedId !== undefined) || (v.task?.action.type === "shelter" && v.task.phase === "work");
+}
+
 /** Warmth a villager is losing per game minute where they are now (0 if not losing any). */
 export function coldPerMinute(w: World, v: Villager): number {
   const n = CONFIG.needs;
-  if (v.asleep && v.bedId !== undefined) return 0;
+  if (isIndoors(v)) return 0;
   if (v.warmUntilTick !== undefined && w.tick < v.warmUntilTick) return 0;
   const weather = w.weather.current;
   const night = isNight(w);
@@ -80,7 +94,7 @@ function updateNeeds(w: World, v: Villager, m: number) {
   const perDay = m / MINUTES_PER_DAY;
   const night = isNight(w);
   const weather = w.weather.current;
-  const indoors = v.asleep && v.bedId !== undefined;
+  const indoors = isIndoors(v);
   const cold = v.warmth < n.coldThreshold;
 
   // Hunger: 0 = full, 100 = starved to death.

@@ -86,6 +86,7 @@ export function actionLabel(a: Action): string {
     case "hunt": return `hunt ${a.animal}`;
     case "flee": return "flee";
     case "douse": return "fight the fire";
+    case "shelter": return "shelter in a house";
     case "attend_ritual": return "attend the ritual";
     default: return a.type;
   }
@@ -245,6 +246,10 @@ function startTask(w: World, v: Villager, a: Action): Task | string {
     case "pray": {
       const r = routeToBuilding(w, v, (b) => (b.type === "shrine" || b.type === "temple") && b.complete);
       return r ? newTask(w, a, r) : "There is no shrine to pray at.";
+    }
+    case "shelter": {
+      const r = routeToBuilding(w, v, (b) => b.type === "house" && b.complete);
+      return r ? newTask(w, a, r) : "There is no house to shelter in.";
     }
     case "offer": {
       if (invCount(v.inventory, a.item) <= 0) return `You aren't carrying any ${a.item} to offer.`;
@@ -635,8 +640,8 @@ function work(w: World, v: Villager, t: Task, minutes: number): Step {
       return "running";
     }
     case "sleep":
-      // Needs code handles energy. Night sleep lasts until dawn; naps end when rested.
-      if (v.energy >= 100 && !isNight(w)) {
+      // Needs code handles energy. Night sleep lasts until dawn; naps end when rested. In a bed, a blizzard is slept through.
+      if (v.energy >= 100 && !isNight(w) && !(v.bedId !== undefined && w.weather.current === "blizzard")) {
         wake(w, v);
         return { done: "Woke up fully rested." };
       }
@@ -674,6 +679,14 @@ function work(w: World, v: Villager, t: Task, minutes: number): Step {
         // Other helpers see b.complete on their next update and finish too.
         return { done: `Finished building the ${nice(b.type)}.` };
       }
+      return "running";
+    }
+    case "shelter": {
+      if (!b) return { fail: "the house is gone." };
+      if (v.energy < 10) return { done: "You are exhausted: lie down in a bed (sleep)." };
+      // Stay in until it is safe out: no cold weather (and day), and warm again.
+      const cold = isNight(w) || ["rain", "storm", "blizzard"].includes(w.weather.current);
+      if (!cold && v.warmth >= 90) return { done: `The cold has passed; you are warm again (warmth ${Math.round(v.warmth)}).` };
       return "running";
     }
     case "pray": {

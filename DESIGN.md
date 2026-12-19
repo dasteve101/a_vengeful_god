@@ -80,7 +80,9 @@ their own work, so two builders finish twice as fast. Blueprints show how many a
 - **Storms:** heavy rain, wind, random natural lightning strikes.
 - **Drought:** crops wither, fire spreads faster.
 - **Blizzard:** rare. Freezes anyone outside fast, day or night (about 3 hours from warm at
-  night); crops stop growing. Only a house keeps you warm.
+  night); crops stop growing. Only a house keeps you warm: villagers can `shelter` (go inside
+  the nearest house and stay until the cold passes, no bed needed) or sleep in a bed, which they
+  sleep through the blizzard in. Everyone outside is told when it starts and every hour after.
 
 ### Weather forecast (editable by the player)
 - The game keeps a **5-day forecast**. Each day has a weather type (clear / rain / storm /

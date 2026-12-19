@@ -25,6 +25,7 @@ import {
   livingVillagers,
   stepWorld,
   type World,
+  isIndoors,
 } from "@avg/sim";
 import type { Animal, Vec } from "@avg/shared";
 import type { App, Selection, Tool } from "./app.ts";
@@ -297,7 +298,7 @@ function lightningTarget(p: Vec): Vec | undefined {
   const w = app.world;
   let best: Vec | undefined, bestD = SNAP;
   for (const v of w.villagers) {
-    if (!v.alive || (v.asleep && v.bedId !== undefined)) continue; // indoors: hidden
+    if (!v.alive || isIndoors(v)) continue; // indoors: hidden
     const d = Math.hypot(v.pos.x - p.x, v.pos.y - (p.y + 0.1));
     if (d < bestD) (bestD = d), (best = v.pos);
   }
@@ -344,7 +345,7 @@ function pickVillager(p: Vec) {
   let best: (typeof app.world.villagers)[number] | undefined;
   let bestD = 0.8;
   for (const v of app.world.villagers) {
-    if (v.alive && v.asleep && v.bedId !== undefined) continue; // indoors
+    if (v.alive && isIndoors(v)) continue; // indoors
     if (!v.alive && !graveVisible(v, app.world.tick)) continue;
     const d = Math.hypot(v.pos.x - p.x, v.pos.y - (p.y + 0.1)) - (v.alive ? 0.2 : 0);
     if (d < bestD) {

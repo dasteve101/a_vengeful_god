@@ -43,6 +43,7 @@ export const ACTION_SCHEMAS: JsonSchema[] = [
   act("hunt", { animal: en(ANIMAL_KINDS) }),
   act("flee"),
   act("douse"),
+  act("shelter"),
   act("wait", { seconds: int(1, 30) }),
   act("continue"),
 ];

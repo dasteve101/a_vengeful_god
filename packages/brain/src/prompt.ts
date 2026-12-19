@@ -53,7 +53,8 @@ Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>,
 - deposit {item, qty}: into the nearest store for it. qty 0 = all you carry.
 - take {item, qty}: from the nearest store that has it.
 - eat {item}: from your hands, or walks to the granary and eats there. Eats until full.
-- sleep: in the nearest free house bed if there is one, otherwise on the ground.
+- sleep: in the nearest free house bed if there is one, otherwise on the ground. In a blizzard you sleep on until it passes.
+- shelter: go inside the nearest house and stay there, warm, until the cold weather passes (no bed needed). Do this in a blizzard, or whenever you are cold outside.
 - plant / harvest: the nearest farm that is ready.
 - place_blueprint {building, target}: mark where a new building goes.
 - build {building}: work on an unfinished building of that type ("any" = the nearest): deliver what you carry, fetch missing materials from the stores, then build it.
@@ -125,10 +126,15 @@ export function stateBlock(o: Observation): string {
   );
   lines.push(`Carrying: ${inv(s.inventory)} (${s.carryLeft ? `${s.carryLeft} free` : "HANDS FULL: deposit, build or give before gathering"}). Doing: ${s.doing}${s.asleep ? (s.inBed ? " in a bed" : " on the ground") : ""}.${s.saySecondsLeft ? ` You can speak again in ${s.saySecondsLeft}s.` : ""}`);
 
-  if (s.freezeHours !== undefined && s.warmth < 60) {
+  if (o.weather === "blizzard" && s.freezeHours !== undefined) {
+    lines.push(
+      `!!! BLIZZARD: you are outside and freezing fast (warmth ${s.warmth}; at this rate you die in about ${s.freezeHours < 1 ? "less than an hour" : `${Math.round(s.freezeHours)} hour${Math.round(s.freezeHours) > 1 ? "s" : ""}`}). ` +
+        "GO INSIDE A HOUSE NOW (shelter), or sleep in a house bed. Nothing else matters until the blizzard passes. !!!",
+    );
+  } else if (s.freezeHours !== undefined && s.warmth < 60) {
     lines.push(
       `!!! YOU ARE FREEZING: warmth ${s.warmth} and falling; at 0 you die, in about ${s.freezeHours < 1 ? "less than an hour" : `${Math.round(s.freezeHours)} hour${Math.round(s.freezeHours) > 1 ? "s" : ""}`} at this rate. ` +
-        `Get into a house bed now (sleep) to warm up${v.freeBeds ? ` (${v.freeBeds} free)` : ""}. !!!`,
+        `Go inside a house now (shelter) or into a house bed (sleep${v.freeBeds ? `: ${v.freeBeds} free` : ""}) to warm up. !!!`,
     );
   }
   if (o.night && !s.asleep && s.doing !== "sleep") {

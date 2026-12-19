@@ -32,6 +32,9 @@ export function scriptedDecide(o: Observation, role: string): Decision {
   }
 
   // Survival.
+  if (o.weather === "blizzard" && s.freezeHours !== undefined && s.doing !== "shelter in a house") {
+    return d("A blizzard! Getting inside.", { type: "shelter" });
+  }
   if (s.hunger > 65) {
     if (food) return d("I'm hungry, eating what I carry.", { type: "eat", item: food });
     const stored = (["grain", "berries", "meat"] as const).find((f) => invCount(v.stores, f) > 0);

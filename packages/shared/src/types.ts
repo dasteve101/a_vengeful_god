@@ -158,6 +158,8 @@ export type Action =
   | { type: "hunt"; animal: AnimalKind }
   /** Run away from the nearest danger (animal or fire). */
   | { type: "flee" }
+  /** Go inside the nearest house and stay there, warm, until the cold weather passes. */
+  | { type: "shelter" }
   /** Fetch water (lake or well) and throw it on the nearest fire, until no fire is near. */
   | { type: "douse" }
   /** Keep doing the current task (e.g. after being spoken to). */
