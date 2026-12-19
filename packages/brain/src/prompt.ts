@@ -214,7 +214,7 @@ export function villageLines(o: Observation): string[] {
   lines.push(villageNeeds(v, o.drive !== undefined && o.drive.startsWith("Expansionist")));
   if (v.blueprints.length) {
     lines.push(
-      `Unfinished: ${v.blueprints.map((b) => `${b.type} (needs ${inv(b.needs) === "nothing" ? "only work" : inv(b.needs)}; ${b.helpers ? `${b.helpers} building it` : "NOBODY is building it"})`).join("; ")}.`,
+      `Unfinished: ${v.blueprints.map((b) => `${b.type} (needs ${inv(b.needs) === "nothing" ? "only work" : inv(b.needs)}${b.workLeft <= 15 && inv(b.needs) === "nothing" ? `: ALMOST DONE, ${b.workLeft} min of work left` : `, then ${b.workLeft} min of work`}; ${b.helpers ? `${b.helpers} building it` : "NOBODY is building it"})`).join("; ")}. build {building} goes to the one nearest to finished.`,
     );
   }
   const r = o.ritual;

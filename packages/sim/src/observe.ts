@@ -90,7 +90,7 @@ export interface VillageSummary {
   avgPiety: number;
   /** Who is doing what, by job. */
   jobs: Record<string, string[]>;
-  blueprints: { type: BuildingType; needs: Inventory; helpers: number }[];
+  blueprints: { type: BuildingType; needs: Inventory; helpers: number; workLeft: number }[];
 }
 
 export interface Observation {
@@ -192,7 +192,7 @@ export function villageSummary(w: World): VillageSummary {
   const blueprints: VillageSummary["blueprints"] = [];
   for (const b of w.buildings.values()) {
     if (!b.complete) {
-      blueprints.push({ type: b.type, needs: { ...b.needs }, helpers: helpersOn(w, b) });
+      blueprints.push({ type: b.type, needs: { ...b.needs }, helpers: helpersOn(w, b), workLeft: Math.ceil(b.workLeft) });
       continue;
     }
     if (BUILDINGS[b.type].stores) for (const [k, n] of Object.entries(b.stock)) invAdd(stores, k as Item, n ?? 0);

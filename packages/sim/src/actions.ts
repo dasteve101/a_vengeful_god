@@ -256,10 +256,16 @@ function startTask(w: World, v: Villager, a: Action): Task | string {
       if (a.blueprint) {
         r = resolveRoute(w, v, a.blueprint);
         if (typeof r !== "string" && !(r.building && ok(r.building))) r = "That is not an unfinished building.";
-      } else if (a.building && a.building !== "any") {
-        const kind = a.building;
-        r = routeToBuilding(w, v, (b) => ok(b) && b.type === kind) ?? `There is no unfinished ${nice(kind)}. Place a blueprint first.`;
-      } else r = routeToBuilding(w, v, ok) ?? "There are no unfinished buildings. Place a blueprint first.";
+      } else {
+        const kind = a.building && a.building !== "any" ? a.building : undefined;
+        const want = (b: Building) => ok(b) && (!kind || b.type === kind);
+        // The one nearest to finished first, so nothing is left almost done.
+        const best = [...w.buildings.values()].filter(want).sort((x, y) => remainingWork(x) - remainingWork(y))[0];
+        r =
+          (best && routeToBuilding(w, v, (b) => b.id === best.id)) ??
+          routeToBuilding(w, v, want) ??
+          (kind ? `There is no unfinished ${nice(kind)}. Place a blueprint first.` : "There are no unfinished buildings. Place a blueprint first.");
+      }
       if (typeof r === "string") return r;
       const t = newTask(w, a, r);
       t.siteId = r.building!.id;
@@ -325,6 +331,11 @@ function startTask(w: World, v: Villager, a: Action): Task | string {
     default:
       return `Unknown action.`;
   }
+}
+
+/** Rough work still to do on a site: building time plus fetching what it still needs. */
+function remainingWork(b: Building): number {
+  return b.workLeft + invTotal(b.needs) * 3;
 }
 
 function placeBlueprint(w: World, v: Villager, type: Building["type"], target: string): Task | string {

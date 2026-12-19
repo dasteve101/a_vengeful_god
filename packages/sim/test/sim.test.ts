@@ -408,3 +408,26 @@ describe("builders' favourites", () => {
     expect(favouriteSpeed(b, b.favourites![0]!)).toBe(FAVOURITE_SPEED);
   });
 });
+
+describe("build picks the site nearest to finished", () => {
+  it("with two unfinished houses, build house goes to the almost-done one even if it is further", () => {
+    const w = generateWorld(10);
+    w.animals = [];
+    const v = w.villagers[0]!;
+    for (const o of w.villagers.slice(1)) o.alive = false;
+    v.hunger = 0;
+    const t = { x: Math.floor(v.pos.x), y: Math.floor(v.pos.y) };
+    const nearSpot = findSpot(w, "house", { x: t.x + 3, y: t.y }, 10)!;
+    const near = addBuilding(w, "house", nearSpot.x, nearSpot.y, false);
+    const farSpot = findSpot(w, "house", { x: t.x - 14, y: t.y + 6 }, 10)!;
+    const far = addBuilding(w, "house", farSpot.x, farSpot.y, false);
+    near.needs = {};
+    far.needs = {};
+    far.workLeft = 0.6;
+    applyDecision(w, v, { thought: "", action: { type: "build", building: "house" } });
+    expect(v.task!.siteId).toBe(far.id);
+    for (let i = 0; i < 400 && !far.complete; i++) stepWorld(w);
+    expect(far.complete).toBe(true);
+    expect(near.complete).toBe(false);
+  });
+});
