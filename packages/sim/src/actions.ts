@@ -14,7 +14,7 @@ import { animalById, hurtAnimal, isPredator, nearestAnimal } from "./animals.ts"
 import { extinguish, fireNear, isBurning } from "./fire.ts";
 import { findPath } from "./path.ts";
 import { routeToPoint } from "./targets.ts";
-import { skill } from "./skills.ts";
+import { favouriteSpeed, skill } from "./skills.ts";
 import { faithOf, prayed } from "./faith.ts";
 import { experience } from "./divine.ts";
 import { arriveAtRitual, cannotAttend, ritualShrineFor, shrineAvailable, waitAtRitual } from "./ritual.ts";
@@ -714,7 +714,7 @@ function work(w: World, v: Villager, t: Task, minutes: number): Step {
       if (!b) return { fail: "the building site is gone." };
       if (b.complete) return { done: `The ${nice(b.type)} is finished.` };
       // Every builder subtracts their own work time, so helpers speed it up.
-      b.workLeft -= minutes * skill(v, "building");
+      b.workLeft -= minutes * skill(v, "building") * favouriteSpeed(v, b.type);
       if (b.workLeft <= 0) {
         b.workLeft = 0;
         b.complete = true;

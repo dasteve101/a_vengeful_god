@@ -1,6 +1,6 @@
 import type { BuildingType, Inventory, Item, MemoryEntry, Belief, Vec } from "@avg/shared";
 import { ritualInfo, type RitualInfo } from "./ritual.ts";
-import { describeSkills } from "./skills.ts";
+import { describeFavourites, describeSkills } from "./skills.ts";
 import { faithOf } from "./faith.ts";
 import { driveOf } from "./drive.ts";
 import { coldPerMinute } from "./tick.ts";
@@ -334,7 +334,7 @@ export function observe(w: World, v: Villager): Observation {
     name: v.name,
     preference: v.preference,
     personality: v.personality,
-    abilities: describeSkills(v.skills),
+    abilities: [...describeSkills(v.skills), ...(describeFavourites(v.favourites) ? [describeFavourites(v.favourites)!] : [])],
     faith: faithOf(v).prompt,
     drive: driveOf(v)?.prompt,
     self: {

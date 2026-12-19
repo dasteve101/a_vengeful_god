@@ -82,6 +82,8 @@ export interface Villager {
   faith: Faith;
   /** What they want for the village, if anything in particular. */
   drive?: Drive;
+  /** Builders: building types they especially like (and build a little faster). */
+  favourites?: BuildingType[];
   /** Last time an expansionist felt the urge to go to the shrine. */
   lastUrgeTick?: number;
   /** Fainted from hunger already (until they eat). */
@@ -348,7 +350,7 @@ export function livingVillagers(w: World): Villager[] {
 
 export function newVillager(
   w: World,
-  spec: { name: string; preference: string; personality: string; role?: string; skills?: Skills; faith?: Faith; drive?: Drive },
+  spec: { name: string; preference: string; personality: string; role?: string; skills?: Skills; faith?: Faith; drive?: Drive; favourites?: BuildingType[] },
   pos: Vec,
   color: string,
 ): Villager {
@@ -370,6 +372,7 @@ export function newVillager(
     skills: { ...spec.skills },
     faith: spec.faith ?? "faithful",
     ...(spec.drive ? { drive: spec.drive } : {}),
+    ...(spec.favourites?.length ? { favourites: spec.favourites } : {}),
     beliefs: [],
     reflections: [],
     notes: [],

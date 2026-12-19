@@ -13,6 +13,7 @@ import {
   terrainAt,
   type Villager,
   describeSkills,
+  describeFavourites,
   shrineAvailable,
   describeFaith,
   driveOf,
@@ -113,6 +114,8 @@ export class InspectPanel {
     out.push(el("div", { class: "sub", text: v.preference }));
     out.push(el("div", { class: "sub", text: v.personality }));
     out.push(el("div", { class: "faith", text: `🙏 ${describeFaith(v.faith)}` }));
+    const fav = describeFavourites(v.favourites);
+    if (fav) out.push(el("div", { class: "faith", text: `🔨 ${fav}` }));
     const drive = driveOf(v);
     if (drive) out.push(el("div", { class: "faith", text: `${drive.icon} ${drive.describe}` }));
     const abilities = describeSkills(v.skills);

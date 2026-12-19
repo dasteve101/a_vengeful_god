@@ -7,7 +7,7 @@
 import { SKILLS, WORKS, type Building, type Proposal, type Skills, type Work } from "@avg/shared";
 import { rollFaith } from "./faith.ts";
 import { expansionistUrge, rollDrive } from "./drive.ts";
-import { RITUAL_STRENGTH, RITUAL_WEAKNESS, WORK_SKILL, describeSkills } from "./skills.ts";
+import { RITUAL_STRENGTH, RITUAL_WEAKNESS, WORK_SKILL, describeSkills, rollFavourites } from "./skills.ts";
 import { CONFIG, MINUTES_PER_TICK } from "./config.ts";
 import { experience } from "./divine.ts";
 import {
@@ -304,7 +304,7 @@ export function resolveRitual(w: World, outcome: RitualOutcome, proposal?: Propo
   const spot = nearestPassable(w, tileOf({ x: at.x, y: at.y + 1.5 }));
   const nv = newVillager(
     w,
-    { name: proposal.name, personality: proposal.personality, preference: spec.preference, role: spec.role, skills: proposalSkills(proposal), faith: rollFaith(w.rng), drive: rollDrive(w.rng) },
+    { name: proposal.name, personality: proposal.personality, preference: spec.preference, role: spec.role, skills: proposalSkills(proposal), faith: rollFaith(w.rng), drive: rollDrive(w.rng), favourites: proposal.work === "building" ? rollFavourites(w.rng) : undefined },
     spot,
     villagerColor(w.villagers.length),
   );

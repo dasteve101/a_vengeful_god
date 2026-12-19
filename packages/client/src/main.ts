@@ -8,6 +8,7 @@ import {
   AIMED_SMITES,
   FAITH,
   DRIVE,
+  describeFavourites,
   applyDecision,
   CREATIONS,
   SMITES,
@@ -172,7 +173,7 @@ async function nameVillagers() {
   app.setPaused(true);
   naming.classList.add("open");
   try {
-    const ids = await inventVillagers(app.llamaUrl, w.villagers.map((v) => `${v.preference} Faith: ${FAITH[v.faith].label.toLowerCase()}.${v.drive ? ` Drive: ${DRIVE[v.drive].label.toLowerCase()} (${DRIVE[v.drive].describe.split(": ")[1]}).` : ""}`));
+    const ids = await inventVillagers(app.llamaUrl, w.villagers.map((v) => `${v.preference} Faith: ${FAITH[v.faith].label.toLowerCase()}.${v.favourites?.length ? ` ${describeFavourites(v.favourites)}.` : ""}${v.drive ? ` Drive: ${DRIVE[v.drive].label.toLowerCase()} (${DRIVE[v.drive].describe.split(": ")[1]}).` : ""}`));
     if (app.world !== w) return;
     w.villagers.forEach((v, i) => {
       v.name = ids[i]!.name;

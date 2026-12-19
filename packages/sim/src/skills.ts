@@ -2,7 +2,7 @@
  * Strengths and weaknesses: each villager is faster at one thing and slower at another. They are
  * plain speed multipliers on work (and walking), shown in the villager's description and prompt.
  */
-import { SKILLS, type Skill, type Skills, type Work } from "@avg/shared";
+import { SKILLS, type BuildingType, type Skill, type Skills, type Work } from "@avg/shared";
 import type { Rng } from "./rng.ts";
 
 export { SKILLS };
@@ -64,3 +64,29 @@ export function describeSkills(skills: Skills | undefined): string[] {
     .sort((a, b) => b[1]! - a[1]!)
     .map(([s, m]) => `${SKILL_VERB[s as Skill]} at ${fmt(m!)} speed`);
 }
+
+// ---------- Builders' favourite buildings ----------
+
+/** Buildings a builder can be especially fond of. */
+export const FAVOURITE_CHOICES = ["house", "farm", "granary", "log_pile", "stone_pile", "shrine", "well", "palisade"] as const satisfies readonly BuildingType[];
+/** Speed on a favourite building. */
+export const FAVOURITE_SPEED = 1.15;
+
+const plural = (t: BuildingType) => (t === "log_pile" ? "log piles" : t === "stone_pile" ? "stone piles" : `${t}s`);
+
+/** One or two favourites. */
+export function rollFavourites(rng: Rng): BuildingType[] {
+  const pool = [...FAVOURITE_CHOICES] as BuildingType[];
+  const n = rng.chance(0.5) ? 2 : 1;
+  const out: BuildingType[] = [];
+  for (let i = 0; i < n; i++) out.push(pool.splice(rng.int(0, pool.length - 1), 1)[0]!);
+  return out;
+}
+
+/** "Likes building farms and wells (1.15× faster)". */
+export function describeFavourites(f: BuildingType[] | undefined): string | undefined {
+  if (!f?.length) return undefined;
+  return `Likes building ${f.map(plural).join(" and ")} (${FAVOURITE_SPEED}× faster)`;
+}
+
+export const favouriteSpeed = (v: { favourites?: BuildingType[] }, t: BuildingType) => (v.favourites?.includes(t) ? FAVOURITE_SPEED : 1);

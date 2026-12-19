@@ -23,6 +23,9 @@ import {
   wantingDecision,
   type Villager,
   type World,
+  observe,
+  favouriteSpeed,
+  FAVOURITE_SPEED,
 } from "@avg/sim";
 
 const act = (w: World, v: Villager, action: Decision["action"]) => applyDecision(w, v, { thought: "", action });
@@ -390,5 +393,18 @@ describe("sleep check", () => {
     applyDecision(w, v, { thought: "", action: { type: "continue" } });
     stepWorld(w);
     expect(v.asleep).toBe(true);
+  });
+});
+
+describe("builders' favourites", () => {
+  it("builders like one or two building types, build them faster, and see it in their prompt", () => {
+    const w = generateWorld(9);
+    const builders = w.villagers.filter((v) => v.role === "builder");
+    expect(builders.length).toBeGreaterThan(0);
+    for (const b of builders) expect(b.favourites!.length).toBeGreaterThanOrEqual(1);
+    for (const v of w.villagers.filter((v) => v.role !== "builder")) expect(v.favourites).toBeUndefined();
+    const b = builders[0]!;
+    expect(observe(w, b).abilities.join(" ")).toMatch(/Likes building/);
+    expect(favouriteSpeed(b, b.favourites![0]!)).toBe(FAVOURITE_SPEED);
   });
 });
