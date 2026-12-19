@@ -19,7 +19,18 @@ export function scriptedDecide(o: Observation, role: string): Decision {
     if (line) return d("Telling the others.", { type: "say", text: line });
   }
 
-  // Survival first.
+  // Danger first.
+  if (o.attackedBy.length) {
+    const kind = o.attackedBy[0] as "wolf" | "boar";
+    if (role === "hunter" || s.health > 60) return d(`Fighting off the ${kind}!`, { type: "hunt", animal: kind });
+    return d(`Running from the ${kind}!`, { type: "flee" });
+  }
+  if (o.fire && o.fire.nearest <= 2) return d("Fire! Getting away.", { type: "flee" });
+  if (o.fire && (role === "builder" || role === "mason") && s.doing !== "fight the fire") {
+    return d("Putting out the fire.", { type: "douse" });
+  }
+
+  // Survival.
   if (s.hunger > 65) {
     if (food) return d("I'm hungry, eating what I carry.", { type: "eat", item: food });
     const stored = (["grain", "berries", "meat"] as const).find((f) => invCount(v.stores, f) > 0);
@@ -92,6 +103,12 @@ export function scriptedDecide(o: Observation, role: string): Decision {
         return d(`Working on the ${blueprint.type}.`, { type: "build" });
       }
       return d("Nothing to build, cutting wood.", { type: "gather", resource: "wood" });
+    }
+    case "hunter": {
+      if (carrying("meat") > 0) return d("Storing the meat before it rots.", { type: "deposit", item: "meat", qty: 0 });
+      const game = o.animals.find((a) => a.kind === "deer") ?? o.animals.find((a) => a.kind === "rabbit");
+      if (game) return d(`Hunting the ${game.kind}.`, { type: "hunt", animal: game.kind as "deer" | "rabbit" });
+      return d("Looking for game.", { type: "move_to", target: `dir:${["N", "E", "S", "W"][o.day % 4]}:12` });
     }
     default:
       if (s.piety < 40) return d("I should pray.", { type: "pray" });

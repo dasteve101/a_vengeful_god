@@ -349,3 +349,25 @@ describe("death and building logistics", () => {
     expect(v.asleep).toBe(true);
   });
 });
+
+describe("arriving with no steps to walk", () => {
+  it("depositing next to a store, and sleeping next to a house, still happen", () => {
+    const w = generateWorld(51);
+    const v = first(w);
+    for (const o of w.villagers.slice(1)) o.alive = false;
+    const pile = [...w.buildings.values()].find((b) => b.type === "log_pile")!;
+    // Stand right next to the log pile.
+    v.pos = { x: pile.pos.x - 0.5, y: pile.pos.y + 0.5 };
+    v.inventory = { wood: 4 };
+    const before = invCount(pile.stock, "wood");
+    expect(act(w, v, { type: "deposit", item: "wood", qty: 0 })).toBeNull();
+    run(w, 3);
+    expect(invCount(pile.stock, "wood")).toBe(before + 4);
+    const house = [...w.buildings.values()].find((b) => b.type === "house")!;
+    v.pos = { x: house.pos.x - 0.5, y: house.pos.y + 0.5 };
+    expect(act(w, v, { type: "sleep" })).toBeNull();
+    run(w, 3);
+    expect(v.asleep).toBe(true);
+    expect(v.bedId).toBe(house.id);
+  });
+});

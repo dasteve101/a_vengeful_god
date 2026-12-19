@@ -108,3 +108,5 @@ button:disabled { opacity: 0.45; cursor: default; }
 #naming { top: 45%; left: 50%; transform: translate(-50%, -50%); padding: 18px 26px; display: none; }
 #naming.open { display: block; }
 #toolbar button, #toolbar .group { white-space: nowrap; }
+#log .danger { color: #ffb36b; }
+.bad { color: #ff9a7a; margin: 4px 0; }

@@ -15,7 +15,7 @@ import {
   stepWorld,
   type World,
 } from "@avg/sim";
-import type { Vec } from "@avg/shared";
+import type { Animal, Vec } from "@avg/shared";
 import type { App, Selection, Tool } from "./app.ts";
 import { Renderer, graveVisible, type Camera } from "./render/renderer.ts";
 import { storeWorld, restoreWorld } from "./storage.ts";
@@ -241,6 +241,18 @@ function paint(p: Vec, kind: Creation) {
   if (create(app.world, Math.floor(p.x), Math.floor(p.y), kind)) renderer.updateTerrain();
 }
 
+function pickAnimal(p: Vec) {
+  let best: Animal | undefined, bd = 0.9;
+  for (const a of app.world.animals) {
+    const d = Math.hypot(a.pos.x - p.x, a.pos.y - p.y);
+    if (d < bd) {
+      bd = d;
+      best = a;
+    }
+  }
+  return best;
+}
+
 function pickVillager(p: Vec) {
   let best: (typeof app.world.villagers)[number] | undefined;
   let bestD = 0.8;
@@ -269,6 +281,8 @@ function click(p: Vec) {
     return;
   }
   if (v) return app.select({ kind: "villager", id: v.id });
+  const an = pickAnimal(p);
+  if (an) return app.select({ kind: "animal", id: an.id });
   const tx = Math.floor(p.x), ty = Math.floor(p.y);
   if (!inBounds(w, tx, ty)) return app.select(null);
   const b = buildingAtTile(w, tx, ty);

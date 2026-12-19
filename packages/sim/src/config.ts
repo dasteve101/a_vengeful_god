@@ -55,7 +55,7 @@ export const CONFIG = {
     hungerAlerts: [60, 80, 95],
     energyAlerts: [25, 10],
     /** Warmth lost per game minute outside at night, by weather. */
-    coldPerMinute: { clear: 100 / (10 * 60), drought: 100 / (12 * 60), rain: 100 / (6 * 60), storm: 100 / (4 * 60) } as Record<string, number>,
+    coldPerMinute: { clear: 100 / (12 * 60), drought: 100 / (14 * 60), rain: 100 / (8 * 60), storm: 100 / (6 * 60) } as Record<string, number>,
     /** Extra cold multiplier at full wind. */
     windChill: 0.5,
     /** Warmth regained per minute inside a house / outside in dry daylight. */
@@ -63,6 +63,8 @@ export const CONFIG = {
     warmDaylightPerMinute: 100 / (4 * 60),
     /** Below this warmth, health drains and sleep is halved. */
     coldThreshold: 30,
+    /** Daytime rain/storm can't take warmth below this. */
+    dayWetFloor: 50,
     coldDamagePerDay: 40,
     warmthAlerts: [40, 20],
   },
@@ -88,6 +90,61 @@ export const CONFIG = {
     bushBerries: 6,
     bushRegrowDays: 4,
     saplingGrowDays: 4,
+  },
+
+  animals: {
+    /** Wild population the world keeps topped up (outside the village). */
+    population: { deer: 10, rabbit: 12, boar: 4 } as Record<string, number>,
+    /** Tiles per game minute (villagers walk 1/3). */
+    speed: { deer: 0.3, rabbit: 0.28, boar: 0.3, wolf: 0.36 } as Record<string, number>,
+    wanderSpeedFactor: 0.4,
+    health: { deer: 30, rabbit: 8, boar: 60, wolf: 40 } as Record<string, number>,
+    meat: { deer: 6, rabbit: 2, boar: 8, wolf: 3 } as Record<string, number>,
+    /** Health an attacking animal takes from a villager per game minute. */
+    attack: { boar: 0.7, wolf: 0.5 } as Record<string, number>,
+    /** Health a hunting villager takes from an animal per game minute. */
+    villagerAttack: 1.5,
+    /** Prey notice villagers this close and run. */
+    fleeRadius: 5,
+    /** Boars charge villagers this close. */
+    boarRadius: 2.5,
+    /** Wolves look for prey within this radius. */
+    wolfSight: 18,
+    /** A villager counts as alone with nobody awake within this radius. */
+    aloneRadius: 4,
+    /** Chance a wolf pack comes on a given night (from the second night on). */
+    wolfNightChance: 0.6,
+    packSize: [2, 3],
+    /** Wild animals don't spawn this close to the village centre. */
+    spawnClear: 22,
+    /** Meat rots after this many game days unless stored in a granary. */
+    meatSpoilDays: 2,
+  },
+
+  fire: {
+    /** Game minutes a tile burns, by fuel. */
+    burn: { tree: 90, sapling: 20, bush: 30, grass: 12, building: 300 } as Record<string, number>,
+    /** Chance per fire update (12 game minutes) a burning tile lights each neighbour, by the neighbour's fuel. */
+    spread: { tree: 0.22, sapling: 0.1, bush: 0.15, grass: 0.04, building: 0.12 } as Record<string, number>,
+    /** Multiplier for spreading downwind, scaled by wind strength. */
+    windBoost: 3,
+    weatherSpread: { clear: 1, drought: 2.2, rain: 0.25, storm: 0.35 } as Record<string, number>,
+    /** Chance per update a burning tile is put out by the weather. */
+    weatherDouse: { clear: 0, drought: 0, rain: 0.15, storm: 0.2 } as Record<string, number>,
+    /** Health per game minute lost standing in fire. */
+    damage: 1.5,
+    /** Building hp lost per game minute per burning tile (hp 100). */
+    buildingBurn: 0.1,
+    /** Chance per fire update that a storm's lightning starts a fire somewhere. */
+    stormLightning: 0.015,
+    /** Game minutes to fill a bucket and to throw it. */
+    fillMinutes: 3,
+    /** A soaked tile can't catch fire for this long. */
+    soakMinutes: 60,
+    /** Splashed neighbours burn at most this much longer. */
+    splashLeaves: 10,
+    ashRegrowDays: 3,
+    throwMinutes: 2,
   },
 
   startingStock: {

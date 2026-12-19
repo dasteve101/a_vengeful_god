@@ -1,3 +1,4 @@
+import { spawnWildlife } from "./animals.ts";
 import { TERRAIN, type BuildingType, type Vec } from "@avg/shared";
 import { BUILDINGS, CONFIG } from "./config.ts";
 import { Rng, valueNoise } from "./rng.ts";
@@ -100,6 +101,7 @@ export function generateWorld(seed: number, villagers: VillagerSpec[] = DEFAULT_
     const spot = nearestPassable(w, { x: Math.round(c.x + Math.cos(ang) * 3), y: Math.round(c.y + Math.sin(ang) * 3) });
     newVillager(w, spec, spot, villagerColor(i));
   });
+  spawnWildlife(w);
 
   return w;
 }

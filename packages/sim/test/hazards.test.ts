@@ -1,0 +1,189 @@
+import { describe, expect, it } from "vitest";
+import type { Decision } from "@avg/shared";
+import {
+  CONFIG,
+  TICKS_PER_DAY,
+  addBuilding,
+  applyDecision,
+  featureAt,
+  findSpot,
+  generateWorld,
+  ignite,
+  invCount,
+  isBurning,
+  passable,
+  setFeature,
+  stepWorld,
+  takeObservation,
+  tileOf,
+  wantingDecision,
+  type Villager,
+  type World,
+} from "@avg/sim";
+
+const act = (w: World, v: Villager, action: Decision["action"]) => applyDecision(w, v, { thought: "", action });
+const run = (w: World, ticks: number) => {
+  for (let i = 0; i < ticks; i++) stepWorld(w);
+};
+/** Everyone except `busy` just waits. */
+const idleOthers = (w: World, busy: Villager[] = []) => {
+  for (const v of wantingDecision(w)) {
+    takeObservation(w, v);
+    if (!busy.includes(v)) act(w, v, { type: "wait", seconds: 30 });
+  }
+};
+const runWith = (w: World, ticks: number, busy: Villager[] = [], until?: () => boolean) => {
+  for (let i = 0; i < ticks && !until?.(); i++) {
+    idleOthers(w, busy);
+    stepWorld(w);
+  }
+};
+/** A world with no wildlife, calm weather, and only the first villager alive. */
+function quiet(seed: number): World {
+  const w = generateWorld(seed);
+  w.animals = [];
+  for (const f of w.weather.forecast) f.weather = "clear";
+  w.weather.current = "clear";
+  return w;
+}
+const solo = (w: World) => {
+  for (const v of w.villagers.slice(1)) v.alive = false;
+  return w.villagers[0]!;
+};
+const free = (w: World, near: { x: number; y: number }) => findSpot(w, "palisade", near, 8)!;
+
+describe("animals", () => {
+  it("hunting a deer kills it and yields meat", () => {
+    const w = quiet(31);
+    const v = solo(w);
+    const t = tileOf(v.pos);
+    const p = free(w, { x: t.x + 6, y: t.y });
+    w.animals.push({ id: 999, kind: "deer", pos: { x: p.x + 0.5, y: p.y + 0.5 }, health: 30, state: "wander", repathTick: 0 });
+    expect(act(w, v, { type: "hunt", animal: "deer" })).toBeNull();
+    runWith(w, 1500, [v], () => !w.animals.some((a) => a.id === 999));
+    expect(w.animals.some((a) => a.id === 999)).toBe(false);
+    expect(invCount(v.inventory, "meat")).toBe(CONFIG.animals.meat.deer);
+  });
+
+  it("wolves go for a lone villager outside at night but not one asleep in a house", () => {
+    const w = quiet(32);
+    const [out, inside] = w.villagers;
+    for (const v of w.villagers.slice(2)) v.alive = false;
+    runWith(w, Math.round((16 * 60) / 1.2)); // 22:00
+    w.animals = [];
+    act(w, inside!, { type: "sleep" });
+    runWith(w, 60, [inside!]);
+    expect(inside!.bedId).toBeDefined();
+    // Move the outside villager away from the house and put a pack nearby.
+    const t = tileOf(out!.pos);
+    const far = free(w, { x: t.x + 12, y: t.y + 12 });
+    out!.pos = { x: far.x + 0.5, y: far.y + 0.5 };
+    out!.task = null;
+    out!.energy = 80;
+    const wp = free(w, { x: far.x + 8, y: far.y });
+    for (let i = 0; i < 2; i++) w.animals.push({ id: 900 + i, kind: "wolf", pos: { x: wp.x + 0.5, y: wp.y + 0.5 }, health: 40, state: "wander", repathTick: 0 });
+    const h0 = out!.health;
+    runWith(w, 150, [inside!]);
+    expect(out!.health).toBeLessThan(h0);
+    expect(out!.recent.some((m) => /wolf attacked you/.test(m.text))).toBe(true);
+    expect(inside!.health).toBe(100);
+    expect(w.events.some((e) => e.kind === "danger" && e.text.includes(out!.name))).toBe(true);
+  });
+
+  it("a bite wakes even an exhausted sleeper, who can then fight back", () => {
+    const w = quiet(35);
+    const v = solo(w);
+    runWith(w, Math.round((16 * 60) / 1.2)); // 22:00
+    w.animals = [];
+    v.task = null;
+    v.energy = 2;
+    v.asleep = true;
+    v.task = { action: { type: "sleep" }, label: "sleep", path: [], progress: 0, count: 0, phase: "work", startedTick: w.tick, repathTick: w.tick };
+    w.animals.push({ id: 950, kind: "wolf", pos: { x: v.pos.x + 0.3, y: v.pos.y }, health: 40, state: "wander", repathTick: 0 });
+    run(w, 3);
+    expect(v.asleep).toBe(false);
+    expect(act(w, v, { type: "hunt", animal: "wolf" })).toBeNull();
+    run(w, 40);
+    expect(w.animals.find((a) => a.id === 950)?.health ?? 0).toBeLessThan(40);
+  });
+
+  it("flee moves a villager away from a wolf", () => {
+    const w = quiet(33);
+    const v = solo(w);
+    const t = tileOf(v.pos);
+    const wp = free(w, { x: t.x + 3, y: t.y });
+    w.animals.push({ id: 901, kind: "wolf", pos: { x: wp.x + 0.5, y: wp.y + 0.5 }, health: 5, state: "leave", repathTick: 0, goal: { x: wp.x + 30, y: wp.y } });
+    // A leaving wolf isn't a danger: nothing to flee from.
+    expect(act(w, v, { type: "flee" })).toMatch(/no danger/);
+    w.animals[0]!.state = "wander";
+    w.animals[0]!.health = 40;
+    const d0 = Math.hypot(v.pos.x - w.animals[0]!.pos.x, v.pos.y - w.animals[0]!.pos.y);
+    expect(act(w, v, { type: "flee" })).toBeNull();
+    run(w, 15);
+    expect(Math.hypot(v.pos.x - wp.x, v.pos.y - wp.y)).toBeGreaterThan(d0);
+  });
+
+  it("carried meat rots after two days", () => {
+    const w = quiet(34);
+    const v = solo(w);
+    v.inventory.meat = 4;
+    v.warmUntilTick = 1e9;
+    runWith(w, Math.round(TICKS_PER_DAY * 2.1), [], () => {
+      v.hunger = 0; // keep them alive (and not eating the meat: they only wait)
+      return invCount(v.inventory, "meat") === 0;
+    });
+    expect(v.alive).toBe(true);
+    expect(invCount(v.inventory, "meat")).toBe(0);
+    expect(v.recent.slice(-3).some((m) => /rotted/.test(m.text))).toBe(true);
+    expect(w.tick).toBeGreaterThan(TICKS_PER_DAY * 2);
+  });
+});
+
+describe("fire", () => {
+  it("spreads through a forest, burns a house down, and rain puts it out", () => {
+    const w = quiet(41);
+    solo(w).alive = false;
+    // A strip of trees leading to a house.
+    const spot = findSpot(w, "house", { x: w.center.x + 14, y: w.center.y + 14 }, 20)!;
+    const house = addBuilding(w, "house", spot.x, spot.y, true);
+    for (let x = spot.x - 6; x < spot.x; x++) for (const y of [spot.y, spot.y + 1]) if (!w.buildingAt[y * w.width + x]) setFeature(w, x, y, "tree", 5);
+    w.weather.wind = "W"; // blows east, towards the house
+    w.weather.windStrength = 1;
+    expect(ignite(w, spot.x - 6, spot.y)).toBe(true);
+    run(w, 1500);
+    expect(w.buildings.has(house.id)).toBe(false);
+    expect(featureAt(w, spot.x - 6, spot.y)).toBe("none");
+    expect(w.events.some((e) => e.kind === "danger" && /house burned down/.test(e.text))).toBe(true);
+  });
+
+  it("villagers can douse a fire with water", () => {
+    const w = quiet(42);
+    const v = solo(w);
+    const t = tileOf(v.pos);
+    const p = free(w, { x: t.x + 3, y: t.y });
+    setFeature(w, p.x, p.y, "tree", 5);
+    CONFIG.fire.spread.grass = 0; // keep it to one tile for the test
+    try {
+      ignite(w, p.x, p.y);
+      expect(act(w, v, { type: "douse" })).toBeNull();
+      runWith(w, 1200, [v], () => !isBurning(w, p.x, p.y));
+      expect(isBurning(w, p.x, p.y)).toBe(false);
+      expect(w.burning.every((i) => (w.fire[i] ?? 0) <= 0)).toBe(true);
+      expect(w.fire[p.y * w.width + p.x]).toBeLessThan(0); // soaked
+    } finally {
+      CONFIG.fire.spread.grass = 0.04;
+    }
+  });
+
+  it("standing in fire hurts and wakes you", () => {
+    const w = quiet(43);
+    const v = solo(w);
+    const t = tileOf(v.pos);
+    expect(passable(w, t.x, t.y)).toBe(true);
+    ignite(w, t.x, t.y);
+    const h0 = v.health;
+    run(w, 5);
+    expect(v.health).toBeLessThan(h0);
+    expect(v.triggers.some((s) => /STANDING IN FIRE/.test(s))).toBe(true);
+  });
+});

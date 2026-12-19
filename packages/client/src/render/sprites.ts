@@ -43,6 +43,14 @@ export function drawGround(c: Ctx, px: number, py: number, terrain: string, x: n
       c.fillStyle = "#664a2e";
       for (let i = 0; i < 4; i++) c.fillRect(px, py + 2 + i * 4, T, 1);
       return;
+    case "ash":
+      c.fillStyle = "#3d3a35";
+      c.fillRect(px, py, T, T);
+      c.fillStyle = "#57524a";
+      for (let i = 0; i < 6; i++) c.fillRect(px + Math.floor(r(i) * 15), py + Math.floor(r(i + 9) * 15), 1, 1);
+      c.fillStyle = "rgba(80,120,60,0.35)";
+      for (let i = 0; i < 2; i++) c.fillRect(px + Math.floor(r(i + 20) * 15), py + Math.floor(r(i + 30) * 14), 1, 2);
+      return;
     default: {
       const g = 118 + Math.floor(r(1) * 14);
       c.fillStyle = `rgb(${72 + Math.floor(r(2) * 10)},${g},${58})`;

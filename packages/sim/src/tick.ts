@@ -1,15 +1,21 @@
-import { CONFIG, MINUTES_PER_DAY, MINUTES_PER_TICK, realSecondsToTicks } from "./config.ts";
+import { CONFIG, MINUTES_PER_DAY, MINUTES_PER_TICK, TICKS_PER_DAY, realSecondsToTicks } from "./config.ts";
+import { updateAnimals } from "./animals.ts";
+import { fireEffects, fireNear, updateFire } from "./fire.ts";
 import { collapse, updateTask, wake } from "./actions.ts";
 import { updateWeather } from "./weather.ts";
 import {
+  compass,
   dist,
+  invCount,
   featureAt,
   invAdd,
   isNight,
   livingVillagers,
   logEvent,
+  minuteOfDay,
   remember,
   setFeature,
+  terrainAt,
   trigger,
   type Villager,
   type World,
@@ -22,16 +28,22 @@ export function stepWorld(w: World) {
   w.tick++;
   const m = MINUTES_PER_TICK;
   updateWeather(w);
+  const nightfall = Math.floor(minuteOfDay(w)) === CONFIG.time.nightStart && Math.floor(minuteOfDay(w) - m) < CONFIG.time.nightStart;
   for (const v of w.villagers) {
     if (!v.alive) continue;
+    if (nightfall && !v.asleep) trigger(v, `Night has fallen (21:00). It gets cold outside${w.weather.current === "storm" || w.weather.current === "rain" ? `, and in this ${w.weather.current} dangerously so` : ""}; wolves may come.`);
     updateNeeds(w, v, m);
     if (!v.alive) continue;
     updateTask(w, v, m);
     checkDecisionGap(w, v);
   }
+  updateAnimals(w, m, (v, amount, cause) => damage(w, v, amount, cause));
+  fireEffects(w, (v, amount) => damage(w, v, amount, "fire"));
   if (w.tick % NODE_UPDATE_EVERY === 0) {
     updateNodes(w, m * NODE_UPDATE_EVERY);
     updateFarms(w, m * NODE_UPDATE_EVERY);
+    updateFire(w, m * NODE_UPDATE_EVERY);
+    noticeFire(w);
   }
 }
 
@@ -56,7 +68,9 @@ function updateNeeds(w: World, v: Villager, m: number) {
   else if (night || weather === "rain" || weather === "storm") {
     const base = n.coldPerMinute[weather] ?? n.coldPerMinute.clear!;
     const dayFactor = night ? 1 : 0.5;
-    v.warmth = Math.max(0, v.warmth - base * dayFactor * (1 + n.windChill * w.weather.windStrength) * m);
+    // By day, rain and storms leave you cold and wet but can't freeze you.
+    const floor = night ? 0 : Math.min(v.warmth, n.dayWetFloor);
+    v.warmth = Math.max(floor, v.warmth - base * dayFactor * (1 + n.windChill * w.weather.windStrength) * m);
   } else v.warmth = Math.min(100, v.warmth + n.warmDaylightPerMinute * m);
   if (v.warmth <= 0) {
     die(w, v, "cold");
@@ -81,6 +95,16 @@ function updateNeeds(w: World, v: Villager, m: number) {
   }
 
   v.piety = Math.max(0, v.piety - n.pietyDecayPerDay * perDay);
+
+  // Carried meat rots after a while (meat in the granary keeps).
+  if (invCount(v.inventory, "meat") > 0) {
+    v.meatSince ??= w.tick;
+    if (w.tick - v.meatSince > CONFIG.animals.meatSpoilDays * TICKS_PER_DAY) {
+      invAdd(v.inventory, "meat", -invCount(v.inventory, "meat"));
+      v.meatSince = undefined;
+      remember(w, v, "The meat you were carrying has rotted; you threw it away.");
+    }
+  } else v.meatSince = undefined;
 
   // Alerts, so the brain gets a chance to react.
   // alert() works on falling "goodness" values, so hunger is passed as 100 - hunger.
@@ -118,7 +142,12 @@ export function die(w: World, v: Villager, cause: string) {
   v.task = null;
   v.wantsDecision = false;
   v.triggers = [];
-  const how = cause === "starvation" ? "starved to death" : cause === "cold" ? "froze to death" : `died (${cause})`;
+  const how =
+    cause === "starvation" ? "starved to death"
+    : cause === "cold" ? "froze to death"
+    : cause === "fire" ? "burned to death"
+    : cause === "wolf" || cause === "boar" ? `was killed by a ${cause}`
+    : `died (${cause})`;
   logEvent(w, "death", `${v.name} ${how}.`, { villagerId: v.id, pos: { ...v.pos } });
   for (const o of livingVillagers(w)) {
     if (dist(o.pos, v.pos) <= CONFIG.villager.viewRadius) {
@@ -130,6 +159,19 @@ export function die(w: World, v: Villager, cause: string) {
   }
   // What they carried falls to the ground and is lost (for now).
   for (const k of Object.keys(v.inventory)) invAdd(v.inventory, k as never, -(v.inventory as Record<string, number>)[k]!);
+}
+
+/** Villagers who see a fire start thinking about it (at most every 30 s each). */
+function noticeFire(w: World) {
+  if (!w.burning.length) return;
+  for (const v of livingVillagers(w)) {
+    if (v.asleep) continue;
+    const f = fireNear(w, v.pos, CONFIG.villager.viewRadius);
+    if (!f.count || !f.at) continue;
+    if (w.tick - (v.fireTick ?? -1e9) < realSecondsToTicks(30)) continue;
+    v.fireTick = w.tick;
+    trigger(v, `FIRE: ${f.count} tiles burning (${f.what.join(", ")}), nearest ${Math.round(f.nearest)} tiles ${compass(v.pos, f.at)} of you.`);
+  }
 }
 
 function checkDecisionGap(w: World, v: Villager) {
@@ -160,6 +202,8 @@ function updateNodes(w: World, minutes: number) {
       else setFeature(w, x, y, "tree", CONFIG.nodes.treeWood);
     } else if (f === "bush") {
       w.amount[i] = CONFIG.nodes.bushBerries;
+    } else if (terrainAt(w, x, y) === "ash") {
+      w.terrain[i] = 0; // grass again
     }
   }
 }

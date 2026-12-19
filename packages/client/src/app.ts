@@ -6,6 +6,7 @@ export type Selection =
   | { kind: "villager"; id: number }
   | { kind: "building"; id: number }
   | { kind: "tile"; x: number; y: number }
+  | { kind: "animal"; id: number }
   | null;
 
 export type Tool = "inspect" | PersonalBlessing | Creation;

@@ -1,6 +1,7 @@
 import type { BuildingType, Inventory, Item, MemoryEntry, Belief, Vec } from "@avg/shared";
 import { BUILDINGS, CONFIG, MINUTES_PER_DAY } from "./config.ts";
 import { helpersOn } from "./actions.ts";
+import { fireNear } from "./fire.ts";
 import { realSecondsToTicks } from "./config.ts";
 import {
   amountAt,
@@ -28,6 +29,15 @@ export interface SeenResource {
   count: number;
   nearest: number;
   dir: string;
+}
+
+export interface SeenAnimal {
+  kind: string;
+  count: number;
+  nearest: number;
+  dir: string;
+  /** Names of villagers these animals are going after. */
+  hunting: string[];
 }
 
 export interface SeenBuilding {
@@ -98,6 +108,10 @@ export interface Observation {
   resources: SeenResource[];
   buildings: SeenBuilding[];
   villagers: SeenVillager[];
+  animals: SeenAnimal[];
+  fire?: { count: number; nearest: number; dir: string; what: string[] };
+  /** Kinds of animal attacking you right now. */
+  attackedBy: string[];
   places: { name: string; dist: number; dir: string }[];
   recent: MemoryEntry[];
   divineWords: MemoryEntry[];
@@ -130,6 +144,12 @@ export function jobOf(v: Villager): string {
       return "worship";
     case "eat":
       return "eating";
+    case "hunt":
+      return "hunting";
+    case "douse":
+      return "firefighting";
+    case "flee":
+      return "fleeing";
     default:
       return "other";
   }
@@ -161,7 +181,7 @@ export function villageSummary(w: World): VillageSummary {
     invCount(stores, "grain") * (CONFIG.food.grain ?? 0) +
     invCount(stores, "meat") * (CONFIG.food.meat ?? 0);
   const needPerDay = Math.max(1, living.length) * CONFIG.needs.hungerPerDay;
-  const jobs: Record<string, string[]> = { wood: [], stone: [], food: [], building: [], worship: [] };
+  const jobs: Record<string, string[]> = { wood: [], stone: [], food: [], hunting: [], building: [], worship: [] };
   for (const v of living) {
     const j = jobOf(v);
     (jobs[j] ??= []).push(v.name);
@@ -244,6 +264,26 @@ export function observe(w: World, v: Villager): Observation {
     .sort((a, b) => a.dist - b.dist)
     .slice(0, 6);
 
+  const animals = new Map<string, SeenAnimal>();
+  const attackedBy: string[] = [];
+  for (const a of w.animals) {
+    const d = dist(a.pos, v.pos);
+    if (d > view) continue;
+    let s = animals.get(a.kind);
+    if (!s) animals.set(a.kind, (s = { kind: a.kind, count: 0, nearest: Infinity, dir: "", hunting: [] }));
+    s.count++;
+    if (d < s.nearest) {
+      s.nearest = r(d);
+      s.dir = compass(v.pos, a.pos);
+    }
+    if (a.state === "hunt" && a.targetId !== undefined) {
+      const prey = w.villagers.find((x) => x.id === a.targetId);
+      if (prey && !s.hunting.includes(prey.id === v.id ? "YOU" : prey.name)) s.hunting.push(prey.id === v.id ? "YOU" : prey.name);
+      if (prey?.id === v.id && d < 1.5 && !attackedBy.includes(a.kind)) attackedBy.push(a.kind);
+    }
+  }
+  const f = fireNear(w, v.pos, view);
+
   const places = w.places
     .filter((p) => v.knownPlaces.has(p.name))
     .map((p) => ({ name: p.name, dist: r(dist(here, p.pos)), dir: compass(here, p.pos) }));
@@ -276,6 +316,9 @@ export function observe(w: World, v: Villager): Observation {
     resources: [...res.values()],
     buildings,
     villagers,
+    animals: [...animals.values()].sort((a, b) => a.nearest - b.nearest),
+    fire: f.count && f.at ? { count: f.count, nearest: r(f.nearest), dir: compass(v.pos, f.at), what: f.what } : undefined,
+    attackedBy,
     places,
     recent: [...v.recent],
     divineWords: [...v.divineWords],

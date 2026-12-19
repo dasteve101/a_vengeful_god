@@ -15,8 +15,8 @@ served by [llama.cpp](https://github.com/ggml-org/llama.cpp) running on your own
 - [x] Simulation core (world, needs, actions, pathfinding, weather forecast, blessings)
 - [x] Browser client (map, inspect, god speech, blessings, editable forecast, bubbles, saving)
 - [x] Model-driven villagers (llama-server, model-invented founders)
-- [ ] Speech and cooperation
-- [ ] Fire, animals, hazards
+- [x] Speech and cooperation (talk while working, addressed speech, Talk log)
+- [x] Fire, animals, hazards (wolves, boars, game, hunting, fleeing, firefighting)
 - [ ] God powers, reflection, beliefs
 - [ ] Shrine ritual and population growth
 
@@ -53,5 +53,7 @@ Other tools:
 
 ```sh
 node packages/brain/src/live.ts 60      # run the village for 60 s in the terminal, printing decisions
+FIRE_AT=40 FIRE_ON=granary node packages/brain/src/live.ts 120   # ...and set the granary alight at 40 s
+WOLVES_AT=80 node packages/brain/src/live.ts 125                 # ...or send wolves at the loneliest villager
 node tools/bench/src/bench.ts --label x # benchmark a model on sample villager prompts
 ```

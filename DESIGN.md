@@ -94,13 +94,32 @@ their own work, so two builders finish twice as fast. Blueprints show how many a
   "clouds gathering" hint in the hours before rain or a storm. If the god changes the
   weather, villagers can reflect on it the same way as other divine acts, but only when
   the change happens suddenly (an edit to today); edits to future days look natural.
-- **Fire:** spreads tile to tile across trees, grass and buildings. Speed depends on
-  wind and dryness. Put out by rain or by villagers throwing water.
-  Standing in fire causes heavy damage.
+- **Fire:** spreads tile to tile across trees, bushes, grass and buildings, faster
+  downwind and in drought, slower in rain (which also puts fires out). Storms
+  occasionally start fires with lightning. Burnt ground turns to ash and grows back to
+  grass in ~3 days.
+  - Standing in fire causes heavy damage; there is no reflex to step out.
+  - Buildings burn slowly (a 2×2 building takes ~4 game hours, ~20 s real), so a bucket
+    chain can save them. A building that burns down loses everything stored in it.
+  - A bucket of water puts out a tile, soaks it (it can't relight for an hour) and
+    splashes its neighbours.
+  - Villagers are told when a building catches fire, and what is burning when they see
+    a fire.
 
 ### Animals
 | Animal | Behaviour |
 |---|---|
+| Deer, rabbits | Flee people within 5 tiles; can be hunted for meat (deer 6, rabbit 2). Slightly slower than villagers |
+| Boar | Charges anyone within 2.5 tiles; hits hard; 60 health. Leaves when badly hurt |
+| Wolves | Packs of 2–3 that may come on any night from the second on (60%). Go after villagers who are **alone and outside** (asleep on the ground counts), and back off once their prey reaches other people (unless it fought them). Leave at dawn or when badly hurt. A bite wakes a sleeper, however tired |
+
+- Wild animals are kept topped up away from the village. Animals are drawn and can be
+  clicked to inspect.
+- Meat rots after 2 days unless stored in the granary.
+- Villagers see animals (kind, count, direction, who they are hunting) and are prompted
+  when a predator comes for them or someone near them, or when one attacks.
+
+---|---|
 | Deer, rabbits | Flee villagers; can be hunted for meat |
 | Boar | Attack if a villager comes too close; dangerous to hunt |
 | Wolves | Packs that come out at night; attack lone villagers; held off by palisades |
@@ -182,10 +201,10 @@ Each decision returns JSON (constrained by a grammar):
 | `sleep` | — | Better in an owned or free bed; continues until woken or energy is full |
 | `plant` / `harvest` | farm | |
 | `place_blueprint` | building, target | |
-| `build` | blueprint | Delivers carried materials and does build work |
-| `hunt` / `attack` | target animal | |
-| `flee` | from (hazard/animal/dir) | Moves away until safe or the next decision |
-| `fetch_water` / `douse` | target fire tile | |
+| `build` | blueprint | Delivers carried materials, fetches missing ones from the stores, then does build work |
+| `hunt` | animal kind | Chases and attacks the nearest one (within 25 tiles); also how you fight back. Kills give meat |
+| `flee` | — | Runs ~10 tiles away from nearby predators and fire |
+| `douse` | — | Fetches water (lake or well), throws it on the nearest fire, repeats until no fire is near |
 | `pray` | — | Must be at the shrine or temple |
 | `offer` | item, qty | Gives up resources at the shrine (destroyed) |
 | `say` | text ≤ 140 chars | Heard within 6 tiles; 30 s cooldown (real time) |
@@ -423,7 +442,7 @@ refresh resumes the village. Closing the tab pauses the world.
    GitHub Pages deployment.
 4. **Brains:** scheduler, prompts, llama-server backend, model-chosen actions, death by neglect.
 5. **Speech and cooperation:** `say`, `give`, hearing radius and cooldown.
-6. **Hazards:** weather, fire, animals, hunting and protection.
+6. **Hazards:** weather, fire, animals, hunting and protection. ✅ (protection by the god is in step 7)
 7. **God layer:** powers, blessings, piety, offerings, reflection, beliefs, place naming.
 8. **Shrine ritual:** modal, founder conversation, approve/deny, population growth to 50.
 9. **Balancing:** need rates, costs, spawn rates, decision triggers, slot count.

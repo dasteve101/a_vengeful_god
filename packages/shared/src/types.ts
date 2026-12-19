@@ -7,7 +7,7 @@ export interface Vec {
 
 // ---------- Terrain and features ----------
 
-export const TERRAIN = ["grass", "water", "dirt", "sand"] as const;
+export const TERRAIN = ["grass", "water", "dirt", "sand", "ash"] as const;
 export type Terrain = (typeof TERRAIN)[number];
 
 /** Something standing on a tile. Trees, rocks and bushes are resource sources. */
@@ -61,6 +61,35 @@ export interface Building {
   /** Villager ids sleeping here (houses). */
   sleepers: number[];
   crop?: CropState;
+  /** 0..100; fire damage. At 0 the building is destroyed. */
+  hp?: number;
+}
+
+// ---------- Animals ----------
+
+export const ANIMAL_KINDS = ["deer", "rabbit", "boar", "wolf"] as const;
+export type AnimalKind = (typeof ANIMAL_KINDS)[number];
+
+export interface Animal {
+  id: number;
+  kind: AnimalKind;
+  /** Continuous position in tile units. */
+  pos: Vec;
+  health: number;
+  /** wander: grazing/roaming; flee: running from someone; hunt: going for a villager; leave: heading off the map. */
+  state: "wander" | "flee" | "hunt" | "leave";
+  /** Villager being hunted or fled from. */
+  targetId?: number;
+  /** Current walking goal (tile). */
+  goal?: Vec;
+  path?: Vec[];
+  repathTick: number;
+  /** A villager fought it: it keeps going for them even among others. */
+  provoked?: boolean;
+  /** 1 = facing right, -1 = left (for drawing). */
+  facing?: number;
+  /** Tick the animal last attacked (for the attack effect). */
+  lastAttackTick?: number;
 }
 
 // ---------- Weather ----------
@@ -123,6 +152,12 @@ export type Action =
   | { type: "name_place"; name: string }
   | { type: "remember"; text: string }
   | { type: "wait"; seconds: number }
+  /** Chase and attack the nearest animal of a kind (for meat, or to fight it off). */
+  | { type: "hunt"; animal: AnimalKind }
+  /** Run away from the nearest danger (animal or fire). */
+  | { type: "flee" }
+  /** Fetch water (lake or well) and throw it on the nearest fire, until no fire is near. */
+  | { type: "douse" }
   /** Keep doing the current task (e.g. after being spoken to). */
   | { type: "continue" };
 
@@ -188,6 +223,7 @@ export type WorldEventKind =
   | "built"
   | "god"
   | "weather"
+  | "danger"
   | "info";
 
 export interface WorldEvent {

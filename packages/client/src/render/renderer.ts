@@ -1,4 +1,4 @@
-import type { Vec } from "@avg/shared";
+import type { Animal, Vec } from "@avg/shared";
 import { BUILDINGS, TICK_HZ, amountAt, featureAt, minuteOfDay, terrainAt, type Villager, type World } from "@avg/sim";
 import { T, buildingSprite, drawFeature, drawGround } from "./sprites.ts";
 
@@ -153,6 +153,15 @@ export class Renderer {
       ctx.fillRect(x + 1, y + b.h * T - 3, (b.w * T - 2) * frac, 2);
     }
 
+    // Damage from fire.
+    for (const b of w.buildings.values()) {
+      if (b.hp === undefined || b.hp >= 100) continue;
+      ctx.fillStyle = `rgba(20, 12, 8, ${0.6 * (1 - b.hp / 100)})`;
+      ctx.fillRect(b.pos.x * T, b.pos.y * T, b.w * T, b.h * T);
+    }
+
+    for (const a of w.animals) this.drawAnimal(ctx, a, now);
+
     // Villagers.
     for (const v of w.villagers) {
       if (!v.alive) {
@@ -162,6 +171,8 @@ export class Renderer {
       if (v.asleep && v.bedId !== undefined) continue; // inside a house
       this.drawVillager(ctx, v, now, v.id === selectedId);
     }
+
+    this.drawFire(ctx, now);
 
     // Effects (blessings).
     this.effects = this.effects.filter((e) => now - e.start < e.dur);
@@ -240,6 +251,102 @@ export class Renderer {
     if (carried) {
       ctx.fillStyle = { wood: "#8b5a2b", stone: "#9a9aa0", berries: "#c2304f", grain: "#e0b83c", meat: "#b5523b" }[carried] ?? "#fff";
       ctx.fillRect(x + 3, y - 1 + bob, 4, 4);
+    }
+  }
+
+  private drawAnimal(ctx: CanvasRenderingContext2D, a: Animal, now: number) {
+    const x = a.pos.x * T, y = a.pos.y * T;
+    const f = a.facing ?? 1;
+    const moving = a.state !== "wander" || !!a.goal;
+    const step = moving ? Math.sin(now / 70 + a.id) : 0;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(f, 1);
+    ctx.fillStyle = "rgba(0,0,0,0.25)";
+    ctx.beginPath();
+    ctx.ellipse(0, 4, a.kind === "rabbit" ? 3 : 6, 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const legs = (col: string, h: number, xs: number[]) => {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      xs.forEach((lx, i) => {
+        const s = (i % 2 ? step : -step) * 1.2;
+        ctx.moveTo(lx, 0);
+        ctx.lineTo(lx + s, h);
+      });
+      ctx.stroke();
+    };
+    switch (a.kind) {
+      case "deer":
+        legs("#5a3a22", 4, [-3.5, -2, 2.5, 4]);
+        ctx.fillStyle = "#a8743f";
+        ctx.beginPath(); ctx.ellipse(0, -1, 5.5, 3, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillRect(3.5, -6, 2, 4);
+        ctx.beginPath(); ctx.ellipse(6, -6.5, 2.2, 1.6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#6b4a2c"; ctx.beginPath(); ctx.moveTo(5.5, -8); ctx.lineTo(4.5, -11); ctx.moveTo(6.5, -8); ctx.lineTo(8, -11); ctx.stroke();
+        ctx.fillStyle = "#f1e6d2"; ctx.fillRect(-6, -2, 1.5, 1.5);
+        break;
+      case "rabbit":
+        ctx.fillStyle = "#b9b2a6";
+        ctx.beginPath(); ctx.ellipse(0, 1 - Math.abs(step), 2.8, 2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(2.6, -0.8 - Math.abs(step), 1.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillRect(2, -4.5 - Math.abs(step), 0.9, 3); ctx.fillRect(3.1, -4.5 - Math.abs(step), 0.9, 3);
+        ctx.fillStyle = "#fff"; ctx.fillRect(-3.4, 0, 1.2, 1.2);
+        break;
+      case "boar":
+        legs("#2e2219", 3, [-3.5, -1.5, 2, 3.5]);
+        ctx.fillStyle = "#4b3628";
+        ctx.beginPath(); ctx.ellipse(0, -0.5, 6, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(5.5, 0, 2.6, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#efe6cf"; ctx.fillRect(7, 0.5, 1.6, 0.8);
+        ctx.fillStyle = "#2e2219"; ctx.fillRect(-3, -4.5, 5, 1.2);
+        break;
+      case "wolf":
+        legs("#4a4c50", 4, [-4, -2, 2.5, 4]);
+        ctx.fillStyle = "#7d8186";
+        ctx.beginPath(); ctx.ellipse(0, -1, 5.5, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(5.5, -3, 2.4, 2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(4.5, -4.5); ctx.lineTo(5, -7); ctx.lineTo(6, -4.5); ctx.fill();
+        ctx.fillRect(6.5, -3, 2.5, 1.6);
+        ctx.strokeStyle = "#7d8186"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-5, -1.5); ctx.lineTo(-8, 0.5 + step); ctx.stroke();
+        ctx.fillStyle = a.state === "hunt" ? "#ff4030" : "#f2d36b";
+        ctx.fillRect(6, -3.8, 1, 1);
+        break;
+    }
+    // Recently attacking: a red flash.
+    if (a.lastAttackTick !== undefined && this.world.tick - a.lastAttackTick < 5) {
+      ctx.strokeStyle = "rgba(255,60,40,0.9)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(8, -6); ctx.lineTo(11, -2); ctx.moveTo(10, -7); ctx.lineTo(12, -4); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  private drawFire(ctx: CanvasRenderingContext2D, now: number) {
+    const w = this.world;
+    for (const i of w.burning) {
+      if ((w.fire[i] ?? 0) <= 0) continue;
+      const tx = i % w.width, ty = Math.floor(i / w.width);
+      const x = tx * T, y = ty * T;
+      const glow = ctx.createRadialGradient(x + 8, y + 9, 1, x + 8, y + 9, 14);
+      glow.addColorStop(0, "rgba(255,150,40,0.45)");
+      glow.addColorStop(1, "rgba(255,90,20,0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - 6, y - 6, T + 12, T + 12);
+      for (let k = 0; k < 3; k++) {
+        const ph = now / 110 + i * 1.7 + k * 2.1;
+        const fx = x + 4 + k * 4 + Math.sin(ph) * 1.2;
+        const h = 6 + Math.sin(ph * 1.3) * 2.5 + (k === 1 ? 3 : 0);
+        ctx.fillStyle = "#e2491f";
+        ctx.beginPath(); ctx.moveTo(fx - 3, y + 14); ctx.quadraticCurveTo(fx - 2, y + 14 - h * 0.6, fx, y + 14 - h); ctx.quadraticCurveTo(fx + 2, y + 14 - h * 0.6, fx + 3, y + 14); ctx.fill();
+        ctx.fillStyle = "#ffc94a";
+        ctx.beginPath(); ctx.moveTo(fx - 1.5, y + 14); ctx.quadraticCurveTo(fx - 1, y + 14 - h * 0.35, fx, y + 14 - h * 0.6); ctx.quadraticCurveTo(fx + 1, y + 14 - h * 0.35, fx + 1.5, y + 14); ctx.fill();
+      }
+      // Smoke.
+      const sy = ((now / 40 + i * 13) % 24);
+      ctx.fillStyle = `rgba(70,70,70,${0.35 * (1 - sy / 24)})`;
+      ctx.beginPath(); ctx.arc(x + 8 + Math.sin(now / 300 + i) * 3, y - sy, 2 + sy / 6, 0, Math.PI * 2); ctx.fill();
     }
   }
 

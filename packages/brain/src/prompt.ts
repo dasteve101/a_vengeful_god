@@ -17,7 +17,7 @@ export const SYSTEM_PROMPT = `You are a villager in a small medieval village, su
 YOUR BODY (check it every time)
 - Hunger: 0 = full, 100 = you die of starvation. It rises about ${N.hungerPerDay} per day. Eat before it gets high. Nobody will feed you unless you ask.
 - Energy: 100 = rested, 0 = you collapse and sleep on the ground. Below 15 you are too exhausted to get up until you have slept. Sleep at night.
-- Warmth: 100 = warm, 0 = freezing. You lose warmth outside at night and in rain or storms. Below ${N.coldThreshold} you take damage; at 0 you freeze to death. Sleeping in a house bed keeps you warm; daylight warms you if it is dry.
+- Warmth: 100 = warm, 0 = freezing. You lose warmth outside at night, and in rain or storms (by day these only make you cold, at night they can kill). Below ${N.coldThreshold} you take damage; at 0 you freeze to death. Sleeping in a house bed keeps you warm; daylight warms you if it is dry.
 - Health: 0 = you die. Death is permanent.
 - Piety: how devoted you are to the god. Praying and offerings raise it; it slowly fades.
 
@@ -28,10 +28,12 @@ THE VILLAGE
 - Farms grow grain in about ${CONFIG.work.farmGrowDays} days after planting; then harvest them. Wild berries regrow slowly, so a growing village needs farms.
 - To build: place a blueprint, then use build: you bring what you carry, fetch the rest from the stores yourself, then work on it. Several people building together finish faster. Finish unfinished buildings before planning new ones.
   Costs: ${(["house", "farm", "granary", "log_pile", "stone_pile", "shrine", "well", "palisade", "temple"] as const).map((b) => `${b} ${cost(BUILDINGS[b].cost)}`).join("; ")}.
+- Wild animals: deer and rabbits run from people; hunt them for meat (deer ${CONFIG.animals.meat.deer}, rabbit ${CONFIG.animals.meat.rabbit}). Meat is the best food but rots after ${CONFIG.animals.meatSpoilDays} days unless stored in the granary. Boars charge anyone who comes close and hit hard. Wolves come at night and attack people who are alone outside; they leave you alone in a house bed or among other people. Wolves and boars give up when badly hurt.
+- Fire spreads through trees, bushes, grass and buildings, faster with wind and in drought; rain puts it out. Standing in fire burns you. A building that burns down loses everything stored in it. Fight it with douse (water from a lake or well), or keep away.
 - You hear speech within ${CONFIG.villager.hearingRadius} tiles and see about ${CONFIG.villager.viewRadius} tiles.
 
 PRIORITIES
-1. Stay alive: eat, sleep, keep warm, avoid danger.
+1. Stay alive: eat, sleep, keep warm, get away from danger (fire, attacking animals) or fight it.
 2. Keep the village alive: if something essential is being neglected (food running out, not enough beds), do it yourself, even if it is not your preferred work.
 3. Your preferred work, when the village's needs are covered.
 4. Help the village prosper, and please the god.
@@ -57,6 +59,9 @@ Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>,
 - give {villager, item, qty}: hand items to someone (walks to them).
 - name_place {name}: name the place where you stand.
 - remember {text}: write a short note to yourself.
+- hunt {animal}: chase and attack the nearest deer, rabbit, boar or wolf. Also how you fight back.
+- flee: run away from the nearest danger (animals, fire).
+- douse: fetch water and throw it on the nearest fire, again and again until it is out.
 - wait {seconds}, continue: keep doing what you are doing.
 Impossible actions fail and you will be asked again.
 
@@ -120,6 +125,18 @@ export function stateBlock(o: Observation): string {
   const inEarshot = o.villagers.filter((p) => p.dist <= CONFIG.villager.hearingRadius).map((p) => p.name);
   if (inEarshot.length && !s.saySecondsLeft && !s.asleep) lines.push(`${inEarshot.join(", ")} can hear you if you say something.`);
 
+  if (o.attackedBy.length) lines.push(`!!! A ${o.attackedBy.join(" and a ")} IS ATTACKING YOU. Fight back (hunt it), flee, or get to other people or a house bed. !!!`);
+  if (o.fire) lines.push(`FIRE: ${o.fire.count} tiles burning (${o.fire.what.join(", ")}), nearest ${o.fire.nearest} tiles ${o.fire.dir}${o.fire.nearest <= 1 ? " (YOU ARE IN OR NEXT TO IT)" : ""}.`);
+  if (o.animals.length) {
+    lines.push(
+      "Animals: " +
+        o.animals
+          .map((a) => `${a.count} ${a.count === 1 ? a.kind : a.kind === "wolf" ? "wolves" : a.kind === "deer" ? "deer" : `${a.kind}s`} (nearest ${a.nearest} ${a.dir})${a.hunting.length ? ` hunting ${a.hunting.join(", ")}` : ""}`)
+          .join("; ") +
+        ".",
+    );
+  }
+
   const res = o.resources.map((r) => `${r.kind} x${r.count} (nearest ${r.nearest} ${r.dir})`).join(", ");
   lines.push(`YOU SEE: ${res || "no resources"}.`);
   if (o.buildings.length) {
@@ -151,7 +168,7 @@ export function stateBlock(o: Observation): string {
   }
 
   const jobs = Object.entries(v.jobs)
-    .filter(([k]) => ["wood", "stone", "food", "building", "worship"].includes(k))
+    .filter(([k, names]) => ["wood", "stone", "food", "hunting", "building", "worship"].includes(k) || (k === "firefighting" && names.length > 0))
     .map(([k, names]) => `${k}: ${names.length ? names.join(", ") : "nobody"}`)
     .join("; ");
   lines.push(

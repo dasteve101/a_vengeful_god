@@ -9,10 +9,11 @@ import {
   godSpeak,
   helpersOn,
   invString,
+  isBurning,
   terrainAt,
   type Villager,
 } from "@avg/sim";
-import type { Building } from "@avg/shared";
+import type { Animal, Building } from "@avg/shared";
 import { LlamaBrain } from "@avg/brain";
 import type { App } from "../app.ts";
 import { bar, el } from "./dom.ts";
@@ -88,6 +89,10 @@ export class InspectPanel {
       const b = w.buildings.get(sel.id);
       if (!b) return this.app.select(null);
       content = this.building(b);
+    } else if (sel.kind === "animal") {
+      const a = w.animals.find((x) => x.id === sel.id);
+      if (!a) return this.app.select(null);
+      content = this.animal(a);
     } else {
       content = this.tile(sel.x, sel.y);
     }
@@ -168,6 +173,8 @@ export class InspectPanel {
   private building(b: Building): HTMLElement[] {
     const w = this.app.world;
     const out: HTMLElement[] = [el("h2", { text: nice(b.type) + (b.complete ? "" : " (blueprint)") })];
+    const burning = Array.from({ length: b.w * b.h }, (_, k) => isBurning(w, b.pos.x + (k % b.w), b.pos.y + Math.floor(k / b.w))).some(Boolean);
+    if (burning || (b.hp ?? 100) < 100) out.push(el("div", { class: "bad", text: `${burning ? "🔥 On fire · " : ""}condition ${Math.max(0, Math.round(b.hp ?? 100))}%` }));
     if (!b.complete) {
       const needs = invString(b.needs);
       out.push(el("h3", { text: "Construction" }));
@@ -190,10 +197,30 @@ export class InspectPanel {
     return out;
   }
 
+  private animal(a: Animal): HTMLElement[] {
+    const w = this.app.world;
+    const prey = a.targetId !== undefined ? w.villagers.find((v) => v.id === a.targetId) : undefined;
+    const doing =
+      a.state === "hunt" ? `going after ${prey?.name ?? "someone"}`
+      : a.state === "flee" ? `running from ${prey?.name ?? "someone"}`
+      : a.state === "leave" ? "leaving"
+      : "wandering";
+    const max = CONFIG.animals.health[a.kind] ?? 1;
+    return [
+      el("h2", { text: a.kind }),
+      el("div", { class: "sub", text: a.kind === "wolf" ? "Hunts lone villagers at night." : a.kind === "boar" ? "Charges anyone who comes close." : "Game: runs from people; hunt it for meat." }),
+      el("h3", { text: "Doing" }),
+      el("div", { text: doing }),
+      el("h3", { text: "Condition" }),
+      bar((a.health / max) * 100, "#e57373", "health"),
+    ];
+  }
+
   private tile(x: number, y: number): HTMLElement[] {
     const w = this.app.world;
     const f = featureAt(w, x, y);
     const out: HTMLElement[] = [el("h2", { text: f !== "none" ? f : terrainAt(w, x, y) }), el("div", { class: "sub", text: `(${x}, ${y})` })];
+    if (isBurning(w, x, y)) out.push(el("div", { class: "bad", text: "🔥 On fire" }));
     if (f === "tree" || f === "rock" || f === "bush") {
       const what = { tree: "wood", rock: "stone", bush: "berries" }[f];
       out.push(el("div", { text: `${amountAt(w, x, y)} ${what} left` }));

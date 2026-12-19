@@ -2,6 +2,7 @@ import {
   FEATURES,
   TERRAIN,
   type Action,
+  type Animal,
   type Belief,
   type Building,
   type BuildingType,
@@ -31,8 +32,11 @@ export interface Task {
   buildingId?: number;
   /** For `build`: the construction site (buildingId may point at a store while fetching). */
   siteId?: number;
-  /** For `build`: fetching materials from a store, or delivering them to the site. */
+  /** For `build`: fetching materials from a store, or delivering them to the site.
+   *  For `douse`: fetching water, or carrying it to the fire. */
   stage?: "fetch" | "deliver";
+  /** For `hunt`: the animal being chased. */
+  animalId?: number;
   villagerId?: number;
   /** Accumulated game minutes of work on the current unit. */
   progress: number;
@@ -89,6 +93,14 @@ export interface Villager {
   hungerAlert: number;
   energyAlert: number;
   warmthAlert: number;
+  /** Tick when the villager started carrying meat (it rots after a while). */
+  meatSince?: number;
+  /** Last tick a danger (animal, fire) triggered a decision, to avoid spamming. */
+  dangerTick?: number;
+  /** Last tick an animal bit this villager. */
+  attackedTick?: number;
+  /** Last tick seeing a fire triggered a decision. */
+  fireTick?: number;
   bornTick: number;
 }
 
@@ -108,6 +120,13 @@ export interface World {
   buildingAt: Int32Array;
   buildings: Map<number, Building>;
   villagers: Villager[];
+  animals: Animal[];
+  /** Game minutes each tile has left to burn (0 = not burning). */
+  fire: Float32Array;
+  /** Indices of burning tiles. */
+  burning: number[];
+  /** Day number of the last night wolves were considered. */
+  wolfNight?: number;
   places: Place[];
   weather: WeatherState;
   events: WorldEvent[];
@@ -376,6 +395,9 @@ export function createEmptyWorld(seed: number, width: number, height: number, we
     buildingAt: new Int32Array(n),
     buildings: new Map(),
     villagers: [],
+    animals: [],
+    fire: new Float32Array(n),
+    burning: [],
     places: [],
     weather,
     events: [],

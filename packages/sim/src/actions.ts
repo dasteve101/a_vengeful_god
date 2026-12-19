@@ -10,6 +10,10 @@ import {
   type SourceKind,
 } from "./targets.ts";
 import { findSpot } from "./worldgen.ts";
+import { animalById, hurtAnimal, isPredator, nearestAnimal } from "./animals.ts";
+import { extinguish, fireNear, isBurning } from "./fire.ts";
+import { findPath } from "./path.ts";
+import { routeToPoint } from "./targets.ts";
 import {
   addBuilding,
   amountAt,
@@ -74,6 +78,9 @@ export function actionLabel(a: Action): string {
     case "name_place": return "name a place";
     case "wait": return "wait";
     case "continue": return "continue";
+    case "hunt": return `hunt ${a.animal}`;
+    case "flee": return "flee";
+    case "douse": return "fight the fire";
     default: return a.type;
   }
 }
@@ -132,7 +139,9 @@ function newTask(w: World, a: Action, route?: Route): Task {
     villagerId: route?.villager?.id,
     progress: 0,
     count: 0,
-    phase: route && route.path.length > 0 ? "walk" : "work",
+    // Always start in "walk": an empty path arrives on the first update, so arrival
+    // effects (lying down in a bed, depositing at a store) happen even with no steps.
+    phase: "walk",
     startedTick: w.tick,
     repathTick: w.tick,
   };
@@ -231,6 +240,30 @@ function startTask(w: World, v: Villager, a: Action): Task | string {
       if (invCount(v.inventory, a.item) <= 0) return `You aren't carrying any ${a.item}.`;
       const r = routeToVillager(w, v, o);
       return r ? newTask(w, a, r) : `Cannot reach ${o.name}.`;
+    }
+    case "hunt": {
+      const an = nearestAnimal(w, v.pos, a.animal, HUNT_RANGE);
+      if (!an) return `There is no ${a.animal} within ${HUNT_RANGE} tiles.`;
+      const r = routeToPoint(w, v, tileOf(an.pos), 1);
+      if (!r) return `You can't reach the ${a.animal}.`;
+      const t = newTask(w, a, r);
+      t.animalId = an.id;
+      t.phase = "walk";
+      return t;
+    }
+    case "flee": {
+      const away = dangerDirection(w, v);
+      if (!away) return "There is no danger near you to flee from.";
+      const r = fleeRoute(w, v, away);
+      return r ? newTask(w, a, r) : "There is nowhere to run.";
+    }
+    case "douse": {
+      if (fireNear(w, v.pos, DOUSE_RANGE).count === 0) return `There is no fire within ${DOUSE_RANGE} tiles.`;
+      const r = routeToWater(w, v);
+      if (!r) return "There is no water (lake or well) you can reach.";
+      const t = newTask(w, a, r);
+      t.stage = "fetch";
+      return t;
     }
     case "wait": {
       const t = newTask(w, a);
@@ -354,6 +387,15 @@ function walk(w: World, v: Villager, t: Task, minutes: number): Step {
     if (!r) return { fail: `cannot reach ${o.name}.` };
     t.path = r.path;
   }
+  if (t.animalId !== undefined && w.tick - t.repathTick > 15) {
+    t.repathTick = w.tick;
+    const an = animalById(w, t.animalId);
+    if (!an) return { done: t.action.type === "hunt" ? `The ${t.action.animal} is gone.` : "It is gone." };
+    if (w.tick - t.startedTick > HUNT_GIVE_UP_TICKS) return { done: `You gave up chasing the ${an.kind}.` };
+    const r = routeToPoint(w, v, tileOf(an.pos), 1);
+    if (!r) return { fail: `the ${an.kind} got away.` };
+    t.path = r.path;
+  }
   let budget = CONFIG.villager.speed * minutes;
   while (budget > 0 && t.path.length > 0) {
     const next = t.path[0]!;
@@ -402,7 +444,18 @@ function arrive(w: World, v: Villager, t: Task): Step {
       if (b && b.type === "house" && freeBeds(b) > 0) {
         b.sleepers.push(v.id);
         v.bedId = b.id;
+      } else if (b && t.count < 3) {
+        // Someone took the bed on the way: try the next house with room.
+        const r = routeToBuilding(w, v, (x) => x.type === "house" && freeBeds(x) > 0, 4000);
+        if (r) {
+          t.count++;
+          t.path = r.path;
+          t.buildingId = r.building!.id;
+          t.phase = "walk";
+          return "running";
+        }
       }
+      if (v.bedId === undefined && b) remember(w, v, "Every bed was taken, so you lay down on the ground.");
       v.asleep = true;
       return "running";
     }
@@ -602,6 +655,25 @@ function work(w: World, v: Villager, t: Task, minutes: number): Step {
     }
     case "wait":
       return w.tick >= (t.untilTick ?? 0) ? { done: "Finished waiting." } : "running";
+    case "hunt": {
+      const an = animalById(w, t.animalId);
+      if (!an) return { done: `The ${a.animal} is gone.` };
+      if (dist(an.pos, v.pos) > 1.6) {
+        t.phase = "walk";
+        t.repathTick = -1e9;
+        return "running";
+      }
+      if (hurtAnimal(w, an, CONFIG.animals.villagerAttack * minutes, v)) {
+        return { done: `Killed the ${a.animal}. You carry ${invString(v.inventory)}.` };
+      }
+      return "running";
+    }
+    case "flee": {
+      const away = dangerDirection(w, v);
+      return { done: away ? "You ran, but danger is still near." : "You got away; no danger in sight." };
+    }
+    case "douse":
+      return workDouse(w, v, t, minutes);
     default:
       return { done: `${t.label} done.` };
   }
@@ -618,6 +690,109 @@ function depleteSource(w: World, tile: Vec, kind: SourceKind) {
   } else if (kind === "rock") {
     setFeature(w, tile.x, tile.y, "none");
   }
+}
+
+// ---------- Danger: fleeing and firefighting ----------
+
+const HUNT_RANGE = 25;
+const HUNT_GIVE_UP_TICKS = 600; // a minute of real time (2 game hours)
+const DOUSE_RANGE = 15;
+const FLEE_DISTANCE = 10;
+
+/** Unit vector pointing away from nearby threats (predators, fire), or undefined if safe. */
+function dangerDirection(w: World, v: Villager): Vec | undefined {
+  let x = 0, y = 0, any = false;
+  const view = CONFIG.villager.viewRadius;
+  for (const an of w.animals) {
+    if (!isPredator(an) || an.state === "leave") continue;
+    const d = dist(an.pos, v.pos);
+    if (d > view) continue;
+    any = true;
+    x += (v.pos.x - an.pos.x) / Math.max(0.5, d * d);
+    y += (v.pos.y - an.pos.y) / Math.max(0.5, d * d);
+  }
+  const here = tileOf(v.pos);
+  for (let dy = -6; dy <= 6; dy++) {
+    for (let dx = -6; dx <= 6; dx++) {
+      if (!isBurning(w, here.x + dx, here.y + dy)) continue;
+      const d = Math.max(0.5, Math.hypot(dx, dy));
+      any = true;
+      x -= dx / (d * d);
+      y -= dy / (d * d);
+    }
+  }
+  if (!any) return undefined;
+  const n = Math.hypot(x, y);
+  if (n < 1e-6) return { x: 1, y: 0 };
+  return { x: x / n, y: y / n };
+}
+
+function fleeRoute(w: World, v: Villager, away: Vec): Route | undefined {
+  const here = tileOf(v.pos);
+  // Try straight away first, then angles either side.
+  for (const off of [0, 0.5, -0.5, 1, -1, 1.5, -1.5]) {
+    const c = Math.cos(off), s = Math.sin(off);
+    const dx = away.x * c - away.y * s, dy = away.x * s + away.y * c;
+    const p = { x: Math.round(here.x + dx * FLEE_DISTANCE), y: Math.round(here.y + dy * FLEE_DISTANCE) };
+    if (p.x < 0 || p.y < 0 || p.x >= w.width || p.y >= w.height) continue;
+    const r = routeToPoint(w, v, p, 2, "safety");
+    if (r && r.path.length) return r;
+  }
+  return undefined;
+}
+
+function routeToWater(w: World, v: Villager): Route | undefined {
+  const lake = routeToSource(w, v, "water", 6000);
+  const well = routeToBuilding(w, v, (b) => b.type === "well" && b.complete, 6000);
+  if (lake && well) return lake.path.length <= well.path.length ? lake : well;
+  return lake ?? well;
+}
+
+function routeToFire(w: World, v: Villager): Route | undefined {
+  // Stand next to the fire, not in it.
+  const path = findPath(w, tileOf(v.pos), (x, y) => {
+    if (isBurning(w, x, y)) return false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (isBurning(w, x + dx, y + dy) && (dx || dy)) return true;
+    return false;
+  }, { maxNodes: 6000 });
+  if (!path) return undefined;
+  const end = path[path.length - 1] ?? tileOf(v.pos);
+  let target: Vec | undefined;
+  for (let dy = -1; dy <= 1 && !target; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && isBurning(w, end.x + dx, end.y + dy)) { target = { x: end.x + dx, y: end.y + dy }; break; }
+  return { path, targetTile: target, describe: "the fire" };
+}
+
+/** Douse loop: fill a bucket at water, carry it to the fire, throw, repeat until no fire is near. */
+function workDouse(w: World, v: Villager, t: Task, minutes: number): Step {
+  t.progress += minutes;
+  if (t.stage === "fetch") {
+    if (t.progress < CONFIG.fire.fillMinutes) return "running";
+    t.progress = 0;
+    const r = routeToFire(w, v);
+    if (!r || fireNear(w, v.pos, DOUSE_RANGE * 1.5).count === 0) return { done: `The fire is out (${t.count} buckets thrown).` };
+    t.path = r.path;
+    t.targetTile = r.targetTile;
+    t.stage = "deliver";
+    t.phase = r.path.length ? "walk" : "work";
+    return "running";
+  }
+  if (t.progress < CONFIG.fire.throwMinutes) return "running";
+  t.progress = 0;
+  // Throw on the target tile (or any burning neighbour if that one went out).
+  const here = tileOf(v.pos);
+  let tile = t.targetTile && isBurning(w, t.targetTile.x, t.targetTile.y) ? t.targetTile : undefined;
+  for (let dy = -1; dy <= 1 && !tile; dy++) for (let dx = -1; dx <= 1; dx++) if (isBurning(w, here.x + dx, here.y + dy)) { tile = { x: here.x + dx, y: here.y + dy }; break; }
+  if (tile) {
+    extinguish(w, tile.x, tile.y);
+    t.count++;
+  }
+  if (fireNear(w, v.pos, DOUSE_RANGE).count === 0) return { done: `Put out the fire (${t.count} buckets thrown).` };
+  const r = routeToWater(w, v);
+  if (!r) return { done: "No water left to reach; the fire still burns." };
+  t.path = r.path;
+  t.stage = "fetch";
+  t.phase = r.path.length ? "walk" : "work";
+  return "running";
 }
 
 export function wake(w: World, v: Villager) {

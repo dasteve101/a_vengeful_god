@@ -4,6 +4,12 @@ import type { Rng } from "./rng.ts";
 import { dayNumber, logEvent, type World } from "./world.ts";
 
 export const FORECAST_DAYS = 5;
+
+/** Direction the wind blows TOWARDS, for a wind named by where it comes FROM (a north wind blows south). */
+export const WIND_VEC: Record<WindDir, { x: number; y: number }> = {
+  N: { x: 0, y: 1 }, NE: { x: -Math.SQRT1_2, y: Math.SQRT1_2 }, E: { x: -1, y: 0 }, SE: { x: -Math.SQRT1_2, y: -Math.SQRT1_2 },
+  S: { x: 0, y: -1 }, SW: { x: Math.SQRT1_2, y: -Math.SQRT1_2 }, W: { x: 1, y: 0 }, NW: { x: Math.SQRT1_2, y: Math.SQRT1_2 },
+};
 /** An edit to today's weather takes this long to arrive. */
 const TODAY_CHANGE_MINUTES = 60;
 
