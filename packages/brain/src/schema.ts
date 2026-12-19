@@ -32,7 +32,7 @@ export const ACTION_SCHEMAS: JsonSchema[] = [
   act("plant"),
   act("harvest"),
   act("place_blueprint", { building: en(BUILDABLE), target }),
-  act("build"),
+  act("build", { building: en(["any", ...BUILDABLE]) }),
   act("pray"),
   act("offer", { item: en(ITEMS), qty: int(1, 10) }),
   act("say", { text: str(140) }),

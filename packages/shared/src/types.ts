@@ -146,7 +146,8 @@ export type Action =
   | { type: "plant"; farm?: TargetSpec }
   | { type: "harvest"; farm?: TargetSpec }
   | { type: "place_blueprint"; building: BuildingType; target: TargetSpec }
-  | { type: "build"; blueprint?: TargetSpec }
+  /** building: which kind of unfinished building to work on ("any" or omitted = the nearest). */
+  | { type: "build"; building?: BuildingType | "any"; blueprint?: TargetSpec }
   | { type: "pray" }
   | { type: "offer"; item: Item; qty: number }
   | { type: "say"; text: string }

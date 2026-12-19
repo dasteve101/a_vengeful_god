@@ -37,7 +37,8 @@ PRIORITIES
 1. Stay alive: eat, sleep, keep warm, get away from danger (fire, attacking animals) or fight it.
 2. Keep the village alive: if something essential is being neglected (food running out, not enough beds), do it yourself, even if it is not your preferred work.
 3. Your preferred work, when the village's needs are covered.
-4. Help the village prosper, and please the god.
+4. Grow the village: more people means more hands to build, farm and gather, and a better chance of getting through hard times. A village with food to spare (3+ days stored) and a spare bed is ready for a new person.
+5. Help the village prosper, and please the god.
 
 THE GOD
 A god watches the village. It can punish and it can bless, and it controls the weather. Nobody knows its rules. It may speak to you; only you hear it. Pleasing it may help you and the village; angering it may kill you.
@@ -55,7 +56,7 @@ Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>,
 - sleep: in the nearest free house bed if there is one, otherwise on the ground.
 - plant / harvest: the nearest farm that is ready.
 - place_blueprint {building, target}: mark where a new building goes.
-- build {blueprint?}: deliver what you carry to the nearest unfinished building, fetch missing materials from the stores, and work on it.
+- build {building}: work on an unfinished building of that type ("any" = the nearest): deliver what you carry, fetch missing materials from the stores, then build it.
 - pray: at the nearest shrine or temple for an hour. offer {item, qty}: give items to the god there (they are destroyed).
 - give {villager, item, qty}: hand items to someone (walks to them).
 - name_place {name}: name the place where you stand.
@@ -177,12 +178,41 @@ export function stateBlock(o: Observation): string {
       `Stores: ${inv(v.stores)}. Farms: ${v.farms.total ? `${v.farms.total} (${v.farms.ripe} ripe, ${v.farms.empty} empty and ready to plant)` : "none built yet"}. Average piety ${v.avgPiety}.`,
   );
   lines.push(`Who is doing what: ${jobs}.`);
-  if (v.blueprints.length) lines.push(`Unfinished: ${v.blueprints.map((b) => `${b.type} (needs ${inv(b.needs) === "nothing" ? "only work" : inv(b.needs)})`).join("; ")}.`);
+  lines.push(villageNeeds(v));
+  if (v.blueprints.length) {
+    lines.push(
+      `Unfinished: ${v.blueprints.map((b) => `${b.type} (needs ${inv(b.needs) === "nothing" ? "only work" : inv(b.needs)}; ${b.helpers ? `${b.helpers} building it` : "NOBODY is building it"})`).join("; ")}.`,
+    );
+  }
 
   if (o.recent.length) lines.push(`RECENT:\n${o.recent.slice(-8).map((m) => `- [${clockOf(m.tick)}] ${m.text}`).join("\n")}`);
   lines.push(`WHY YOU ARE THINKING NOW:\n${(o.triggers.length ? o.triggers : ["Time to decide."]).map((t) => `- ${t}`).join("\n")}`);
   lines.push("Choose your next action.");
   return lines.join("\n");
+}
+
+/** Targets for houses and farms, counting what is already planned, and readiness to grow. */
+export function villageNeeds(v: Observation["village"]): string {
+  const PER_FARM = 3;
+  const bedsPerHouse = BUILDINGS.house.beds ?? 2;
+  const plannedHouses = v.blueprints.filter((b) => b.type === "house").length;
+  const plannedFarms = v.blueprints.filter((b) => b.type === "farm").length;
+  const houseGap = Math.max(0, Math.ceil((v.population - v.beds) / bedsPerHouse) - plannedHouses);
+  const farmsWanted = Math.ceil(v.population / PER_FARM);
+  const farmGap = Math.max(0, farmsWanted - v.farms.total - plannedFarms);
+  const parts = [
+    `beds ${v.beds} for ${v.population} people${houseGap ? ` (${houseGap} more house${houseGap > 1 ? "s" : ""} needed)` : plannedHouses ? " (enough once the planned houses are built)" : " (enough)"}`,
+    v.farms.total === 0 && v.population >= 3
+      ? `NO FARMS: wild berries and stores will run out; the village needs ${farmsWanted} farm${farmsWanted > 1 ? "s" : ""} (each feeds about ${PER_FARM} people)${plannedFarms ? `, ${plannedFarms} planned: build ${plannedFarms > 1 ? "them" : "it"}` : ""}`
+      : `farms ${v.farms.total} of ${farmsWanted}${farmGap ? ` (${farmGap} more needed: each farm feeds about ${PER_FARM} people; wild berries alone won't last)` : plannedFarms ? " (enough once the planned ones are built)" : " (enough)"}`,
+  ];
+  const ready = v.foodDays >= 3 && v.beds > v.population;
+  parts.push(
+    ready
+      ? "ready to welcome a new person"
+      : `not yet ready for a new person (needs ${[v.foodDays < 3 ? "3+ days of food" : "", v.beds <= v.population ? "a spare bed" : ""].filter(Boolean).join(" and ")})`,
+  );
+  return `VILLAGE NEEDS: ${parts.join("; ")}.`;
 }
 
 export function userMessage(o: Observation): string {

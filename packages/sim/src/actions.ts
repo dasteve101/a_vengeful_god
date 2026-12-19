@@ -44,6 +44,7 @@ import {
 const SOURCE_FOR: Record<string, SourceKind> = { wood: "tree", stone: "rock", berries: "bush" };
 const INSTANT = new Set<Action["type"]>(["say", "remember", "name_place"]);
 const MAX_OPEN_BLUEPRINTS = 3;
+const MAX_OPEN_OF_A_KIND = 2;
 /** Pause after a failed action before the next decision (real seconds). */
 const FAIL_PAUSE_SECONDS = 1;
 /** A sleeping villager below this energy can't get up. */
@@ -71,7 +72,7 @@ export function actionLabel(a: Action): string {
     case "take": return `take ${a.item}`;
     case "eat": return `eat ${a.item}`;
     case "place_blueprint": return `plan a ${nice(a.building)}`;
-    case "build": return "build";
+    case "build": return a.building && a.building !== "any" ? `build the ${nice(a.building)}` : "build";
     case "offer": return `offer ${a.item}`;
     case "give": return `give ${a.item} to ${a.villager}`;
     case "say": return "talk";
@@ -207,7 +208,16 @@ function startTask(w: World, v: Villager, a: Action): Task | string {
       if (a.farm) {
         r = resolveRoute(w, v, a.farm);
         if (typeof r !== "string" && !(r.building && ok(r.building))) r = `That is not a farm ready to ${a.type}.`;
-      } else r = routeToBuilding(w, v, ok) ?? `No farm is ready to ${a.type}.`;
+      } else {
+        const farms = [...w.buildings.values()].filter((b) => b.type === "farm");
+        const done = farms.filter((b) => b.complete);
+        r =
+          routeToBuilding(w, v, ok) ??
+          (!farms.length ? "There are no farms yet: place a farm blueprint (place_blueprint farm), then build it."
+          : !done.length ? 'The farm is not built yet: build it first (build {"building":"farm"}).'
+          : a.type === "plant" ? `No farm is empty and ready to plant (${done.map((b) => b.crop?.stage === "growing" ? "growing" : b.crop?.stage).join(", ")}).`
+          : `No farm is ripe yet (${done.map((b) => b.crop?.stage === "growing" ? `growing ${Math.round((b.crop.progress ?? 0) * 100)}%` : b.crop?.stage).join(", ")}).`);
+      }
       return typeof r === "string" ? r : newTask(w, a, r);
     }
     case "place_blueprint":
@@ -218,6 +228,9 @@ function startTask(w: World, v: Villager, a: Action): Task | string {
       if (a.blueprint) {
         r = resolveRoute(w, v, a.blueprint);
         if (typeof r !== "string" && !(r.building && ok(r.building))) r = "That is not an unfinished building.";
+      } else if (a.building && a.building !== "any") {
+        const kind = a.building;
+        r = routeToBuilding(w, v, (b) => ok(b) && b.type === kind) ?? `There is no unfinished ${nice(kind)}. Place a blueprint first.`;
       } else r = routeToBuilding(w, v, ok) ?? "There are no unfinished buildings. Place a blueprint first.";
       if (typeof r === "string") return r;
       const t = newTask(w, a, r);
@@ -279,6 +292,8 @@ function placeBlueprint(w: World, v: Villager, type: Building["type"], target: s
   if (!BUILDINGS[type]) return `Unknown building "${type}".`;
   const open = [...w.buildings.values()].filter((b) => !b.complete).length;
   if (open >= MAX_OPEN_BLUEPRINTS) return `There are already ${open} unfinished buildings. Finish one first.`;
+  const same = [...w.buildings.values()].filter((b) => !b.complete && b.type === type).length;
+  if (same >= MAX_OPEN_OF_A_KIND) return `There are already ${same} unfinished ${nice(type)}s. Finish one, or plan something else the village needs.`;
   const p = resolvePoint(w, v, target || "here");
   if (typeof p === "string") return p;
   const spot = findSpot(w, type, p, 10);
