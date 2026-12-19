@@ -59,7 +59,7 @@ Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>,
 - place_blueprint {building, target}: mark where a new building goes.
 - build {building}: work on an unfinished building of that type ("any" = the nearest): deliver what you carry, fetch missing materials from the stores, then build it.
 - pray: at the nearest shrine or temple for an hour. offer {item, qty}: give items to God there (they are destroyed).
-- attend_ritual: go to the shrine for the ritual (any time, once a day). When two villagers are there, they ask God for a new person to join the village, and God decides.
+- attend_ritual: go to a shrine for the ritual (any time of day). When two villagers are there, they ask God for a new person to join the village, and God decides. Each shrine or temple can hold one ritual a day, so a village with more shrines can welcome more new people each day.
 - give {villager, item, qty}: hand items to someone (walks to them).
 - name_place {name}: name the place where you stand.
 - remember {text}: write a short note to yourself.
@@ -221,7 +221,7 @@ export function villageLines(o: Observation): string[] {
   if (r) {
     lines.push(
       r.held
-        ? "RITUAL: every shrine has held its ritual today (one per shrine per day)."
+        ? `RITUAL: every shrine has held its ritual today (one per shrine per day)${o.village.population < CONFIG.ritual.maxPopulation ? "; another shrine would allow another ritual each day" : ""}.`
         : `RITUAL: ${r.shrinesFree > 1 ? `${r.shrinesFree} shrines` : "the shrine"} can still hold a ritual today (one per shrine per day). ` +
             (r.waiting.length ? `Waiting at the shrine: ${r.waiting.join(", ")}${r.waiting.length === 1 ? " (one more person is needed)" : ""}.` : "Nobody is waiting at the shrine yet.") +
             (r.ready ? " The village can afford another person: if you want it to grow, attend_ritual (and ask someone to come with you)." : ""),
@@ -265,7 +265,7 @@ export function villageNeeds(v: Observation["village"], expansionist = false): s
     parts.push(
       v.shrines === 0
         ? "NO SHRINE: nowhere to pray or hold the ritual for a new person; build one"
-        : `shrines ${v.shrines} for ${v.population} people (another shrine would let two rituals be held a day, and gives more room to pray)`,
+        : `shrines ${v.shrines} for ${v.population} people (each shrine holds one ritual a day: another would let the village welcome ${v.shrines + 1} new people a day, and gives more room to pray)`,
     );
   const ready = readyToGrow(v) || (expansionist && v.foodDays >= EXPANSIONIST_FOOD_DAYS);
   parts.push(
