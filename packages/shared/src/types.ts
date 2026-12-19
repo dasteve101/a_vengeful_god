@@ -109,7 +109,7 @@ export interface DayForecast {
   wind: WindDir;
   /** 0..1 */
   windStrength: number;
-  /** True if the god edited this day. */
+  /** True if God edited this day. */
   edited: boolean;
 }
 
@@ -150,6 +150,8 @@ export type Action =
   | { type: "build"; building?: BuildingType | "any"; blueprint?: TargetSpec }
   | { type: "pray" }
   | { type: "offer"; item: Item; qty: number }
+  /** Go to the shrine for the dawn ritual that asks God for a new villager. */
+  | { type: "attend_ritual" }
   | { type: "say"; text: string }
   | { type: "give"; villager: string; item: Item; qty: number }
   | { type: "name_place"; name: string }
@@ -185,7 +187,7 @@ export interface Belief {
 }
 
 /** How a divine act looked to someone (a hint for the scripted brain and the log; models interpret for themselves). */
-export type DivineKind = "punishment" | "blessing" | "protection" | "sign";
+export type DivineKind = "punishment" | "blessing" | "protection" | "sign" | "refusal";
 
 /** Something divine a villager experienced and has yet to reflect on. */
 export interface PendingReflection {
@@ -241,7 +243,7 @@ export interface VillagerPublic {
   beliefs: Belief[];
   notes: string[];
   recent: MemoryEntry[];
-  /** Messages the god has spoken to this villager (most recent last). */
+  /** Messages God has spoken to this villager (most recent last). */
   divineWords: MemoryEntry[];
 }
 
@@ -256,6 +258,7 @@ export type WorldEventKind =
   | "weather"
   | "danger"
   | "belief"
+  | "ritual"
   | "info";
 
 export interface WorldEvent {
@@ -266,4 +269,25 @@ export interface WorldEvent {
   text: string;
   pos?: Vec;
   villagerId?: number;
+}
+
+// ---------- The shrine ritual ----------
+
+/** The kinds of work a villager can prefer. */
+export const WORKS = ["woodcutting", "masonry", "building", "farming", "hunting"] as const;
+export type Work = (typeof WORKS)[number];
+
+/** Who the founders ask God for. */
+export interface Proposal {
+  name: string;
+  personality: string;
+  work: Work;
+}
+
+/** A ritual under way: two founders at a shrine, talking until they agree or run out. */
+export interface RitualState {
+  day: number;
+  shrineId: number;
+  founders: [number, number];
+  startedTick: number;
 }

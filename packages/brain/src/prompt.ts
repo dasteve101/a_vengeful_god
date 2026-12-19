@@ -20,7 +20,7 @@ YOUR BODY (check it every time)
 - Energy: 100 = rested, 0 = you collapse and sleep on the ground. Below 15 you are too exhausted to get up until you have slept. Sleep at night.
 - Warmth: 100 = warm, 0 = freezing. You lose warmth outside at night, and in rain or storms (by day these only make you cold, at night they can kill). Below ${N.coldThreshold} you take damage; at 0 you freeze to death. Sleeping in a house bed keeps you warm; daylight warms you if it is dry.
 - Health: 0 = you die. Death is permanent.
-- Piety: how devoted you are to the god. Praying and offerings raise it; it slowly fades.
+- Piety: how devoted you are to God. Praying and offerings raise it; it slowly fades.
 
 THE VILLAGE
 - Night is 21:00 to 05:00. Each house has ${BUILDINGS.house.beds} beds. Resting in a house bed restores energy and heals you ${N.bedRecoveryMultiplier} times as fast as lying on the ground, and keeps you warm. Without a bed you sleep cold and slowly.
@@ -38,10 +38,10 @@ PRIORITIES
 2. Keep the village alive: if something essential is being neglected (food running out, not enough beds), do it yourself, even if it is not your preferred work.
 3. Your preferred work, when the village's needs are covered.
 4. Grow the village: more people means more hands to build, farm and gather, and a better chance of getting through hard times. A village with food to spare (3+ days stored) and a spare bed is ready for a new person.
-5. Help the village prosper, and please the god.
+5. Help the village prosper, and please God.
 
-THE GOD
-A god watches the village. It can punish and it can bless, and it controls the weather. Nobody knows its rules. It may speak to you; only you hear it. Pleasing it may help you and the village; angering it may kill you.
+GOD
+God watches the village. God can punish and bless, and controls the weather. Nobody knows God's rules. God may speak to you; only you hear it. Pleasing God may help you and the village; angering God may kill you.
 
 OTHER VILLAGERS
 Talk to the people near you: tell them what you are doing, warn them, ask for what the village needs (e.g. "Thorne, can you bring stone to the house?"), share food with the hungry. Naming someone gets their attention. Others may ask you for help. Helping is your choice: help, refuse, or say you are busy. You may ask others, and they may refuse. Speak with "say" (at most ${CONFIG.villager.sayMaxChars} characters, then you must wait ${CONFIG.villager.sayCooldownSeconds} seconds before speaking again).
@@ -57,7 +57,7 @@ Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>,
 - plant / harvest: the nearest farm that is ready.
 - place_blueprint {building, target}: mark where a new building goes.
 - build {building}: work on an unfinished building of that type ("any" = the nearest): deliver what you carry, fetch missing materials from the stores, then build it.
-- pray: at the nearest shrine or temple for an hour. offer {item, qty}: give items to the god there (they are destroyed).
+- pray: at the nearest shrine or temple for an hour. offer {item, qty}: give items to God there (they are destroyed).
 - give {villager, item, qty}: hand items to someone (walks to them).
 - name_place {name}: name the place where you stand.
 - remember {text}: write a short note to yourself.
@@ -101,13 +101,13 @@ export function identityBlock(o: Observation): string {
   const lines = [`YOU ARE ${o.name}.`, `Personality: ${o.personality}`, `Preferred work: ${o.preference}`];
   lines.push(
     o.beliefs.length
-      ? `Your beliefs about the god:\n${o.beliefs.map((b) => `- ${b.text}${b.place ? ` (at ${b.place})` : ""} (${Math.round(b.confidence)}% sure)`).join("\n")}`
-      : "Your beliefs about the god: none yet.",
+      ? `Your beliefs about God:\n${o.beliefs.map((b) => `- ${b.text}${b.place ? ` (at ${b.place})` : ""} (${Math.round(b.confidence)}% sure)`).join("\n")}`
+      : "Your beliefs about God: none yet.",
   );
   if (o.notes.length) lines.push(`Your notes:\n${o.notes.map((n) => `- ${n}`).join("\n")}`);
   if (o.places.length) lines.push(`Places you know: ${o.places.map((p) => `${p.name} (${p.dist} ${p.dir})`).join(", ")}`);
   if (o.divineWords.length) {
-    lines.push(`THE GOD HAS SPOKEN TO YOU (only you heard):\n${o.divineWords.map((m) => `- [${clockOf(m.tick)}] "${m.text}"`).join("\n")}`);
+    lines.push(`GOD HAS SPOKEN TO YOU (only you heard):\n${o.divineWords.map((m) => `- [${clockOf(m.tick)}] "${m.text}"`).join("\n")}`);
   }
   return lines.join("\n");
 }
@@ -227,13 +227,13 @@ export function reflectionMessage(r: ReflectionInput): string {
   const lines = [`YOU ARE ${o.name}.`, `Personality: ${o.personality}`, `Preferred work: ${o.preference}`];
   lines.push(
     o.beliefs.length
-      ? `Your beliefs about the god:\n${o.beliefs.map((b, i) => `${i + 1}. ${b.text}${b.place ? ` (at ${b.place})` : ""} (${Math.round(b.confidence)}% sure)`).join("\n")}`
-      : "Your beliefs about the god: none yet.",
+      ? `Your beliefs about God:\n${o.beliefs.map((b, i) => `${i + 1}. ${b.text}${b.place ? ` (at ${b.place})` : ""} (${Math.round(b.confidence)}% sure)`).join("\n")}`
+      : "Your beliefs about God: none yet.",
   );
   if (o.places.length) lines.push(`Places you know: ${o.places.map((p) => p.name).join(", ")}`);
-  if (o.divineWords.length) lines.push(`The god has spoken to you:\n${o.divineWords.map((m) => `- "${m.text}"`).join("\n")}`);
+  if (o.divineWords.length) lines.push(`God has spoken to you:\n${o.divineWords.map((m) => `- "${m.text}"`).join("\n")}`);
   lines.push("");
-  lines.push(`SOMETHING ONLY THE GOD COULD DO HAPPENED${r.minutesAgo > 5 ? ` (${r.minutesAgo} minutes ago)` : ""}:\n${r.event}`);
+  lines.push(`SOMETHING ONLY GOD COULD DO HAPPENED${r.minutesAgo > 5 ? ` (${r.minutesAgo} minutes ago)` : ""}:\n${r.event}`);
   lines.push(`It happened at ${r.when}, while you were ${r.doing}, ${r.where}.`);
   if (r.before.length) lines.push(`Shortly before, you remember:\n${r.before.slice(-6).map((b) => `- ${b}`).join("\n")}`);
   const near = [
@@ -246,9 +246,9 @@ export function reflectionMessage(r: ReflectionInput): string {
   if (o.villagers.length) lines.push(`People near you: ${o.villagers.map((p) => `${p.name} (${p.doing})`).join(", ")}.`);
   lines.push("");
   lines.push(
-    "Do not choose an action now. Think about why the god did this. Judge it by what it did: harm is a punishment or warning, help is a reward or protection. " +
-      "What were you (or they) doing, where, and at what time? What might the god be rewarding or punishing? " +
-      'Form ONE belief: a short rule about what the god wants or how it acts (for example "The god strikes those who work after dark", "The god protects those who pray at the shrine"). ' +
+    "Do not choose an action now. Think about why God did this. Judge it by what it did: harm is a punishment or warning, help is a reward or protection. " +
+      "What were you (or they) doing, where, and at what time? What might God be rewarding or punishing? " +
+      'Form ONE belief: a short rule about what God wants or how God acts (for example "God strikes those who work after dark", "God protects those who pray at the shrine"). ' +
       "If this confirms or contradicts one of your beliefs, revise that one: give its number in replaces and your new confidence. Otherwise replaces is 0. " +
       'Only name a place if it is one you know; otherwise place is "".',
   );

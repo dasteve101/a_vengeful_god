@@ -17,6 +17,7 @@ import {
   type WeatherState,
   type WorldEvent,
   type WorldEventKind,
+  type RitualState,
 } from "@avg/shared";
 import { BUILDINGS, CONFIG, MINUTES_PER_DAY, MINUTES_PER_TICK } from "./config.ts";
 import { Rng } from "./rng.ts";
@@ -48,6 +49,8 @@ export interface Task {
   phase: "walk" | "work";
   startedTick: number;
   untilTick?: number;
+  /** For `attend_ritual`: when they reached the shrine (the first two become founders). */
+  arrivedTick?: number;
 }
 
 export interface Villager {
@@ -72,7 +75,7 @@ export interface Villager {
   beliefs: Belief[];
   notes: string[];
   recent: MemoryEntry[];
-  /** Messages the god spoke to this villager; kept apart so they don't scroll away. */
+  /** Messages God spoke to this villager; kept apart so they don't scroll away. */
   divineWords: MemoryEntry[];
   /** Place names this villager knows. */
   knownPlaces: Set<string>;
@@ -139,6 +142,10 @@ export interface World {
   eventSeq: number;
   /** True once the founders' names and personalities have been invented by the model. */
   named?: boolean;
+  /** A shrine ritual waiting to be talked through and judged by God. */
+  ritual?: RitualState;
+  /** Day number of the last ritual (one a day at most). */
+  lastRitualDay?: number;
 }
 
 // ---------- Grid helpers ----------

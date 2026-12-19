@@ -482,7 +482,7 @@ function arrive(w: World, v: Villager, t: Task): Step {
       const gain = n * (CONFIG.work.pietyPerOffering[a.item] ?? 1);
       v.piety = Math.min(100, v.piety + gain);
       logEvent(w, "god", `${v.name} offered ${n} ${a.item} at the ${b ? nice(b.type) : "shrine"}.`, { villagerId: v.id, pos: { ...v.pos } });
-      return { done: `Offered ${n} ${a.item} to the god (piety ${Math.round(v.piety)}).` };
+      return { done: `Offered ${n} ${a.item} to God (piety ${Math.round(v.piety)}).` };
     }
     case "give": {
       const o = w.villagers.find((x) => x.id === t.villagerId);

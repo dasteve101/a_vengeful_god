@@ -40,7 +40,7 @@ export function bless(w: World, v: Villager, kind: PersonalBlessing): boolean {
       break;
   }
   const d = DESCRIBE[kind];
-  logEvent(w, "god", `The god blessed ${v.name} (${kind}).`, { villagerId: v.id, pos: { ...v.pos } });
+  logEvent(w, "god", `God blessed ${v.name} (${kind}).`, { villagerId: v.id, pos: { ...v.pos } });
   experience(w, v, d.self, "blessing", "target");
   for (const o of livingVillagers(w)) {
     if (o.id === v.id || o.asleep || dist(o.pos, v.pos) > CONFIG.villager.viewRadius) continue;
@@ -53,7 +53,7 @@ export const GOD_MESSAGE_MAX_CHARS = 200;
 const DIVINE_WORDS_KEPT = 5;
 
 /**
- * The god speaks privately to one villager. It doesn't interrupt their task: it asks for a
+ * God speaks privately to one villager. It doesn't interrupt their task: it asks for a
  * new decision, and the villager may choose to `continue`.
  */
 export function godSpeak(w: World, v: Villager, text: string): boolean {
@@ -61,13 +61,13 @@ export function godSpeak(w: World, v: Villager, text: string): boolean {
   if (!v.alive || !t) return false;
   v.divineWords.push({ tick: w.tick, text: t });
   if (v.divineWords.length > DIVINE_WORDS_KEPT) v.divineWords.shift();
-  remember(w, v, "The god spoke to you.");
-  trigger(v, `The god spoke to you: "${t}"`);
-  logEvent(w, "god", `The god spoke to ${v.name}: "${t}"`, { villagerId: v.id, pos: { ...v.pos } });
+  remember(w, v, "God spoke to you.");
+  trigger(v, `God spoke to you: "${t}"`);
+  logEvent(w, "god", `God spoke to ${v.name}: "${t}"`, { villagerId: v.id, pos: { ...v.pos } });
   return true;
 }
 
-/** Things the god can make appear on an empty tile. */
+/** Things God can make appear on an empty tile. */
 export const CREATIONS = ["tree", "bush", "rock"] as const;
 export type Creation = (typeof CREATIONS)[number];
 
@@ -83,7 +83,7 @@ const CREATION_SEEN: Record<Creation, string> = {
 };
 
 /**
- * The god makes a tree, berry bush or rock appear on an empty land tile. Villagers who
+ * God makes a tree, berry bush or rock appear on an empty land tile. Villagers who
  * see it remember it (without being interrupted, so painting many tiles isn't disruptive).
  */
 export function create(w: World, x: number, y: number, kind: Creation): boolean {

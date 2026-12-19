@@ -147,6 +147,23 @@ export const CONFIG = {
     throwMinutes: 2,
   },
 
+  ritual: {
+    /** The dawn window, in minutes of the day (05:00–09:00). */
+    start: 5 * 60,
+    end: 9 * 60,
+    /** Villagers may set off for the shrine this long before the window opens. */
+    earlyMinutes: 60,
+    /** Conversation limits (real time). */
+    maxMessages: 10,
+    maxSeconds: 90,
+    maxMessageChars: 600,
+    /** Whole proposal (name + personality), in words. */
+    maxProposalWords: 250,
+    maxPopulation: 50,
+    /** What the village should have before it asks for another mouth. */
+    readyFoodDays: 3,
+  },
+
   startingStock: {
     granary: { berries: 25, grain: 10 } as Inventory,
     log_pile: { wood: 10 } as Inventory,

@@ -136,7 +136,7 @@ export class InspectPanel {
       out.push(el("ul", {}, ...[...v.divineWords].reverse().map((m) => el("li", { class: "divine", text: `${tickTime(m.tick)} “${m.text}”` }))));
     }
     if (v.beliefs.length || v.reflections.length) {
-      out.push(el("h3", { text: "Beliefs about you" }));
+      out.push(el("h3", { text: "Beliefs" }));
       if (v.beliefs.length) {
         out.push(el("ul", {}, ...v.beliefs.map((b) => el("li", { class: "belief", text: `${b.text}${b.place ? ` (at ${b.place})` : ""} · ${Math.round(b.confidence)}% sure` }))));
       }
