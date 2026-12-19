@@ -6,6 +6,7 @@
  */
 import { SKILLS, WORKS, type Building, type Proposal, type Skills, type Work } from "@avg/shared";
 import { rollFaith } from "./faith.ts";
+import { expansionistUrge, rollDrive } from "./drive.ts";
 import { RITUAL_STRENGTH, RITUAL_WEAKNESS, WORK_SKILL, describeSkills } from "./skills.ts";
 import { CONFIG, MINUTES_PER_TICK } from "./config.ts";
 import { experience } from "./divine.ts";
@@ -137,6 +138,7 @@ export function updateRitual(w: World) {
   const r = ritualInfo(w);
   if (r.held || r.blocked) return;
   nudgePair(w, r);
+  expansionistUrge(w, { shrinesFree: r.shrinesFree, waiting: r.waiting, foodDays: villageSummary(w).foodDays });
   const byShrine = new Map<number, Villager[]>();
   for (const v of attendees(w)) {
     const id = v.task!.buildingId ?? -1;
@@ -191,7 +193,7 @@ function nudgePair(w: World, r: RitualInfo) {
   if (w.ritualNudgeTick !== undefined && (w.tick - w.ritualNudgeTick) * MINUTES_PER_TICK < R().nudgeEveryMinutes) return;
   const free = livingVillagers(w)
     .filter((v) => !v.asleep && v.hunger < 60 && v.energy > 30 && v.task?.action.type !== "attend_ritual" && !["douse", "flee", "hunt"].includes(v.task?.action.type ?? ""))
-    .sort((a, b) => b.piety - a.piety);
+    .sort((a, b) => Number(b.drive === "expansionist") - Number(a.drive === "expansionist") || b.piety - a.piety);
   if (free.length < 2) return;
   // Not two who recently deadlocked together, if anyone else will do.
   const clash = (x: Villager, y: Villager) =>
@@ -272,7 +274,7 @@ export function resolveRitual(w: World, outcome: RitualOutcome, proposal?: Propo
   const spot = nearestPassable(w, tileOf({ x: at.x, y: at.y + 1.5 }));
   const nv = newVillager(
     w,
-    { name: proposal.name, personality: proposal.personality, preference: spec.preference, role: spec.role, skills: proposalSkills(proposal), faith: rollFaith(w.rng) },
+    { name: proposal.name, personality: proposal.personality, preference: spec.preference, role: spec.role, skills: proposalSkills(proposal), faith: rollFaith(w.rng), drive: rollDrive(w.rng) },
     spot,
     villagerColor(w.villagers.length),
   );

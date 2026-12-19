@@ -15,6 +15,7 @@ import {
   describeSkills,
   shrineAvailable,
   describeFaith,
+  driveOf,
 } from "@avg/sim";
 import type { Animal, Building } from "@avg/shared";
 import type { App } from "../app.ts";
@@ -112,6 +113,8 @@ export class InspectPanel {
     out.push(el("div", { class: "sub", text: v.preference }));
     out.push(el("div", { class: "sub", text: v.personality }));
     out.push(el("div", { class: "faith", text: `🙏 ${describeFaith(v.faith)}` }));
+    const drive = driveOf(v);
+    if (drive) out.push(el("div", { class: "faith", text: `${drive.icon} ${drive.describe}` }));
     const abilities = describeSkills(v.skills);
     if (abilities.length) {
       out.push(el("div", { class: "abilities" }, ...abilities.map((t) => el("div", { class: Number(/at ([\d.]+)×/.exec(t)?.[1]) < 1 ? "weak" : "strong", text: t }))));

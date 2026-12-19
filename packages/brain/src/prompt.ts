@@ -4,7 +4,7 @@
 //   3. state: changes every decision
 import type { ReflectionInput } from "@avg/sim";
 import type { Inventory } from "@avg/shared";
-import { notReadyReason, readyToGrow, BUILDINGS, CONFIG, MINUTES_PER_DAY, MINUTES_PER_TICK, type Observation } from "@avg/sim";
+import { EXPANSIONIST_FOOD_DAYS, notReadyReason, readyToGrow, BUILDINGS, CONFIG, MINUTES_PER_DAY, MINUTES_PER_TICK, type Observation } from "@avg/sim";
 
 const cost = (inv: Inventory) =>
   Object.entries(inv)
@@ -103,6 +103,7 @@ export function identityBlock(o: Observation): string {
   const lines = [`YOU ARE ${o.name}.`, `Personality: ${o.personality}`, `Preferred work: ${o.preference}`];
   if (o.abilities.length) lines.push(`Your abilities: ${o.abilities.join("; ")}.`);
   lines.push(`Faith: ${o.faith}`);
+  if (o.drive) lines.push(`Drive: ${o.drive}`);
   lines.push(
     o.beliefs.length
       ? `Your beliefs about God:\n${o.beliefs.map((b) => `- ${b.text}${b.place ? ` (at ${b.place})` : ""} (${Math.round(b.confidence)}% sure)`).join("\n")}`
@@ -210,7 +211,7 @@ export function villageLines(o: Observation): string[] {
       `Stores: ${inv(v.stores)}. Farms: ${v.farms.total ? `${v.farms.total} (${v.farms.ripe} ripe, ${v.farms.empty} empty and ready to plant)` : "none built yet"}. Average piety ${v.avgPiety}.`,
   );
   lines.push(`Who is doing what: ${jobs}.`);
-  lines.push(villageNeeds(v));
+  lines.push(villageNeeds(v, o.drive !== undefined && o.drive.startsWith("Expansionist")));
   if (v.blueprints.length) {
     lines.push(
       `Unfinished: ${v.blueprints.map((b) => `${b.type} (needs ${inv(b.needs) === "nothing" ? "only work" : inv(b.needs)}; ${b.helpers ? `${b.helpers} building it` : "NOBODY is building it"})`).join("; ")}.`,
@@ -230,7 +231,7 @@ export function villageLines(o: Observation): string[] {
 }
 
 /** Targets for houses and farms, counting what is already planned, and readiness to grow. */
-export function villageNeeds(v: Observation["village"]): string {
+export function villageNeeds(v: Observation["village"], expansionist = false): string {
   const PER_FARM = 3;
   const bedsPerHouse = BUILDINGS.house.beds ?? 2;
   const plannedHouses = v.blueprints.filter((b) => b.type === "house").length;
@@ -266,7 +267,7 @@ export function villageNeeds(v: Observation["village"]): string {
         ? "NO SHRINE: nowhere to pray or hold the ritual for a new person; build one"
         : `shrines ${v.shrines} for ${v.population} people (another shrine would let two rituals be held a day, and gives more room to pray)`,
     );
-  const ready = readyToGrow(v);
+  const ready = readyToGrow(v) || (expansionist && v.foodDays >= EXPANSIONIST_FOOD_DAYS);
   parts.push(
     ready
       ? "ready to welcome a new person: two villagers can ask God for one at the shrine ritual (attend_ritual)"

@@ -20,6 +20,7 @@ import {
   type RitualState,
   type Skills,
   type Faith,
+  type Drive,
 } from "@avg/shared";
 import { FAITH } from "./faith.ts";
 import { BUILDINGS, CONFIG, MINUTES_PER_DAY, MINUTES_PER_TICK } from "./config.ts";
@@ -79,6 +80,10 @@ export interface Villager {
   skills: Skills;
   /** How much they care about God. */
   faith: Faith;
+  /** What they want for the village, if anything in particular. */
+  drive?: Drive;
+  /** Last time an expansionist felt the urge to go to the shrine. */
+  lastUrgeTick?: number;
   /** Fainted from hunger already (until they eat). */
   fainted?: boolean;
   /** Already told they long to pray (until they do). */
@@ -343,7 +348,7 @@ export function livingVillagers(w: World): Villager[] {
 
 export function newVillager(
   w: World,
-  spec: { name: string; preference: string; personality: string; role?: string; skills?: Skills; faith?: Faith },
+  spec: { name: string; preference: string; personality: string; role?: string; skills?: Skills; faith?: Faith; drive?: Drive },
   pos: Vec,
   color: string,
 ): Villager {
@@ -364,6 +369,7 @@ export function newVillager(
     role: spec.role ?? "villager",
     skills: { ...spec.skills },
     faith: spec.faith ?? "faithful",
+    ...(spec.drive ? { drive: spec.drive } : {}),
     beliefs: [],
     reflections: [],
     notes: [],

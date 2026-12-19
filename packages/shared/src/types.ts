@@ -305,3 +305,7 @@ export interface RitualState {
 /** How much a villager cares about God (see sim/faith.ts). */
 export const FAITHS = ["devout", "faithful", "practical", "doubting"] as const;
 export type Faith = (typeof FAITHS)[number];
+
+/** What a villager wants for the village (optional). */
+export const DRIVES = ["expansionist"] as const;
+export type Drive = (typeof DRIVES)[number];

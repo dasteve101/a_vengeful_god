@@ -171,6 +171,12 @@ their own work, so two builders finish twice as fast. Blueprints show how many a
   day…"), fired once when that long has passed since they last prayed or made an offering.
   The starting five span devout to doubting; ritual newcomers get a random faith. The model
   writes their personality to fit their faith. Shown in the inspect panel and their prompt.
+- **Drive** (optional): what they want for the village. So far one, the **🌱 Expansionist**:
+  wants the village to grow. They think it can afford a new person with just a day's food
+  (others want 2), feel an urge every 2 daytime hours to go to the shrine and ask someone to
+  come (while a shrine is free and nobody waits), are nudged first, and would rather
+  compromise at the ritual than leave with nobody. One of the founders is an expansionist;
+  ritual newcomers are 15% of the time.
 
 ### Priorities (stated in every prompt)
 1. **Survive:** eat, sleep, avoid danger.

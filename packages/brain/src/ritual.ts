@@ -64,6 +64,7 @@ export function ritualMessage(r: RitualTurnInput): string {
   const lines = [`YOU ARE ${o.name}.`, `Personality: ${o.personality}`, `Preferred work: ${o.preference}`];
   if (o.abilities.length) lines.push(`Abilities: ${o.abilities.join("; ")}.`);
   lines.push(`Faith: ${o.faith}`);
+  if (o.drive) lines.push(`Drive: ${o.drive}`);
   if (o.beliefs.length) lines.push(`Your beliefs about God:\n${o.beliefs.map((b) => `- ${b.text} (${Math.round(b.confidence)}% sure)`).join("\n")}`);
   lines.push(
     `\nIt is ${o.clock}. You and ${r.partner.name} are at the shrine for the ritual: together you will ask God for a new person to join the village. ` +

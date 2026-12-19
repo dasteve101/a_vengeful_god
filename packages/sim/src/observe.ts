@@ -2,6 +2,7 @@ import type { BuildingType, Inventory, Item, MemoryEntry, Belief, Vec } from "@a
 import { ritualInfo, type RitualInfo } from "./ritual.ts";
 import { describeSkills } from "./skills.ts";
 import { faithOf } from "./faith.ts";
+import { driveOf } from "./drive.ts";
 import { coldPerMinute } from "./tick.ts";
 import { BUILDINGS, CONFIG, MINUTES_PER_DAY } from "./config.ts";
 import { helpersOn } from "./actions.ts";
@@ -100,6 +101,8 @@ export interface Observation {
   abilities: string[];
   /** How they feel about God, as told to them. */
   faith: string;
+  /** What they want for the village, as told to them (if anything). */
+  drive?: string;
   self: {
     health: number;
     hunger: number;
@@ -333,6 +336,7 @@ export function observe(w: World, v: Villager): Observation {
     personality: v.personality,
     abilities: describeSkills(v.skills),
     faith: faithOf(v).prompt,
+    drive: driveOf(v)?.prompt,
     self: {
       health: r(v.health),
       hunger: r(v.hunger),
