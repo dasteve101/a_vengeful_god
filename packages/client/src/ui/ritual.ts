@@ -15,6 +15,9 @@ const WORK_LABEL: Record<string, string> = {
  * The shrine ritual pop-up: pauses the game, shows the founders' conversation as it happens and
  * the proposal they are shaping, then lets the player approve or deny what they agree on.
  */
+/** After the founders agree, the request is granted if the player neither approves nor denies. */
+const AUTO_APPROVE_MS = 30_000;
+
 export class RitualModal {
   root = el("div", { attrs: { id: "ritual" } });
   /** True while a ritual is on screen. */
@@ -134,7 +137,15 @@ export class RitualModal {
       clearInterval(this.timer);
       this.thinking.textContent = "";
       if (r.agreed) {
-        this.status.textContent = "They have agreed. Will you grant it?";
+        // If God says nothing, it is granted.
+        const until = performance.now() + AUTO_APPROVE_MS;
+        const tick = () => {
+          const left = Math.ceil((until - performance.now()) / 1000);
+          if (left <= 0) return finish("approved");
+          this.status.textContent = `They have agreed. Will you grant it? (granted in ${left} s if you say nothing)`;
+        };
+        tick();
+        this.timer = setInterval(tick, 250);
         this.approveBtn.disabled = this.denyBtn.disabled = false;
       } else {
         this.status.textContent = `They could not agree (${r.reason}). The ritual failed.`;

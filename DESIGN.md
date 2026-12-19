@@ -418,7 +418,8 @@ reflection prompt says it may have been God's doing or only their body, and they
    - **Success:** both founders back the same proposal (proposing it counts as backing it).
    - **Failure:** limits run out. The pop-up says so; closing it tells the founders they
      could not agree.
-5. **Approve / Deny** become clickable once they agree.
+5. **Approve / Deny** become clickable once they agree. If God says nothing for 30 s, the
+   request is granted (the pop-up counts down).
    - **Approve:** the new villager appears beside the shrine, fed and rested, piety 40, with
      the agreed name, personality, work and abilities, knowing the places their founders
      know. The founders feel it as a blessing (and reflect); everyone else hears about it.
