@@ -255,25 +255,55 @@ function doSmite(p: Vec, kind: Smite) {
     app.setTool("inspect");
     return;
   }
-  // Lightning snaps to a villager or animal under the cursor.
+  // Lightning snaps to the nearest villager (or failing that, animal) near the cursor.
   let at = p;
   if (kind === "lightning") {
-    const v = pickVillager(p);
-    const a = pickAnimal(p);
-    if (v && v.alive) at = { ...v.pos };
-    else if (a) at = { ...a.pos };
+    const t = lightningTarget(p);
+    if (t) at = t;
   }
   if (kind === "meteor") {
     // The sim is hit when the falling star lands.
     renderer.effects.push({ kind, pos: { ...at }, start: now, dur: 1600 });
     setTimeout(() => {
-      if (app.world === w) smite(w, "meteor", at, hurtFn);
+      if (app.world === w) showDamage(() => smite(w, "meteor", at, hurtFn));
       renderer.updateTerrain();
     }, 420);
     return;
   }
-  if (smite(w, kind, at, hurtFn)) renderer.effects.push({ kind, pos: { ...at }, start: now, dur: kind === "lightning" ? 700 : 900 });
+  if (showDamage(() => smite(w, kind, at, hurtFn))) renderer.effects.push({ kind, pos: { ...at }, start: now, dur: kind === "lightning" ? 700 : 900 });
   renderer.updateTerrain();
+}
+
+const SNAP = 2;
+function lightningTarget(p: Vec): Vec | undefined {
+  const w = app.world;
+  let best: Vec | undefined, bestD = SNAP;
+  for (const v of w.villagers) {
+    if (!v.alive || (v.asleep && v.bedId !== undefined)) continue; // indoors: hidden
+    const d = Math.hypot(v.pos.x - p.x, v.pos.y - (p.y + 0.1));
+    if (d < bestD) (bestD = d), (best = v.pos);
+  }
+  if (best) return { ...best };
+  for (const a of w.animals) {
+    const d = Math.hypot(a.pos.x - p.x, a.pos.y - p.y);
+    if (d < bestD) (bestD = d), (best = a.pos);
+  }
+  return best && { ...best };
+}
+
+/** Run a smite and float the damage it did over each villager hurt. */
+function showDamage<T>(f: () => T): T {
+  const w = app.world;
+  const before = new Map(w.villagers.filter((v) => v.alive).map((v) => [v.id, v.health]));
+  const r = f();
+  const now = performance.now();
+  for (const v of w.villagers) {
+    const h = before.get(v.id);
+    if (h === undefined) continue;
+    if (!v.alive) renderer.effects.push({ kind: "damage", text: "dead", pos: { ...v.pos }, villagerId: v.id, start: now, dur: 2200 });
+    else if (h - v.health >= 1) renderer.effects.push({ kind: "damage", text: `−${Math.round(h - v.health)}`, pos: { ...v.pos }, villagerId: v.id, start: now, dur: 1800 });
+  }
+  return r;
 }
 
 function paint(p: Vec, kind: Creation) {

@@ -22,8 +22,10 @@ export interface Bubble {
 }
 
 export interface Effect {
-  kind: "nourish" | "warmth" | "rest" | "heal" | "lightning" | "fire" | "meteor" | "drought" | "famine";
+  kind: "nourish" | "warmth" | "rest" | "heal" | "lightning" | "fire" | "meteor" | "drought" | "famine" | "damage";
   pos: Vec;
+  /** For "damage": the number shown. */
+  text?: string;
   villagerId?: number;
   start: number;
   dur: number;
@@ -183,7 +185,7 @@ export class Renderer {
         this.drawStrike(ctx, e, now);
         continue;
       }
-      if (e.kind === "drought" || e.kind === "famine") continue; // screen-wide, below
+      if (e.kind === "drought" || e.kind === "famine" || e.kind === "damage") continue; // drawn in screen space
       const v = e.villagerId !== undefined ? w.villagers.find((x) => x.id === e.villagerId) : undefined;
       const p = v ? v.pos : e.pos;
       const t = (now - e.start) / e.dur;
@@ -226,6 +228,29 @@ export class Renderer {
     this.drawScreenEffects(ctx, W, H, now);
     this.drawLabels(ctx, cam, now, selectedId);
     this.drawBubbles(ctx, cam, now);
+    this.drawDamage(ctx, cam, now);
+  }
+
+  /** Floating numbers over villagers hurt by a smite. */
+  private drawDamage(ctx: CanvasRenderingContext2D, cam: Camera, now: number) {
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    ctx.font = "bold 15px system-ui, sans-serif";
+    for (const e of this.effects) {
+      if (e.kind !== "damage" || !e.text) continue;
+      const t = (now - e.start) / e.dur;
+      if (t < 0 || t > 1) continue;
+      const v = e.villagerId !== undefined ? this.world.villagers.find((x) => x.id === e.villagerId) : undefined;
+      const s = this.worldToScreen(cam, v ? v.pos : e.pos);
+      const y = s.y - 0.9 * cam.zoom - 10 - t * 26;
+      ctx.globalAlpha = Math.min(1, 2.5 * (1 - t));
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(0,0,0,0.75)";
+      ctx.strokeText(e.text, s.x, y);
+      ctx.fillStyle = e.text === "dead" ? "#ffffff" : "#ff5a4a";
+      ctx.fillText(e.text, s.x, y);
+      ctx.globalAlpha = 1;
+    }
   }
 
   private drawVillager(ctx: CanvasRenderingContext2D, v: Villager, now: number, selected: boolean) {
