@@ -1,5 +1,5 @@
 import { WEATHER_KINDS, WIND_DIRS, type WeatherKind, type WindDir } from "@avg/shared";
-import { CREATIONS, PERSONAL_BLESSINGS, clock, dayNumber, editForecast, villageSummary } from "@avg/sim";
+import { CREATIONS, PERSONAL_BLESSINGS, SMITES, clock, dayNumber, editForecast, villageSummary } from "@avg/sim";
 import type { App, Tool } from "../app.ts";
 import { el, fmt } from "./dom.ts";
 
@@ -13,6 +13,19 @@ const TOOL_INFO: Record<Tool, { icon: string; label: string; key: string }> = {
   tree: { icon: "🌳", label: "Tree", key: "6" },
   bush: { icon: "🫐", label: "Berries", key: "7" },
   rock: { icon: "🪨", label: "Rock", key: "8" },
+  lightning: { icon: "⚡", label: "Lightning", key: "z" },
+  fire: { icon: "🔥", label: "Fire", key: "x" },
+  meteor: { icon: "☄️", label: "Meteor", key: "c" },
+  drought: { icon: "🏜️", label: "Drought", key: "v" },
+  famine: { icon: "🥀", label: "Famine", key: "b" },
+};
+
+const SMITE_TITLE: Record<string, string> = {
+  lightning: "Lightning: strikes one spot (a villager, an animal, a building or a tree)",
+  fire: "Fire: sets a spot alight; it spreads with the wind",
+  meteor: "Meteor: smashes everything in a wide circle and leaves a crater",
+  drought: "Drought: click anywhere; the rain stops for the day (arrives within an hour)",
+  famine: "Famine: click anywhere; stored food rots, crops and berry bushes wither",
 };
 
 export class StatusBar {
@@ -63,6 +76,7 @@ export class MetricsPanel {
       el("div", { class: "row" }, el("span", { text: "tokens/s" }), el("span", { class: "big", text: fmt(m.genTps) })),
       row("prompt tok/s", fmt(m.promptTps)),
       row("decisions/s", fmt(m.decisionsPerSec, 1)),
+      ...(m.reflectionsPerSec ? [row("reflections/s", fmt(m.reflectionsPerSec, 1))] : []),
       row("avg decision", m.avgDecisionMs ? `${fmt(m.avgDecisionMs / 1000, 1)} s` : "–"),
       row("queue / in flight", `${m.queued} / ${m.inFlight}`),
       ...(m.errors ? [row("errors", String(m.errors))] : []),
@@ -156,25 +170,32 @@ export class Toolbar {
   private app: App;
   constructor(app: App) {
     this.app = app;
-    const tools: Tool[] = ["inspect", ...PERSONAL_BLESSINGS, ...CREATIONS];
+    const tools: Tool[] = ["inspect", ...PERSONAL_BLESSINGS, ...CREATIONS, ...SMITES];
     for (const t of tools) {
       const info = TOOL_INFO[t];
-      const b = el("button", {
-        text: `${info.icon} ${info.label}`,
-        title:
-          t === "inspect"
-            ? `Click things to inspect them (${info.key})`
-            : (CREATIONS as readonly string[]).includes(t)
-              ? `Create: click or drag on empty land to make ${t === "bush" ? "berry bushes" : `${t}s`} appear (${info.key})`
-              : `Blessing: click a villager to ${t} them (${info.key})`,
-        on: { click: () => app.setTool(app.tool === t ? "inspect" : t) },
-      });
+      const b = el(
+        "button",
+        {
+          class: (SMITES as readonly string[]).includes(t) ? "smite" : undefined,
+          title:
+            (t === "inspect"
+              ? "Click things to inspect them"
+              : (CREATIONS as readonly string[]).includes(t)
+                ? `Create: click or drag on empty land to make ${t === "bush" ? "berry bushes" : `${t}s`} appear`
+                : (SMITES as readonly string[]).includes(t)
+                  ? SMITE_TITLE[t]!
+                  : `Blessing: click a villager to ${t} them`) + ` (key ${info.key.toUpperCase()})`,
+          on: { click: () => app.setTool(app.tool === t ? "inspect" : t) },
+        },
+        el("span", { class: "icon", text: info.icon }),
+        el("span", { class: "lbl", text: info.label }),
+      );
       this.buttons.set(t, b);
-      if (t === "nourish") this.root.append(el("span", { class: "group", text: "Bless:" }));
-      if (t === "tree") this.root.append(el("span", { class: "group", text: "Create:" }));
+      if (t === "nourish") this.root.append(el("span", { class: "group", text: "Bless" }));
+      if (t === "tree") this.root.append(el("span", { class: "group", text: "Create" }));
+      if (t === "lightning") this.root.append(el("span", { class: "group", text: "Smite" }));
       this.root.append(b);
     }
-    this.root.append(el("span", { class: "group", text: "Smite: coming soon" }));
     addEventListener("keydown", (e) => {
       if ((e.target as HTMLElement).closest("textarea, input")) return;
       const t = tools.find((x) => TOOL_INFO[x].key === e.key);

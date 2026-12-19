@@ -291,10 +291,25 @@ Collateral damage still counts: a villager caught in the blast experiences a pun
 The god can make a **tree**, **berry bush** or **rock** appear on any empty land tile
 (click, or drag to paint several). Villagers who see it happen remember it.
 
-### Smiting buildings and supplies
-Lightning, fire and meteors also hit what they land on: they damage or destroy houses,
-farms and blueprints, and burn or scatter the contents of the log pile, stone pile and
-granary. (Built with the other smite powers in step 7.)
+### Smiting (as built)
+| Power | Effect |
+|---|---|
+| ⚡ Lightning (Z) | Strikes one spot, snapping to a villager or animal under the cursor: 70 damage on a direct hit, 12 nearby; kills animals; damages a building (and scorches a quarter of what it stores) and sets the spot alight |
+| 🔥 Fire (X) | Sets a spot and some of its neighbours alight (divine fire burns even on bare ground); it then spreads like any fire |
+| ☄️ Meteor (C) | A falling star: kills anyone within 1.5 tiles, badly hurts anyone within 3, kills animals, smashes buildings (and everything stored in them), flattens trees into a crater with a smoking stone in the middle, and sets the rim alight. Heard by everyone |
+| 🏜️ Drought (V) | Today turns to drought within an hour (an edit to today's forecast, by divine will) |
+| 🥀 Famine (B) | 60% of all stored and carried food rots, growing and ripe crops are blighted, berry bushes near the village are stripped |
+
+The map shows each aimed power's area while the tool is held.
+
+**What villagers make of it.** Everyone affected or watching gets a plain account of what
+happened, from their own point of view: "Lightning killed a wolf that was attacking YOU, 2
+tiles E of you, out of a clear sky." Harm to a villager is felt as punishment; killing a
+predator that threatened someone is protection; anything else is a sign. The account goes
+into their memory, prompts a decision (so they can react), and queues a reflection.
+
+**Offerings.** Villagers can `offer` items at a shrine or temple; they are destroyed and
+raise piety. The shrine's inspect panel shows what has been offered to the god.
 
 ### Villager speech
 Every decision the model makes has a `say` field next to its action ("" = silence), so a
@@ -314,24 +329,37 @@ learn of it if the villager tells them.
 The player can also inspect anything, pause, and pan/zoom.
 
 ### Reflection
-After any god action, a **reflection prompt** is sent to:
-- the target (if alive), and
-- every villager who **witnessed** it (within view radius).
+After any divine act (smite, personal blessing, sudden weather change), each villager who
+was affected or saw it reflects on it in a separate model call, alongside their normal
+decisions (it doesn't interrupt what they are doing). The reflection prompt gives:
+- what happened, from their point of view;
+- the circumstances at that moment: time of day, what they were doing (asleep in a bed,
+  praying, carrying wood…), where (named places, nearby buildings);
+- what they remember from just before;
+- their personality, the god's words to them, and their numbered beliefs.
 
-The reflection prompt includes what the target was doing over the last ~30 s
-(actions, location and nearby features, place names, carried items, recent speech,
-time of day). The model returns:
+The model returns:
 
 ```json
-{ "interpretation": "...", "belief": { "text": "...", "place": "<optional name>", "confidence": 0-1 },
-  "replaces": "<optional existing belief to revise>" }
+{ "interpretation": "...", "belief": { "text": "...", "place": "", "confidence": 0-100 },
+  "replaces": 0 }
 ```
 
-Beliefs can then spread through conversation, as villagers explain their theories to
-each other. Listeners may adopt them through their own `remember` notes or later
-reflections. Different villagers can end up with conflicting beliefs.
+`replaces` is the number of an existing belief to revise (0 = a new one). Villagers hold up
+to 8 beliefs; when full, the least confident is forgotten. A new or revised belief appears
+in the event log ("Finn came to believe: …") and in the inspect panel, and shapes later
+decisions through the prompt. Beliefs spread only through conversation, so villagers can
+end up with conflicting theories.
 
-The same flow runs after a **denied** ritual (section 8) and after a failed ritual.
+Examples from Qwen3-4B: lightning killed a wolf attacking someone at prayer → "The god
+protects those who pray at the shrine"; struck while asleep on the ground at night → "The
+god strikes those who sleep outside at night"; nourished just after offering berries →
+"The god rewards offerings made in clear weather."
+
+The same flow will run after a **denied** ritual (section 8) and after a failed ritual.
+
+**The game never shows villagers' raw memories or the model's prompts and replies**: only
+what a watching god would see (what they do and say, their condition, beliefs, notes).
 
 ---
 
@@ -443,7 +471,7 @@ refresh resumes the village. Closing the tab pauses the world.
 4. **Brains:** scheduler, prompts, llama-server backend, model-chosen actions, death by neglect.
 5. **Speech and cooperation:** `say`, `give`, hearing radius and cooldown.
 6. **Hazards:** weather, fire, animals, hunting and protection. ✅ (protection by the god is in step 7)
-7. **God layer:** powers, blessings, piety, offerings, reflection, beliefs, place naming.
+7. ✅ **God layer:** powers, blessings, piety, offerings, reflection, beliefs, place naming.
 8. **Shrine ritual:** modal, founder conversation, approve/deny, population growth to 50.
 9. **Balancing:** need rates, costs, spawn rates, decision triggers, slot count.
 

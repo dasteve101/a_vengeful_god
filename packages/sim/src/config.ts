@@ -123,7 +123,7 @@ export const CONFIG = {
 
   fire: {
     /** Game minutes a tile burns, by fuel. */
-    burn: { tree: 90, sapling: 20, bush: 30, grass: 12, building: 300 } as Record<string, number>,
+    burn: { tree: 90, sapling: 20, bush: 30, grass: 12, building: 300, divine: 25 } as Record<string, number>,
     /** Chance per fire update (12 game minutes) a burning tile lights each neighbour, by the neighbour's fuel. */
     spread: { tree: 0.22, sapling: 0.1, bush: 0.15, grass: 0.04, building: 0.12 } as Record<string, number>,
     /** Multiplier for spreading downwind, scaled by wind strength. */

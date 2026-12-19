@@ -463,6 +463,7 @@ function arrive(w: World, v: Villager, t: Task): Step {
       const n = Math.min(a.qty > 0 ? a.qty : Infinity, invCount(v.inventory, a.item));
       if (n <= 0) return { fail: `you have no ${a.item}.` };
       invAdd(v.inventory, a.item, -n);
+      if (b) invAdd((b.offered ??= {}), a.item, n);
       const gain = n * (CONFIG.work.pietyPerOffering[a.item] ?? 1);
       v.piety = Math.min(100, v.piety + gain);
       logEvent(w, "god", `${v.name} offered ${n} ${a.item} at the ${b ? nice(b.type) : "shrine"}.`, { villagerId: v.id, pos: { ...v.pos } });

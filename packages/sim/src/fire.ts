@@ -32,8 +32,9 @@ export function fuelAt(w: World, x: number, y: number): string | undefined {
 export const isBurning = (w: World, x: number, y: number) => inBounds(w, x, y) && (w.fire[idx(w, x, y)] ?? 0) > 0;
 
 /** Set a tile alight. Returns false if there is nothing to burn, it's already burning, or it's soaked. */
-export function ignite(w: World, x: number, y: number): boolean {
-  const fuel = fuelAt(w, x, y);
+export function ignite(w: World, x: number, y: number, divine = false): boolean {
+  // Divine fire burns briefly even on bare ground (but not on water).
+  const fuel = fuelAt(w, x, y) ?? (divine && inBounds(w, x, y) && terrainAt(w, x, y) !== "water" ? "divine" : undefined);
   if (!fuel || (w.fire[idx(w, x, y)] ?? 0) !== 0) return false;
   const i = idx(w, x, y);
   const b = buildingAtTile(w, x, y);

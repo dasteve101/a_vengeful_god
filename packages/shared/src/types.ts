@@ -61,6 +61,8 @@ export interface Building {
   /** Villager ids sleeping here (houses). */
   sleepers: number[];
   crop?: CropState;
+  /** Shrines and temples: offerings received, by item. */
+  offered?: Inventory;
   /** 0..100; fire damage. At 0 the building is destroyed. */
   hp?: number;
 }
@@ -175,7 +177,35 @@ export interface Decision {
 export interface Belief {
   text: string;
   place?: string;
+  /** 0..100 */
   confidence: number;
+  /** Tick the belief was formed or last revised. */
+  tick?: number;
+}
+
+/** How a divine act looked to someone (a hint for the scripted brain and the log; models interpret for themselves). */
+export type DivineKind = "punishment" | "blessing" | "protection" | "sign";
+
+/** Something divine a villager experienced and has yet to reflect on. */
+export interface PendingReflection {
+  tick: number;
+  /** What happened, in plain words, from this villager's point of view. */
+  text: string;
+  kind: DivineKind;
+  /** Was it done to them, or did they see it? */
+  role: "target" | "witness";
+  /** Circumstances at the moment it happened: time, what they were doing, where. */
+  when: string;
+  doing: string;
+  where: string;
+}
+
+/** A villager's interpretation of a divine act (from the brain). */
+export interface Reflection {
+  interpretation: string;
+  belief: { text: string; place?: string; confidence: number };
+  /** 1-based index of an existing belief this revises, or 0 for a new belief. */
+  replaces: number;
 }
 
 export interface MemoryEntry {
@@ -224,6 +254,7 @@ export type WorldEventKind =
   | "god"
   | "weather"
   | "danger"
+  | "belief"
   | "info";
 
 export interface WorldEvent {

@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyReflection,
+  bless,
+  damage,
+  featureAt,
+  findSpot,
+  generateWorld,
+  invCount,
+  isBurning,
+  smite,
+  stepWorld,
+  takeReflection,
+  tileOf,
+  wantingReflection,
+  type Villager,
+  type World,
+} from "@avg/sim";
+
+const hurt = (w: World) => (v: Villager, n: number, cause: string) => damage(w, v, n, cause);
+const calm = (seed: number) => {
+  const w = generateWorld(seed);
+  w.animals = [];
+  return w;
+};
+
+describe("smiting", () => {
+  it("lightning on a villager hurts them; witnesses see a punishment and will reflect", () => {
+    const w = calm(61);
+    const [a, b] = w.villagers;
+    b!.pos = { x: a!.pos.x + 3, y: a!.pos.y };
+    expect(smite(w, "lightning", a!.pos, hurt(w))).toBe(true);
+    expect(a!.health).toBeLessThanOrEqual(30);
+    expect(a!.reflections[0]).toMatchObject({ kind: "punishment", role: "target" });
+    expect(a!.reflections[0]!.text).toMatch(/hit YOU/);
+    expect(b!.reflections[0]).toMatchObject({ kind: "punishment", role: "witness" });
+    expect(b!.reflections[0]!.text).toContain(a!.name);
+    expect(wantingReflection(w)).toContain(b);
+  });
+
+  it("striking a wolf that is attacking someone is protection", () => {
+    const w = calm(62);
+    const v = w.villagers[0]!;
+    w.animals.push({ id: 700, kind: "wolf", pos: { x: v.pos.x + 2, y: v.pos.y }, health: 40, state: "hunt", targetId: v.id, repathTick: 0 });
+    smite(w, "lightning", { x: v.pos.x + 2, y: v.pos.y }, hurt(w));
+    expect(w.animals.some((a) => a.id === 700)).toBe(false);
+    expect(v.health).toBe(100);
+    expect(v.reflections.at(-1)).toMatchObject({ kind: "protection", role: "target" });
+    expect(v.reflections.at(-1)!.text).toMatch(/wolf that was attacking YOU/);
+  });
+
+  it("a meteor destroys buildings and their contents and leaves a crater", () => {
+    const w = calm(63);
+    const granary = [...w.buildings.values()].find((b) => b.type === "granary")!;
+    for (const v of w.villagers) v.pos = { x: granary.pos.x + 15, y: granary.pos.y + 15 };
+    const c = { x: granary.pos.x + 1, y: granary.pos.y + 1 };
+    smite(w, "meteor", c, hurt(w));
+    expect(w.buildings.has(granary.id)).toBe(false);
+    expect(w.events.some((e) => /granary was smashed/.test(e.text))).toBe(true);
+    expect(featureAt(w, Math.floor(c.x), Math.floor(c.y))).toBe("rock");
+  });
+
+  it("fire sets things alight; famine rots stored food and blights crops", () => {
+    const w = calm(64);
+    const v = w.villagers[0]!;
+    const t = tileOf(v.pos);
+    const spot = findSpot(w, "palisade", { x: t.x + 5, y: t.y }, 6)!;
+    expect(smite(w, "fire", { x: spot.x + 0.5, y: spot.y + 0.5 }, hurt(w))).toBe(true);
+    expect(isBurning(w, spot.x, spot.y)).toBe(true);
+    const granary = [...w.buildings.values()].find((b) => b.type === "granary")!;
+    const before = invCount(granary.stock, "berries");
+    smite(w, "famine", w.center, hurt(w));
+    expect(invCount(granary.stock, "berries")).toBeLessThan(before * 0.5);
+    expect(w.villagers.every((x) => x.reflections.some((r) => /Blight/.test(r.text)))).toBe(true);
+  });
+
+  it("drought arrives within an hour and villagers notice the sudden change", () => {
+    const w = calm(65);
+    smite(w, "drought", w.center, hurt(w));
+    for (let i = 0; i < 60; i++) stepWorld(w);
+    expect(w.weather.current).toBe("drought");
+    expect(w.villagers.some((v) => v.reflections.some((r) => /cloudless/.test(r.text)))).toBe(true);
+  });
+});
+
+describe("reflection", () => {
+  it("blessings queue reflections; a reflection becomes a belief, and can revise one", () => {
+    const w = calm(66);
+    const v = w.villagers[0]!;
+    v.recent.push({ tick: w.tick, text: "Offered 3 berries to the god (piety 30)." });
+    bless(w, v, "heal");
+    const input = takeReflection(w, v)!;
+    expect(input.kind).toBe("blessing");
+    expect(input.role).toBe("target");
+    expect(input.before.join(" ")).toMatch(/Offered 3 berries/);
+    applyReflection(w, v, { interpretation: "The god liked my offering.", belief: { text: "Offering berries earns the god's healing.", confidence: 60 }, replaces: 0 });
+    expect(v.beliefs).toHaveLength(1);
+    applyReflection(w, v, { interpretation: "It was the berries.", belief: { text: "The god loves berry offerings.", confidence: 80 }, replaces: 1 });
+    expect(v.beliefs).toHaveLength(1);
+    expect(v.beliefs[0]!.text).toBe("The god loves berry offerings.");
+    expect(w.events.some((e) => e.kind === "belief" && e.text.includes(v.name))).toBe(true);
+  });
+});

@@ -1,3 +1,4 @@
+import { experience } from "./divine.ts";
 import { CONFIG, gameMinutesToTicks, MINUTES_PER_DAY } from "./config.ts";
 import { buildingAtTile, featureAt, inBounds, setFeature, terrainAt } from "./world.ts";
 import { dist, livingVillagers, logEvent, minuteOfDay, remember, trigger, type Villager, type World } from "./world.ts";
@@ -40,12 +41,10 @@ export function bless(w: World, v: Villager, kind: PersonalBlessing): boolean {
   }
   const d = DESCRIBE[kind];
   logEvent(w, "god", `The god blessed ${v.name} (${kind}).`, { villagerId: v.id, pos: { ...v.pos } });
-  remember(w, v, d.self);
-  trigger(v, "The god blessed you.");
+  experience(w, v, d.self, "blessing", "target");
   for (const o of livingVillagers(w)) {
     if (o.id === v.id || o.asleep || dist(o.pos, v.pos) > CONFIG.villager.viewRadius) continue;
-    remember(w, o, d.seen(v.name));
-    trigger(o, `You witnessed the god bless ${v.name}.`);
+    experience(w, o, d.seen(v.name), "blessing", "witness");
   }
   return true;
 }

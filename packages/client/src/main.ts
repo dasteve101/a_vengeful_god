@@ -3,7 +3,14 @@ import { ScriptedBrain, Scheduler, inventVillagers } from "@avg/brain";
 import { connect, loadSettings } from "./brainSettings.ts";
 import { SettingsPanel } from "./ui/settings.ts";
 import {
+  AIMED_SMITES,
   CREATIONS,
+  SMITES,
+  SMITE_RADIUS,
+  damage,
+  smite,
+  type Smite,
+  type Villager,
   TICK_HZ,
   bless,
   create,
@@ -110,7 +117,7 @@ const help = el(
   { class: "panel", attrs: { id: "help" } },
   el("div", { text: "Drag to pan · scroll to zoom · click to inspect" }),
   el("div", { text: "Space: pause · Esc: close · F: follow selected" }),
-  el("div", { text: "1–8: tools · creation tools paint when you drag · arrows/WASD pan" }),
+  el("div", { text: "1–8: bless and create · Z X C V B: smite · creation tools paint when you drag · arrows/WASD pan" }),
   el("div", { text: "Click a forecast day to change the weather" }),
 );
 const helpBtn = el("button", { text: "?", title: "Help", on: { click: () => help.classList.toggle("open") } });
@@ -236,6 +243,38 @@ const PAN_KEYS: Record<string, [number, number]> = {
 };
 
 const isCreation = (t: Tool): t is Creation => (CREATIONS as readonly string[]).includes(t);
+const isSmite = (t: Tool): t is Smite => (SMITES as readonly string[]).includes(t);
+const hurtFn = (v: Villager, n: number, cause: string) => damage(app.world, v, n, cause);
+
+function doSmite(p: Vec, kind: Smite) {
+  const w = app.world;
+  const now = performance.now();
+  if (!(AIMED_SMITES as readonly string[]).includes(kind)) {
+    // Drought and famine fall on the whole village; the tool goes back to inspect after.
+    if (smite(w, kind, w.center, hurtFn)) renderer.effects.push({ kind, pos: { ...w.center }, start: now, dur: 2500 });
+    app.setTool("inspect");
+    return;
+  }
+  // Lightning snaps to a villager or animal under the cursor.
+  let at = p;
+  if (kind === "lightning") {
+    const v = pickVillager(p);
+    const a = pickAnimal(p);
+    if (v && v.alive) at = { ...v.pos };
+    else if (a) at = { ...a.pos };
+  }
+  if (kind === "meteor") {
+    // The sim is hit when the falling star lands.
+    renderer.effects.push({ kind, pos: { ...at }, start: now, dur: 1600 });
+    setTimeout(() => {
+      if (app.world === w) smite(w, "meteor", at, hurtFn);
+      renderer.updateTerrain();
+    }, 420);
+    return;
+  }
+  if (smite(w, kind, at, hurtFn)) renderer.effects.push({ kind, pos: { ...at }, start: now, dur: kind === "lightning" ? 700 : 900 });
+  renderer.updateTerrain();
+}
 
 function paint(p: Vec, kind: Creation) {
   if (create(app.world, Math.floor(p.x), Math.floor(p.y), kind)) renderer.updateTerrain();
@@ -271,6 +310,7 @@ function pickVillager(p: Vec) {
 function click(p: Vec) {
   const w = app.world;
   if (isCreation(app.tool)) return paint(p, app.tool);
+  if (isSmite(app.tool)) return doSmite(p, app.tool);
   const v = pickVillager(p);
   if (app.tool !== "inspect") {
     if (v && v.alive) {
@@ -347,7 +387,7 @@ function frame(now: number) {
     saveAcc = 0;
     void storeWorld(w);
   }
-  renderer.draw(cam, now, app.selection?.kind === "villager" ? app.selection.id : undefined, hover);
+  renderer.draw(cam, now, app.selection?.kind === "villager" ? app.selection.id : undefined, hover, isSmite(app.tool) ? SMITE_RADIUS[app.tool] : 0);
   requestAnimationFrame(frame);
 }
 

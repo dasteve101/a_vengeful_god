@@ -1,7 +1,7 @@
 // JSON schema for a villager decision, sent to llama-server (which turns it into a grammar,
 // so the model can only produce valid JSON in this shape). Kept to the subset llama.cpp's
 // json-schema-to-grammar handles well: const, enum, oneOf, maxLength, pattern, integer bounds.
-import { ANIMAL_KINDS, BUILDING_TYPES, FOOD_ITEMS, GATHERABLE, ITEMS, type Action, type Decision } from "@avg/shared";
+import { ANIMAL_KINDS, BUILDING_TYPES, FOOD_ITEMS, GATHERABLE, ITEMS, type Action, type Decision, type Reflection } from "@avg/shared";
 
 export type JsonSchema = Record<string, unknown>;
 
@@ -67,5 +67,39 @@ export function parseDecision(raw: unknown): Decision {
     thought: typeof r.thought === "string" ? r.thought.slice(0, THOUGHT_MAX) : "",
     say: typeof r.say === "string" ? r.say.slice(0, 140) : "",
     action: a as unknown as Action,
+  };
+}
+
+// ---------- Reflection ----------
+
+export const REFLECTION_SCHEMA: JsonSchema = {
+  type: "object",
+  properties: {
+    interpretation: str(160),
+    belief: {
+      type: "object",
+      properties: { text: str(120), place: { type: "string", maxLength: 30 }, confidence: int(0, 100) },
+      required: ["text", "place", "confidence"],
+      additionalProperties: false,
+    },
+    replaces: int(0, 8),
+  },
+  required: ["interpretation", "belief", "replaces"],
+  additionalProperties: false,
+};
+
+export function parseReflection(raw: unknown, beliefCount: number): Reflection {
+  const r = raw as { interpretation?: unknown; belief?: { text?: unknown; place?: unknown; confidence?: unknown }; replaces?: unknown };
+  const text = typeof r?.belief?.text === "string" ? r.belief.text : "";
+  if (!text.trim()) throw new Error("reflection has no belief");
+  const replaces = typeof r.replaces === "number" && r.replaces >= 1 && r.replaces <= beliefCount ? Math.floor(r.replaces) : 0;
+  return {
+    interpretation: typeof r.interpretation === "string" ? r.interpretation : "",
+    belief: {
+      text,
+      place: typeof r.belief?.place === "string" && r.belief.place.trim() ? r.belief.place.trim() : undefined,
+      confidence: typeof r.belief?.confidence === "number" ? r.belief.confidence : 50,
+    },
+    replaces,
   };
 }

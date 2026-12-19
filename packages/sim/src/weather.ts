@@ -36,8 +36,11 @@ export function createWeather(rng: Rng): WeatherState {
   return { current: today.weather, wind: today.wind, windStrength: today.windStrength, forecast };
 }
 
-/** Called every tick. Rolls the forecast at midnight and applies pending changes. */
-export function updateWeather(w: World) {
+/**
+ * Called every tick. Rolls the forecast at midnight and applies pending changes.
+ * Returns the new weather when a divine change arrives (so villagers can notice it).
+ */
+export function updateWeather(w: World): WeatherKind | undefined {
   const ws = w.weather;
   const day = dayNumber(w);
   if (ws.forecast[0] && ws.forecast[0].day < day) {
@@ -60,8 +63,10 @@ export function updateWeather(w: World) {
     if (weather !== ws.current) {
       ws.current = weather;
       logEvent(w, "weather", `The weather turns to ${weather}${divine ? " (by divine will)" : ""}.`);
+      if (divine) return weather;
     }
   }
+  return undefined;
 }
 
 /**

@@ -14,7 +14,6 @@ import {
   type Villager,
 } from "@avg/sim";
 import type { Animal, Building } from "@avg/shared";
-import { LlamaBrain } from "@avg/brain";
 import type { App } from "../app.ts";
 import { bar, el } from "./dom.ts";
 
@@ -35,8 +34,6 @@ export class InspectPanel {
   private count = el("span", { class: "count" });
   private sendBtn: HTMLButtonElement;
   private lastKey = "";
-  private promptOpen = false;
-  private memOpen = false;
 
   private app: App;
   constructor(app: App) {
@@ -138,9 +135,12 @@ export class InspectPanel {
       out.push(el("h3", { text: "Your words to them" }));
       out.push(el("ul", {}, ...[...v.divineWords].reverse().map((m) => el("li", { class: "divine", text: `${tickTime(m.tick)} “${m.text}”` }))));
     }
-    if (v.beliefs.length) {
+    if (v.beliefs.length || v.reflections.length) {
       out.push(el("h3", { text: "Beliefs about you" }));
-      out.push(el("ul", {}, ...v.beliefs.map((b) => el("li", { text: `${b.text} (${Math.round(b.confidence)}%)` }))));
+      if (v.beliefs.length) {
+        out.push(el("ul", {}, ...v.beliefs.map((b) => el("li", { class: "belief", text: `${b.text}${b.place ? ` (at ${b.place})` : ""} · ${Math.round(b.confidence)}% sure` }))));
+      }
+      if (v.reflections.length) out.push(el("div", { class: "sub", text: `Thinking about what you did… (${v.reflections.length})` }));
     }
     if (v.notes.length) {
       out.push(el("h3", { text: "Notes" }));
@@ -149,23 +149,6 @@ export class InspectPanel {
     if (v.knownPlaces.size) {
       out.push(el("h3", { text: "Places they know" }));
       out.push(el("div", { text: [...v.knownPlaces].join(", ") }));
-    }
-    const mem = el(
-      "details",
-      {},
-      el("summary", { text: "Memories" }),
-      el("ul", {}, ...[...v.recent].reverse().map((m) => el("li", { text: `${tickTime(m.tick)} ${m.text}` }))),
-    );
-    mem.open = this.memOpen;
-    mem.addEventListener("toggle", () => (this.memOpen = mem.open));
-    out.push(mem);
-    const brain = this.app.scheduler.brain;
-    const ex = brain instanceof LlamaBrain ? brain.lastExchange.get(v.name) : undefined;
-    if (ex) {
-      const d = el("details", {}, el("summary", { text: "Last prompt and reply" }), el("pre", { text: `${ex.prompt}\n\n→ ${ex.reply}` }));
-      d.open = this.promptOpen;
-      d.addEventListener("toggle", () => (this.promptOpen = d.open));
-      out.push(d);
     }
     return out;
   }
@@ -189,6 +172,10 @@ export class InspectPanel {
       const names = b.sleepers.map((id) => w.villagers.find((v) => v.id === id)?.name).filter(Boolean);
       out.push(el("h3", { text: "Beds" }));
       out.push(el("div", { text: `${freeBeds(b)} free${names.length ? ` · sleeping: ${names.join(", ")}` : ""}` }));
+    }
+    if (b.type === "shrine" || b.type === "temple") {
+      out.push(el("h3", { text: "Offerings to you" }));
+      out.push(el("div", { text: b.offered ? invString(b.offered) : "none yet" }));
     }
     if (b.crop) {
       out.push(el("h3", { text: "Crop" }));

@@ -108,5 +108,13 @@ button:disabled { opacity: 0.45; cursor: default; }
 #naming { top: 45%; left: 50%; transform: translate(-50%, -50%); padding: 18px 26px; display: none; }
 #naming.open { display: block; }
 #toolbar button, #toolbar .group { white-space: nowrap; }
+#toolbar button { display: flex; flex-direction: column; align-items: center; padding: 3px 6px; min-width: 50px; line-height: 1.1; }
+#toolbar button .icon { font-size: 16px; }
+#toolbar button .lbl { font-size: 10px; color: var(--dim); }
+#toolbar button.on .lbl { color: inherit; }
+#toolbar button.smite.on { border-color: #e0573f; background: rgba(224, 87, 63, 0.18); }
+#toolbar .group { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 10px; padding: 0 1px; }
+#log .belief { color: #c9b6ff; }
 #log .danger { color: #ffb36b; }
 .bad { color: #ff9a7a; margin: 4px 0; }
+#inspect li.belief { color: #d7c8ff; }

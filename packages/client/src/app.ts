@@ -1,5 +1,5 @@
 import type { Scheduler } from "@avg/brain";
-import type { Creation, PersonalBlessing, World } from "@avg/sim";
+import type { Creation, PersonalBlessing, Smite, World } from "@avg/sim";
 import type { Camera, Renderer } from "./render/renderer.ts";
 
 export type Selection =
@@ -9,7 +9,7 @@ export type Selection =
   | { kind: "animal"; id: number }
   | null;
 
-export type Tool = "inspect" | PersonalBlessing | Creation;
+export type Tool = "inspect" | PersonalBlessing | Creation | Smite;
 
 /** Shared state the UI pieces read and change. */
 export interface App {

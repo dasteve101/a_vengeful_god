@@ -1,7 +1,7 @@
-import type { Observation } from "@avg/sim";
-import type { Brain, BrainResult } from "./index.ts";
-import { SYSTEM_PROMPT, userMessage } from "./prompt.ts";
-import { DECISION_SCHEMA, parseDecision, type JsonSchema } from "./schema.ts";
+import type { Observation, ReflectionInput } from "@avg/sim";
+import type { Brain, BrainResult, ReflectResult } from "./index.ts";
+import { SYSTEM_PROMPT, reflectionMessage, userMessage } from "./prompt.ts";
+import { DECISION_SCHEMA, REFLECTION_SCHEMA, parseDecision, parseReflection, type JsonSchema } from "./schema.ts";
 
 export interface ServerInfo {
   model: string;
@@ -68,6 +68,8 @@ export class LlamaBrain implements Brain {
   readonly concurrency: number;
   /** The last prompt and reply per villager, for the inspect panel / debugging. */
   readonly lastExchange = new Map<string, { prompt: string; reply: string }>();
+  /** The last reflection prompt and reply per villager. */
+  readonly lastReflection = new Map<string, { prompt: string; reply: string }>();
   private url: string;
 
   constructor(url: string, info: ServerInfo) {
@@ -92,6 +94,23 @@ export class LlamaBrain implements Brain {
       },
     };
   }
+
+  async reflect(input: ReflectionInput, v: { name: string }): Promise<ReflectResult> {
+    const t0 = performance.now();
+    const user = reflectionMessage(input);
+    const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, user, REFLECTION_SCHEMA, { maxTokens: 160, temperature: 0.8 });
+    this.lastReflection.set(v.name, { prompt: user, reply: JSON.stringify(value) });
+    return { reflection: parseReflection(value, input.obs.beliefs.length), stats: statsOf(timings, t0) };
+  }
+}
+
+export function statsOf(timings: ChatResponse["timings"], t0: number) {
+  return {
+    promptTokens: (timings?.prompt_n ?? 0) + (timings?.cache_n ?? 0),
+    cachedTokens: timings?.cache_n ?? 0,
+    genTokens: timings?.predicted_n ?? 0,
+    latencyMs: performance.now() - t0,
+  };
 }
 
 // ---------- Founding villagers ----------

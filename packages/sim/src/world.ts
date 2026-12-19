@@ -4,6 +4,7 @@ import {
   type Action,
   type Animal,
   type Belief,
+  type PendingReflection,
   type Building,
   type BuildingType,
   type Feature,
@@ -97,6 +98,8 @@ export interface Villager {
   meatSince?: number;
   /** Last tick a danger (animal, fire) triggered a decision, to avoid spamming. */
   dangerTick?: number;
+  /** Divine acts experienced but not yet reflected on (oldest first). */
+  reflections: PendingReflection[];
   /** Last tick an animal bit this villager. */
   attackedTick?: number;
   /** Last tick seeing a fire triggered a decision. */
@@ -338,6 +341,7 @@ export function newVillager(
     personality: spec.personality,
     role: spec.role ?? "villager",
     beliefs: [],
+    reflections: [],
     notes: [],
     recent: [],
     divineWords: [],

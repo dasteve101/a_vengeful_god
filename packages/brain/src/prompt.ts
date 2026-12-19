@@ -2,6 +2,7 @@
 //   1. SYSTEM_PROMPT: identical for every villager and every decision
 //   2. identity: stable per villager (name, personality, preference, beliefs, notes, god's words)
 //   3. state: changes every decision
+import type { ReflectionInput } from "@avg/sim";
 import type { Inventory } from "@avg/shared";
 import { BUILDINGS, CONFIG, MINUTES_PER_DAY, MINUTES_PER_TICK, type Observation } from "@avg/sim";
 
@@ -186,4 +187,41 @@ export function stateBlock(o: Observation): string {
 
 export function userMessage(o: Observation): string {
   return `${identityBlock(o)}\n\n${stateBlock(o)}`;
+}
+
+// ---------- Reflection ----------
+
+/** The user message asking a villager to make sense of a divine act. */
+export function reflectionMessage(r: ReflectionInput): string {
+  const o = r.obs;
+  const lines = [`YOU ARE ${o.name}.`, `Personality: ${o.personality}`, `Preferred work: ${o.preference}`];
+  lines.push(
+    o.beliefs.length
+      ? `Your beliefs about the god:\n${o.beliefs.map((b, i) => `${i + 1}. ${b.text}${b.place ? ` (at ${b.place})` : ""} (${Math.round(b.confidence)}% sure)`).join("\n")}`
+      : "Your beliefs about the god: none yet.",
+  );
+  if (o.places.length) lines.push(`Places you know: ${o.places.map((p) => p.name).join(", ")}`);
+  if (o.divineWords.length) lines.push(`The god has spoken to you:\n${o.divineWords.map((m) => `- "${m.text}"`).join("\n")}`);
+  lines.push("");
+  lines.push(`SOMETHING ONLY THE GOD COULD DO HAPPENED${r.minutesAgo > 5 ? ` (${r.minutesAgo} minutes ago)` : ""}:\n${r.event}`);
+  lines.push(`It happened at ${r.when}, while you were ${r.doing}, ${r.where}.`);
+  if (r.before.length) lines.push(`Shortly before, you remember:\n${r.before.slice(-6).map((b) => `- ${b}`).join("\n")}`);
+  const near = [
+    ...o.buildings.slice(0, 4).map((b) => `${b.type} ${b.dist} ${b.dir}`),
+    ...o.places.filter((p) => p.dist <= 6).map((p) => `${p.name} (${p.dist} ${p.dir})`),
+  ];
+  lines.push(
+    `Now: health ${o.self.health}, piety ${o.self.piety}.${near.length ? ` Near you: ${near.join(", ")}.` : ""}`,
+  );
+  if (o.villagers.length) lines.push(`People near you: ${o.villagers.map((p) => `${p.name} (${p.doing})`).join(", ")}.`);
+  lines.push("");
+  lines.push(
+    "Do not choose an action now. Think about why the god did this. Judge it by what it did: harm is a punishment or warning, help is a reward or protection. " +
+      "What were you (or they) doing, where, and at what time? What might the god be rewarding or punishing? " +
+      'Form ONE belief: a short rule about what the god wants or how it acts (for example "The god strikes those who work after dark", "The god protects those who pray at the shrine"). ' +
+      "If this confirms or contradicts one of your beliefs, revise that one: give its number in replaces and your new confidence. Otherwise replaces is 0. " +
+      'Only name a place if it is one you know; otherwise place is "".',
+  );
+  lines.push('Reply with only JSON: {"interpretation": "<what you think it meant, under 25 words>", "belief": {"text": "<the belief, under 20 words>", "place": "", "confidence": <0-100>}, "replaces": <0 or belief number>}.');
+  return lines.join("\n");
 }

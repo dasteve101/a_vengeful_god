@@ -22,19 +22,21 @@ export interface Bubble {
 }
 
 export interface Effect {
-  kind: "nourish" | "warmth" | "rest" | "heal";
+  kind: "nourish" | "warmth" | "rest" | "heal" | "lightning" | "fire" | "meteor" | "drought" | "famine";
   pos: Vec;
   villagerId?: number;
   start: number;
   dur: number;
 }
 
-const EFFECT_COLOR: Record<Effect["kind"], string> = {
+const EFFECT_COLOR: Record<string, string> = {
   nourish: "255, 210, 90",
   warmth: "255, 140, 60",
   rest: "140, 180, 255",
   heal: "140, 255, 160",
+  fire: "255, 110, 30",
 };
+const METEOR_FALL = 420 / 1600;
 
 /** How dark the night is, 0..1, with dusk 19–21 and dawn 5–7. */
 export function darkness(minute: number): number {
@@ -112,7 +114,7 @@ export class Renderer {
     return { x: (p.x - cam.x) * cam.zoom + W / 2, y: (p.y - cam.y) * cam.zoom + H / 2 };
   }
 
-  draw(cam: Camera, now: number, selectedId: number | undefined, hover: Vec | undefined) {
+  draw(cam: Camera, now: number, selectedId: number | undefined, hover: Vec | undefined, hoverRadius = 0) {
     const w = this.world;
     const ctx = this.ctx;
     const dpr = devicePixelRatio || 1;
@@ -177,6 +179,11 @@ export class Renderer {
     // Effects (blessings).
     this.effects = this.effects.filter((e) => now - e.start < e.dur);
     for (const e of this.effects) {
+      if (e.kind === "lightning" || e.kind === "meteor") {
+        this.drawStrike(ctx, e, now);
+        continue;
+      }
+      if (e.kind === "drought" || e.kind === "famine") continue; // screen-wide, below
       const v = e.villagerId !== undefined ? w.villagers.find((x) => x.id === e.villagerId) : undefined;
       const p = v ? v.pos : e.pos;
       const t = (now - e.start) / e.dur;
@@ -191,7 +198,18 @@ export class Renderer {
       ctx.fill();
     }
 
-    if (hover) {
+    if (hover && hoverRadius > 0) {
+      // Smite preview: the area it will hit.
+      ctx.strokeStyle = `rgba(255, 90, 60, ${0.55 + 0.25 * Math.sin(now / 150)})`;
+      ctx.fillStyle = "rgba(255, 90, 60, 0.12)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.arc(hover.x * T, hover.y * T, hoverRadius * T, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (hover) {
       ctx.strokeStyle = "rgba(255,255,255,0.35)";
       ctx.lineWidth = 1;
       ctx.strokeRect(Math.floor(hover.x) * T + 0.5, Math.floor(hover.y) * T + 0.5, T - 1, T - 1);
@@ -205,6 +223,7 @@ export class Renderer {
       ctx.fillStyle = `rgba(12, 18, 52, ${0.5 * dark})`;
       ctx.fillRect(0, 0, W, H);
     }
+    this.drawScreenEffects(ctx, W, H, now);
     this.drawLabels(ctx, cam, now, selectedId);
     this.drawBubbles(ctx, cam, now);
   }
@@ -251,6 +270,90 @@ export class Renderer {
     if (carried) {
       ctx.fillStyle = { wood: "#8b5a2b", stone: "#9a9aa0", berries: "#c2304f", grain: "#e0b83c", meat: "#b5523b" }[carried] ?? "#fff";
       ctx.fillRect(x + 3, y - 1 + bob, 4, 4);
+    }
+  }
+
+  /** Lightning bolts and falling stars, in world space. */
+  private drawStrike(ctx: CanvasRenderingContext2D, e: Effect, now: number) {
+    const t = (now - e.start) / e.dur;
+    const x = e.pos.x * T, y = e.pos.y * T;
+    if (e.kind === "lightning") {
+      // A jagged bolt from the sky, flickering, then a scorch glow.
+      if (t < 0.45 && Math.floor(t * 20) % 3 !== 2) {
+        const seed = Math.floor(e.start);
+        const pts: Vec[] = [{ x: x + ((seed % 7) - 3) * 6, y: y - 14 * T }];
+        for (let i = 1; i <= 12; i++) {
+          const f = i / 12;
+          const jitter = i === 12 ? 0 : (Math.sin(seed * 0.37 + i * 12.9) * 0.5 + Math.sin(i * 3.3 + seed)) * T * 0.6;
+          pts.push({ x: pts[0]!.x + (x - pts[0]!.x) * f + jitter, y: pts[0]!.y + (y - pts[0]!.y) * f });
+        }
+        for (const [width, col] of [[5, "rgba(170, 200, 255, 0.35)"], [2, "rgba(235, 245, 255, 0.95)"]] as const) {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = width;
+          ctx.beginPath();
+          pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+          ctx.stroke();
+        }
+      }
+      const g = ctx.createRadialGradient(x, y, 0, x, y, T * 2);
+      g.addColorStop(0, `rgba(255, 250, 220, ${0.9 * (1 - t)})`);
+      g.addColorStop(1, "rgba(255, 250, 220, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, T * 2, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+    // Meteor: a fireball streaking down, then a blast ring.
+    if (t < METEOR_FALL) {
+      const f = t / METEOR_FALL;
+      const sx = x - 10 * T * (1 - f), sy = y - 16 * T * (1 - f);
+      const tail = ctx.createLinearGradient(sx, sy, sx - 3 * T, sy - 5 * T);
+      tail.addColorStop(0, "rgba(255, 200, 90, 0.9)");
+      tail.addColorStop(1, "rgba(255, 80, 20, 0)");
+      ctx.strokeStyle = tail;
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx - 3 * T, sy - 5 * T);
+      ctx.stroke();
+      ctx.lineCap = "butt";
+      ctx.fillStyle = "#fff3c4";
+      ctx.beginPath();
+      ctx.arc(sx, sy, 4, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+    const f = (t - METEOR_FALL) / (1 - METEOR_FALL);
+    const r = (0.5 + f * 3.5) * T;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(255, 240, 200, ${0.9 * (1 - f)})`);
+    g.addColorStop(0.5, `rgba(255, 120, 30, ${0.7 * (1 - f)})`);
+    g.addColorStop(1, "rgba(80, 40, 20, 0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = `rgba(255, 220, 160, ${0.8 * (1 - f)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 1.1, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  /** Flashes for strikes, and washes for village-wide punishments. */
+  private drawScreenEffects(ctx: CanvasRenderingContext2D, W: number, H: number, now: number) {
+    for (const e of this.effects) {
+      const t = (now - e.start) / e.dur;
+      let col: string | undefined, a = 0;
+      if (e.kind === "lightning" && t < 0.25) (col = "235, 240, 255"), (a = 0.35 * (1 - t / 0.25));
+      else if (e.kind === "meteor" && t >= METEOR_FALL && t < METEOR_FALL + 0.2) (col = "255, 230, 190"), (a = 0.45 * (1 - (t - METEOR_FALL) / 0.2));
+      else if (e.kind === "famine") (col = "95, 90, 40"), (a = 0.35 * Math.sin(Math.PI * Math.min(1, t)));
+      else if (e.kind === "drought") (col = "255, 160, 50"), (a = 0.25 * Math.sin(Math.PI * Math.min(1, t)));
+      if (!col || a <= 0) continue;
+      ctx.fillStyle = `rgba(${col}, ${a})`;
+      ctx.fillRect(0, 0, W, H);
     }
   }
 

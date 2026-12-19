@@ -1,7 +1,11 @@
-import type { Decision } from "@avg/shared";
+import type { Decision, Reflection } from "@avg/shared";
 import {
   observe,
   applyDecision,
+  applyReflection,
+  takeReflection,
+  wantingReflection,
+  type ReflectionInput,
   scriptedDecide,
   takeObservation,
   wantingDecision,
@@ -24,12 +28,35 @@ export interface BrainResult {
   stats?: RequestStats;
 }
 
+export interface ReflectResult {
+  reflection: Reflection;
+  stats?: RequestStats;
+}
+
 /** Something that turns an observation into a decision (a model, or scripted code). */
 export interface Brain {
   readonly name: string;
   /** Max requests in flight at once (llama-server slots). */
   readonly concurrency: number;
   decide(obs: Observation, villager: { name: string; role: string }): Promise<BrainResult>;
+  /** Make sense of a divine act: returns a new or revised belief. */
+  reflect(input: ReflectionInput, villager: { name: string; role: string }): Promise<ReflectResult>;
+}
+
+/** A simple belief from the kind of act and what the villager was doing (no model). */
+export function scriptedReflect(r: ReflectionInput): Reflection {
+  const doing = r.obs.self.doing === "idle" ? "standing idle" : r.obs.self.doing;
+  const text =
+    r.kind === "blessing" ? `The god rewards those who are ${doing}.`
+    : r.kind === "protection" ? "The god protects us from wild beasts."
+    : r.kind === "punishment" ? (r.obs.night ? "The god punishes those who are out at night." : `The god is angered by ${doing}.`)
+    : "The god is watching us.";
+  const same = r.obs.beliefs.findIndex((b) => b.text === text);
+  return {
+    interpretation: `It happened while I was ${doing}.`,
+    belief: { text, confidence: same >= 0 ? Math.min(100, r.obs.beliefs[same]!.confidence + 15) : 40 },
+    replaces: same + 1,
+  };
 }
 
 export class ScriptedBrain implements Brain {
@@ -37,6 +64,9 @@ export class ScriptedBrain implements Brain {
   readonly concurrency = Infinity;
   async decide(obs: Observation, v: { role: string }): Promise<BrainResult> {
     return { decision: scriptedDecide(obs, v.role) };
+  }
+  async reflect(input: ReflectionInput): Promise<ReflectResult> {
+    return { reflection: scriptedReflect(input) };
   }
 }
 
@@ -52,6 +82,7 @@ export interface Metrics {
   /** Mean ms from a villager needing a decision to the decision being applied. */
   avgDecisionMs: number;
   decisionsPerSec: number;
+  reflectionsPerSec: number;
   errors: number;
 }
 
@@ -59,6 +90,7 @@ interface Done {
   at: number;
   waitMs: number;
   stats?: RequestStats;
+  reflection?: boolean;
 }
 
 const WINDOW_MS = 5000;
@@ -70,7 +102,8 @@ const WINDOW_MS = 5000;
  */
 export class Scheduler {
   private inFlight = new Set<number>();
-  private queue: { id: number; since: number }[] = [];
+  private queue: { id: number; since: number; reflect?: boolean }[] = [];
+  private reflecting = new Set<number>();
   private done: Done[] = [];
   private errors = 0;
   /** Bumped when the world is replaced, so late results from the old world are dropped. */
@@ -87,6 +120,7 @@ export class Scheduler {
   reset() {
     this.epoch++;
     this.inFlight.clear();
+    this.reflecting.clear();
     this.queue = [];
     this.done = [];
   }
@@ -95,14 +129,58 @@ export class Scheduler {
   pump(w: World) {
     const t = this.now();
     for (const v of wantingDecision(w)) {
-      if (!this.inFlight.has(v.id) && !this.queue.some((q) => q.id === v.id)) this.queue.push({ id: v.id, since: t });
+      if (!this.inFlight.has(v.id) && !this.queue.some((q) => q.id === v.id && !q.reflect)) this.queue.push({ id: v.id, since: t });
     }
-    while (this.queue.length && this.inFlight.size < this.brain.concurrency) {
-      const q = this.queue.shift()!;
+    // Reflections run alongside decisions (they don't change what the villager is doing).
+    for (const v of wantingReflection(w)) {
+      if (!this.reflecting.has(v.id) && !this.queue.some((q) => q.id === v.id && q.reflect)) this.queue.push({ id: v.id, since: t, reflect: true });
+    }
+    const busy = () => this.inFlight.size + this.reflecting.size;
+    for (let i = 0; i < this.queue.length && busy() < this.brain.concurrency; ) {
+      const q = this.queue[i]!;
       const v = w.villagers.find((x) => x.id === q.id);
-      if (!v || !v.alive || !v.wantsDecision) continue;
+      if (!v || !v.alive) {
+        this.queue.splice(i, 1);
+        continue;
+      }
+      if (q.reflect) {
+        if (!v.reflections.length) {
+          this.queue.splice(i, 1);
+          continue;
+        }
+        this.queue.splice(i, 1);
+        this.sendReflection(w, v);
+        continue;
+      }
+      if (!v.wantsDecision) {
+        this.queue.splice(i, 1);
+        continue;
+      }
+      this.queue.splice(i, 1);
       this.send(w, v, q.since);
     }
+  }
+
+  private sendReflection(w: World, v: Villager) {
+    const epoch = this.epoch;
+    const input = takeReflection(w, v);
+    if (!input) return;
+    this.reflecting.add(v.id);
+    this.brain
+      .reflect(input, { name: v.name, role: v.role })
+      .catch((e: unknown) => {
+        console.warn(`reflection error for ${v.name}:`, e);
+        this.errors++;
+        return { reflection: scriptedReflect(input), stats: undefined };
+      })
+      .then((r) => {
+        if (epoch !== this.epoch) return;
+        applyReflection(w, v, r.reflection);
+        this.done.push({ at: this.now(), waitMs: 0, stats: r.stats, reflection: true });
+      })
+      .finally(() => {
+        if (epoch === this.epoch) this.reflecting.delete(v.id);
+      });
   }
 
   private send(w: World, v: Villager, since: number) {
@@ -133,20 +211,25 @@ export class Scheduler {
     const t = this.now();
     this.done = this.done.filter((d) => t - d.at <= WINDOW_MS);
     const secs = WINDOW_MS / 1000;
-    let gen = 0, prompt = 0, wait = 0;
+    let gen = 0, prompt = 0, wait = 0, decisions = 0, reflections = 0;
     for (const d of this.done) {
       gen += d.stats?.genTokens ?? 0;
       prompt += (d.stats?.promptTokens ?? 0) - (d.stats?.cachedTokens ?? 0);
-      wait += d.waitMs;
+      if (d.reflection) reflections++;
+      else {
+        wait += d.waitMs;
+        decisions++;
+      }
     }
     return {
       brain: this.brain.name,
       genTps: gen / secs,
       promptTps: prompt / secs,
       queued: this.queue.length,
-      inFlight: this.inFlight.size,
-      avgDecisionMs: this.done.length ? wait / this.done.length : 0,
-      decisionsPerSec: this.done.length / secs,
+      inFlight: this.inFlight.size + this.reflecting.size,
+      avgDecisionMs: decisions ? wait / decisions : 0,
+      decisionsPerSec: decisions / secs,
+      reflectionsPerSec: reflections / secs,
       errors: this.errors,
     };
   }

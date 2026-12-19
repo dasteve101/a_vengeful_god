@@ -3,6 +3,7 @@ import { updateAnimals } from "./animals.ts";
 import { fireEffects, fireNear, updateFire } from "./fire.ts";
 import { collapse, updateTask, wake } from "./actions.ts";
 import { updateWeather } from "./weather.ts";
+import { divineWeather } from "./divine.ts";
 import {
   compass,
   dist,
@@ -27,7 +28,8 @@ const NODE_UPDATE_EVERY = 10; // ticks
 export function stepWorld(w: World) {
   w.tick++;
   const m = MINUTES_PER_TICK;
-  updateWeather(w);
+  const divineChange = updateWeather(w);
+  if (divineChange) divineWeather(w, divineChange);
   const nightfall = Math.floor(minuteOfDay(w)) === CONFIG.time.nightStart && Math.floor(minuteOfDay(w) - m) < CONFIG.time.nightStart;
   for (const v of w.villagers) {
     if (!v.alive) continue;
@@ -147,6 +149,8 @@ export function die(w: World, v: Villager, cause: string) {
     : cause === "cold" ? "froze to death"
     : cause === "fire" ? "burned to death"
     : cause === "wolf" || cause === "boar" ? `was killed by a ${cause}`
+    : cause === "lightning" ? "was struck down by lightning"
+    : cause === "meteor" ? "was crushed by a falling star"
     : `died (${cause})`;
   logEvent(w, "death", `${v.name} ${how}.`, { villagerId: v.id, pos: { ...v.pos } });
   for (const o of livingVillagers(w)) {
