@@ -60,7 +60,7 @@ Game time stops only when the game is paused (manual pause, or the shrine ritual
 
 | Building | Purpose | Approx. cost |
 |---|---|---|
-| House | Sleeps 2. Without a bed: villagers get cold, rest poorly and are exposed to wolves | 20 wood, 10 stone |
+| House | Sleeps 2. Resting in a bed restores energy and heals twice as fast as on the ground, and keeps you warm. Without a bed: villagers get cold, recover slowly and are exposed to wolves | 20 wood, 10 stone |
 | Log pile | Wood store | 5 wood |
 | Stone pile | Stone store | 5 wood |
 | Granary | Food store; slows spoilage | 15 wood, 5 stone |
@@ -309,6 +309,13 @@ The same flow runs after a **denied** ritual (section 8) and after a failed ritu
 ---
 
 ## 8. The shrine ritual (creating new villagers)
+
+**Why villagers want to grow the village:** more people means more hands to build, farm
+and gather, and a bigger store of food set aside for hard times. The prompt tells them that
+when food is plentiful (roughly 3+ days stored) and there are spare beds (or the materials
+to build them), the village can afford another person, and they should consider attending
+the morning ritual. When food is short, a new mouth is a risk. The state block already shows
+days of food stored and beds vs. people, so they can judge it themselves.
 
 1. **Window:** 05:00–09:00 in-game each morning (about 20 s real time).
 2. Villagers must choose `attend_ritual`. If **2 or more** are at the same shrine (any

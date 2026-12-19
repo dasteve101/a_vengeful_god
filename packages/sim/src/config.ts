@@ -48,6 +48,8 @@ export const CONFIG = {
     sleepBedPerMinute: 100 / (8 * 60),
     sleepOutsidePerMinute: 100 / (16 * 60),
     healthRegenPerDay: 15,
+    /** Resting in a house bed heals (and restores energy) this many times faster than outside. */
+    bedRecoveryMultiplier: 2,
     pietyDecayPerDay: 5,
     /** Hunger levels (rising) that trigger a decision. */
     hungerAlerts: [60, 80, 95],

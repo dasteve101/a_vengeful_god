@@ -71,7 +71,10 @@ function updateNeeds(w: World, v: Villager, m: number) {
   }
 
   // Slow healing when fed and warm.
-  if (v.hunger < n.hungerHealsBelow && !cold && v.energy > 10) v.health = Math.min(100, v.health + n.healthRegenPerDay * perDay);
+  if (v.hunger < n.hungerHealsBelow && !cold && (v.energy > 10 || v.asleep)) {
+    const rest = indoors ? n.bedRecoveryMultiplier : 1;
+    v.health = Math.min(100, v.health + n.healthRegenPerDay * rest * perDay);
+  }
 
   v.piety = Math.max(0, v.piety - n.pietyDecayPerDay * perDay);
 

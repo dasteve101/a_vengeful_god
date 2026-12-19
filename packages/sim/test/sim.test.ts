@@ -98,6 +98,33 @@ describe("needs", () => {
     expect(a!.warmth).toBeGreaterThan(90);
     expect(b!.warmth).toBeLessThan(70);
   });
+
+  it("resting in a bed heals and restores energy twice as fast as the ground", () => {
+    const rest = (bed: boolean) => {
+      const w = generateWorld(3);
+      runIdle(w, Math.round((16 * 60) / 1.2)); // 22:00
+      const v = first(w);
+      for (const o of w.villagers) {
+        o.wantsDecision = false;
+        o.task = null;
+      }
+      v.health = 40; v.energy = 20; v.hunger = 0; v.warmth = 100;
+      v.warmUntilTick = w.tick + 10000; // keep warmth out of the comparison
+      if (bed) act(w, v, { type: "sleep" });
+      else {
+        v.asleep = true;
+        v.task = { action: { type: "sleep" }, label: "sleep", path: [], progress: 0, count: 0, phase: "work", startedTick: w.tick, repathTick: w.tick };
+      }
+      run(w, 40); // walk to bed
+      const h0 = v.health, e0 = v.energy;
+      run(w, 150);
+      return { inBed: v.bedId !== undefined, heal: v.health - h0, energy: v.energy - e0 };
+    };
+    const inBed = rest(true), ground = rest(false);
+    expect(inBed.inBed).toBe(true);
+    expect(inBed.heal / ground.heal).toBeCloseTo(2, 1);
+    expect(inBed.energy / ground.energy).toBeCloseTo(2, 1);
+  });
 });
 
 describe("actions", () => {

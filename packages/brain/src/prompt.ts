@@ -22,7 +22,7 @@ YOUR BODY (check it every time)
 - Piety: how devoted you are to the god. Praying and offerings raise it; it slowly fades.
 
 THE VILLAGE
-- Night is 21:00 to 05:00. Sleeping in a house bed is warm and restful. Each house has ${BUILDINGS.house.beds} beds. Without a bed you sleep cold and badly.
+- Night is 21:00 to 05:00. Each house has ${BUILDINGS.house.beds} beds. Resting in a house bed restores energy and heals you ${N.bedRecoveryMultiplier} times as fast as lying on the ground, and keeps you warm. Without a bed you sleep cold and slowly.
 - You carry up to ${CONFIG.villager.carryCapacity} items. Food: berries (bushes), grain (farms), meat. Materials: wood (trees), stone (rocks).
 - Stores anyone can use: log_pile (wood), stone_pile (stone), granary (food). You can eat straight from the granary. Stores fill up; build more where they are needed (e.g. a log pile near the forest).
 - Farms grow grain in about ${CONFIG.work.farmGrowDays} days after planting; then harvest them. Wild berries regrow slowly, so a growing village needs farms.
