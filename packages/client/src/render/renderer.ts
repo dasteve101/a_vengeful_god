@@ -610,6 +610,25 @@ export class Renderer {
     ctx.globalAlpha = 1;
   }
 
+  private snow: { x: number; y: number; s: number }[] = [];
+  private drawSnow(ctx: CanvasRenderingContext2D, W: number, H: number) {
+    this.rain = [];
+    while (this.snow.length < 520) this.snow.push({ x: Math.random() * W, y: Math.random() * H, s: 0.5 + Math.random() });
+    ctx.fillStyle = "rgba(225, 235, 250, 0.32)";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+    const t = performance.now() / 600;
+    for (const f of this.snow) {
+      f.y += 2.5 * f.s;
+      f.x += 7 * f.s + Math.sin(t + f.y * 0.02) * 1.5;
+      if (f.y > H) (f.y = -5), (f.x = Math.random() * W);
+      if (f.x > W) f.x -= W;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, 1.2 + f.s, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   private drawWeather(ctx: CanvasRenderingContext2D, W: number, H: number) {
     const wx = this.world.weather.current;
     if (wx === "drought") {
@@ -617,6 +636,7 @@ export class Renderer {
       ctx.fillRect(0, 0, W, H);
       return;
     }
+    if (wx === "blizzard") return this.drawSnow(ctx, W, H);
     if (wx !== "rain" && wx !== "storm") {
       this.rain = [];
       return;

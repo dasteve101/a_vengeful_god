@@ -38,6 +38,8 @@ export interface RitualTurnInput {
   transcript: RitualLine[];
   current?: CurrentProposal;
   messagesLeft: number;
+  /** Agreement now wouldn't count yet. */
+  tooSoonToAgree?: boolean;
   /** Why this speaker's last proposal was turned away, if it was. */
   note?: string;
 }
@@ -69,9 +71,14 @@ export function ritualMessage(r: RitualTurnInput): string {
   );
   lines.push(
     "Talk it over and agree on ONE new person: a new first name, the work they will prefer, who they are " +
-      '(personality: one or two full sentences in plain words, e.g. "A fisherman\'s son who works from dawn to dusk and sings while he works."), ' +
+      `(personality: a short portrait of 3 to 5 full sentences, ${CONFIG.ritual.minPersonalityWords} to 120 words, in plain words: where they come from, their temperament, ` +
+      "their habits, what they care about and fear, how they treat others, and one particular thing about them that makes them a real person; " +
+      'e.g. "A fisherman\'s son from the river bend, he works from dawn to dusk and sings while he works. He is gentle with children and animals but sharp with anyone who wastes food, ' +
+      "because he remembers the hungry winter that took his mother. He talks to the river as if it could hear him, and he never forgets a kindness.\"), " +
       `their STRENGTH (one thing they will do at ${RITUAL_STRENGTH}x speed) and their WEAKNESS (one other thing they will do at only ${RITUAL_WEAKNESS}x speed). ` +
-      "Think about what the village needs most: pick a strength that fills a gap, and a weakness the village can live with. God hears everything you say, and then decides whether to grant it.",
+      "Think about what the village needs most: pick a strength that fills a gap, and a weakness the village can live with. God hears everything you say, and then decides whether to grant it. " +
+      `This person will live with you for the rest of your life, so do not settle for the first idea. Speak for what YOU think the village needs, from your own work and character; ${r.partner.name} may see it differently. ` +
+      "Question the other's ideas and suggest changes before you agree; but a good compromise is better than nobody at all. Talk about real people, not types: put forward a whole person with \"propose\", and improve on each other's proposals.",
   );
   lines.push(`Kinds of work: ${WORKS.map((k) => WORK_WORDS[k]).join("; ")}.`);
   lines.push(`Strengths and weaknesses: ${SKILLS.map((s) => `${s} (${SKILL_WORDS[s]})`).join(", ")}.`);
@@ -90,13 +97,23 @@ export function ritualMessage(r: RitualTurnInput): string {
     );
   } else lines.push("CURRENT PROPOSAL: none yet.");
   if (r.note) lines.push(`Your last proposal was turned away: ${r.note}`);
+  if (!r.current && r.transcript.some((l) => l.speakerId !== undefined))
+    lines.push('Nobody has put forward a person yet. Do it now: action "propose", with a whole person in "proposal" (you can change them later).');
+  if (r.current && r.messagesLeft <= 2)
+    lines.push(
+      `THIS IS YOUR LAST CHANCE: unless you agree to ${r.current.proposal.name} now, nobody new will come at all. If ${r.current.proposal.name} would be any help to the village, agree.`,
+    );
+  else if (r.current && r.messagesLeft <= 5)
+    lines.push("Time is running short. Settle your differences now: agree, or meet them halfway with a compromise you can both accept, or nobody new will come.");
   lines.push(
     `${r.messagesLeft} message${r.messagesLeft === 1 ? "" : "s"} left between you. If you have not both agreed by then, the ritual fails and nobody new comes.`,
   );
   lines.push(
     `\nYour turn. Speak to ${r.partner.name} (under 60 words, plain words, in character: you may disagree, ask questions or suggest changes). Then choose an action:\n` +
       '- "propose": put forward a person, or change the current proposal. Fill in "proposal".\n' +
-      '- "agree": accept the current proposal exactly as it is. Agree as soon as it is good enough.\n' +
+      '- "agree": accept the current proposal exactly as it is, only once you have questioned it and are truly happy with every part of it' +
+      (r.tooSoonToAgree ? " (NOT YET: it is too early to agree; talk it through first)" : "") +
+      '.\n' +
       '- "discuss": only talk.\n' +
       'With "agree" or "discuss", "proposal" is ignored: copy the current one.\n' +
       'Reply with only JSON: {"message": "...", "action": "propose|agree|discuss", "proposal": {"name": "...", "work": "...", "strength": "...", "weakness": "...", "personality": "..."}}',
@@ -116,7 +133,7 @@ export const RITUAL_SCHEMA: JsonSchema = {
         work: { enum: [...WORKS] },
         strength: { enum: [...SKILLS] },
         weakness: { enum: [...SKILLS] },
-        personality: { type: "string", minLength: 5, maxLength: 400 },
+        personality: { type: "string", minLength: 5, maxLength: 1000 },
       },
       required: ["name", "work", "strength", "weakness", "personality"],
       additionalProperties: false,
@@ -148,15 +165,18 @@ export function parseRitualTurn(raw: unknown): RitualTurn {
 
 const NAMES = ["Hild", "Bran", "Ysolde", "Cuthbert", "Agnes", "Odo", "Mildred", "Rowan", "Elswith", "Godric", "Tamsin", "Wulf", "Isolde", "Piers", "Bertha", "Leofric"];
 const TRAITS = [
-  "Hard-working and cheerful, always humming an old song.",
-  "Quiet and careful, and watches before speaking.",
-  "Big and willing, the first to lend a hand.",
-  "Clever with their hands, always mending something.",
-  "Kind to everyone, and fond of animals.",
+  "A miller's child from the valley, hard-working and cheerful, always humming an old song. They are up before dawn and rarely sit still, and they cannot bear to see food wasted. They tease the people they love and fall silent around the ones they don't, and they keep a smooth river stone in their pocket for luck.",
+  "Quiet and careful, they watch before speaking and think before acting. They grew up minding sheep on the hills and learned patience there. They are kind but blunt, never flatter anyone, and keep their promises even when it costs them. At night they like to name the stars to whoever will listen.",
+  "Big and willing, the first to lend a hand and the last to complain. They were a smith's apprentice once, and still love the ring of a hammer. They laugh loudly, eat a lot, and are gentle with children and animals, but a bully will find them hard as stone. They fear deep water.",
+  "Clever with their hands and always mending something, they cannot pass a broken thing without stopping. A tinker's child who has walked many roads, they are curious about everyone and trust easily. They talk too much when nervous, and they keep every scrap of rope and leather in case it is useful one day.",
+  "Kind to everyone and fond of animals, they grew up on a farm where every creature had a name. They are soft-spoken and slow to judge, and they would give away their last meal. They worry about others more than themselves, and they pray each night for the ones they have lost.",
 ];
 const WEAK: Skill[] = ["walking", "stone", "wood", "hunting", "berries"];
 
 export function scriptedRitualTurn(r: RitualTurnInput): RitualTurn {
+  if (r.current && r.tooSoonToAgree) {
+    return { message: `${r.current.proposal.name}... Tell me more. Would they truly fit with us?`, action: "discuss", proposal: r.current.proposal };
+  }
   if (r.current && !r.current.supporters.includes(r.obs.name)) {
     return { message: `Yes. ${r.current.proposal.name} would do well here.`, action: "agree", proposal: r.current.proposal };
   }
@@ -234,6 +254,7 @@ export async function runRitual(w: World, turn: TurnFn, cb: RitualCallbacks = {}
       transcript: [...transcript],
       current: current && { ...current, supporters: [...current.supporters] },
       messagesLeft: maxMessages - n,
+      tooSoonToAgree: n + 1 < CONFIG.ritual.minMessagesBeforeAgree,
       note: notes.get(v.id),
     };
     cb.onThinking?.(v.name);
@@ -254,10 +275,14 @@ export async function runRitual(w: World, turn: TurnFn, cb: RitualCallbacks = {}
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     if (opts.signal?.aborted) return { agreed: false, transcript, reason: "interrupted" };
     notes.delete(v.id);
-    say({ speakerId: v.id, speaker: v.name, text: t.message.trim() || "…" });
+    // Models sometimes start with their own name, as in a script.
+    const text = t.message.trim().replace(new RegExp(`^(${v.name}\\s*:\\s*)+`, "i"), "");
+    say({ speakerId: v.id, speaker: v.name, text: text || "…" });
 
     let action = t.action;
     if (n === 0 && action === "propose") action = "discuss"; // the opening is talk, not a proposal
+    // Agreement too early doesn't count: they must talk it over first.
+    if (action === "agree" && n + 1 < CONFIG.ritual.minMessagesBeforeAgree) action = "discuss";
     if (action === "propose" && current && sameProposal(t.proposal, current.proposal)) action = "agree";
     if (action === "propose") {
       const err = checkProposal(w, t.proposal);

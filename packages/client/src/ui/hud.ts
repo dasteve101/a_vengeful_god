@@ -1,9 +1,9 @@
-import { WEATHER_KINDS, WIND_DIRS, type WeatherKind, type WindDir } from "@avg/shared";
+import { WEATHER_KINDS, type WeatherKind } from "@avg/shared";
 import { CREATIONS, PERSONAL_BLESSINGS, SMITES, clock, dayNumber, editForecast, villageSummary } from "@avg/sim";
 import type { App, Tool } from "../app.ts";
 import { el, fmt } from "./dom.ts";
 
-const WEATHER_ICON: Record<WeatherKind, string> = { clear: "☀️", rain: "🌧️", storm: "⛈️", drought: "🔥" };
+const WEATHER_ICON: Record<WeatherKind, string> = { clear: "☀️", rain: "🌧️", storm: "⛈️", blizzard: "🌨️", drought: "🔥" };
 const TOOL_INFO: Record<Tool, { icon: string; label: string; key: string }> = {
   inspect: { icon: "🔍", label: "Inspect", key: "1" },
   nourish: { icon: "🍞", label: "Nourish", key: "2" },
@@ -22,7 +22,7 @@ const TOOL_INFO: Record<Tool, { icon: string; label: string; key: string }> = {
 
 const SMITE_TITLE: Record<string, string> = {
   lightning: "Lightning: strikes one spot (a villager, an animal, a building or a tree)",
-  fire: "Fire: sets a spot alight; it spreads with the wind",
+  fire: "Fire: sets a spot alight; it spreads faster in wind and drought",
   meteor: "Meteor: smashes everything in a wide circle and leaves a crater",
   drought: "Drought: click anywhere; the rain stops for the day (arrives within an hour)",
   famine: "Famine: click anywhere; stored food rots, crops and berry bushes wither",
@@ -110,12 +110,12 @@ export class ForecastStrip {
           "div",
           {
             class: `fday${d.day === today ? " today" : ""}${d.edited ? " edited" : ""}`,
-            title: `${label}: ${shown}, wind ${d.wind} ${Math.round(d.windStrength * 100)}%${d.edited ? " (edited by you)" : ""}\nClick to change.`,
+            title: `${label}: ${shown}, wind ${Math.round(d.windStrength * 100)}%${d.edited ? " (edited by you)" : ""}\nClick to change.`,
             on: { click: () => this.open(d.day) },
           },
           el("div", { class: "icon", text: WEATHER_ICON[shown] }),
           el("div", { class: "lbl", text: label }),
-          el("div", { class: "lbl", text: `${d.wind} ${"·".repeat(1 + Math.round(d.windStrength * 2))}` }),
+          el("div", { class: "lbl", text: `wind ${"·".repeat(1 + Math.round(d.windStrength * 2))}` }),
         );
       }),
     );
@@ -127,7 +127,7 @@ export class ForecastStrip {
     const f = w.weather.forecast.find((d) => d.day === day);
     if (!f) return;
     const isToday = day === dayNumber(w);
-    const set = (change: { weather?: WeatherKind; wind?: WindDir; windStrength?: number }) => {
+    const set = (change: { weather?: WeatherKind; windStrength?: number }) => {
       editForecast(this.app.world, day, change);
       this.update();
       this.open(day);
@@ -145,12 +145,6 @@ export class ForecastStrip {
         "div",
         { class: "opts" },
         el("span", { class: "lbl", text: "Wind:" }),
-        ...WIND_DIRS.map((d) => el("button", { class: f.wind === d ? "on" : "", text: d, on: { click: () => set({ wind: d }) } })),
-      ),
-      el(
-        "div",
-        { class: "opts" },
-        el("span", { class: "lbl", text: "Strength:" }),
         ...[0.1, 0.4, 0.7, 1].map((s, i) =>
           el("button", {
             class: Math.abs(f.windStrength - s) < 0.15 ? "on" : "",

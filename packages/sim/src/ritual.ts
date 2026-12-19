@@ -162,6 +162,9 @@ export function updateRitual(w: World) {
 /** The speed multipliers a proposal's strength and weakness give. */
 export const proposalSkills = (p: Proposal): Skills => ({ [p.strength]: RITUAL_STRENGTH, [p.weakness]: RITUAL_WEAKNESS });
 
+const SCRIPTED_PERSONALITY =
+  "Born in a charcoal-burner's hut at the forest edge, they are steady and patient, slow to anger and quick to laugh. They rise before the sun, keep their tools clean, and hum old songs while they work. They are wary of strangers at first but fiercely loyal once they trust you, and they still leave a crust out for the birds each morning.";
+
 /** A plain proposal without a model: someone for the least-preferred kind of work. */
 export function scriptedProposal(w: World): Proposal {
   const counts = new Map<Work, number>(WORKS.map((k) => [k, 0]));
@@ -171,9 +174,9 @@ export function scriptedProposal(w: World): Proposal {
   }
   const work = (["farming", ...WORKS] as Work[]).reduce((best, k) => (counts.get(k)! < counts.get(best)! ? k : best), "farming");
   const names = ["Hild", "Bran", "Ysolde", "Cuthbert", "Agnes", "Odo", "Mildred", "Rowan", "Elswith", "Godric", "Tamsin", "Wulf"];
-  const name = names.find((n) => checkProposal(w, { name: n, work, strength: "walking", weakness: "stone", personality: "x x x x x" }) === null) ?? "Newborn";
+  const name = names.find((n) => checkProposal(w, { name: n, work, strength: "walking", weakness: "stone", personality: SCRIPTED_PERSONALITY }) === null) ?? "Newborn";
   const strength = WORK_SKILL[work];
-  return { name, work, strength, weakness: strength === "walking" ? "stone" : "walking", personality: "Willing and steady, glad to be alive." };
+  return { name, work, strength, weakness: strength === "walking" ? "stone" : "walking", personality: SCRIPTED_PERSONALITY };
 }
 
 /**
@@ -190,8 +193,15 @@ function nudgePair(w: World, r: RitualInfo) {
     .filter((v) => !v.asleep && v.hunger < 60 && v.energy > 30 && v.task?.action.type !== "attend_ritual" && !["douse", "flee", "hunt"].includes(v.task?.action.type ?? ""))
     .sort((a, b) => b.piety - a.piety);
   if (free.length < 2) return;
+  // Not two who recently deadlocked together, if anyone else will do.
+  const clash = (x: Villager, y: Villager) =>
+    [[x, y], [y, x]].some(([p, q]) => p!.ritualFailedWith?.id === q!.id && (w.tick - p!.ritualFailedWith.tick) * MINUTES_PER_TICK < R().avoidPartnerMinutes);
+  let pair: [Villager, Villager] | undefined;
+  for (let i = 0; i < free.length && !pair; i++)
+    for (let j = i + 1; j < free.length && !pair; j++) if (!clash(free[i]!, free[j]!)) pair = [free[i]!, free[j]!];
+  if (!pair) return;
+  const [a, b] = pair;
   w.ritualNudgeTick = w.tick;
-  const [a, b] = free as [Villager, Villager];
   for (const [v, other] of [[a, b], [b, a]] as const) {
     trigger(
       v,
@@ -210,7 +220,9 @@ export function checkProposal(w: World, p: Proposal): string | null {
   if (!WORKS.includes(p.work)) return `"${p.work}" is not a kind of work.`;
   if (!SKILLS.includes(p.strength) || !SKILLS.includes(p.weakness)) return "Choose a strength and a weakness from the list.";
   if (p.strength === p.weakness) return "Their strength and weakness must be different things.";
-  if (p.personality.trim().length < 5) return "Describe who they are.";
+  const pw = p.personality.split(/\s+/).filter(Boolean).length;
+  if (pw < R().minPersonalityWords)
+    return `The description of who they are is only ${pw} words: give at least ${R().minPersonalityWords} (where they come from, their temperament, habits, what they care about, how they treat others, something particular about them).`;
   const words = proposalWords(p);
   if (words > R().maxProposalWords) return `The proposal is ${words} words; it must be ${R().maxProposalWords} or fewer.`;
   return null;
@@ -237,7 +249,11 @@ export function resolveRitual(w: World, outcome: RitualOutcome, proposal?: Propo
 
   if (outcome === "failed" || !proposal) {
     logEvent(w, "ritual", `${a.name} and ${b.name} could not agree; the ritual failed.`, { pos: { ...a.pos } });
-    for (const f of founders) remember(w, f, `At the ritual you and ${other(f).name} could not agree on a new person in time; the ritual failed.`);
+    for (const f of founders) {
+      const o = other(f);
+      remember(w, f, `At the ritual you and ${o.name} could not agree on a new person in time; the ritual failed. Next time you will try with someone other than ${o.name}.`);
+      f.ritualFailedWith = { id: o.id, tick: w.tick };
+    }
     return undefined;
   }
   const desc = `${proposal.name}, ${proposal.work === "hunting" ? "a hunter" : `who will prefer ${proposal.work}`}: "${proposal.personality}" (${describeSkills(proposalSkills(proposal)).join("; ").toLowerCase()})`;

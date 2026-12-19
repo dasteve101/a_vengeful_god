@@ -48,8 +48,10 @@ export const CONFIG = {
     sleepBedPerMinute: 100 / (8 * 60),
     sleepOutsidePerMinute: 100 / (16 * 60),
     healthRegenPerDay: 15,
-    /** Resting in a house bed heals (and restores energy) this many times faster than outside. */
+    /** Resting in a house bed restores energy this many times faster than outside. */
     bedRecoveryMultiplier: 2,
+    /** Being in a house heals this many times faster than outside. */
+    houseHealMultiplier: 4,
     pietyDecayPerDay: 5,
     /** Hunger levels (rising) that trigger a decision. */
     hungerAlerts: [60, 80, 95],
@@ -57,7 +59,9 @@ export const CONFIG = {
     faintHunger: 90,
     energyAlerts: [25, 10],
     /** Warmth lost per game minute outside at night, by weather. */
-    coldPerMinute: { clear: 100 / (14 * 60), drought: 100 / (16 * 60), rain: 100 / (11 * 60), storm: 100 / (9 * 60) } as Record<string, number>,
+    coldPerMinute: { clear: 100 / (14 * 60), drought: 100 / (16 * 60), rain: 100 / (11 * 60), storm: 100 / (9 * 60), blizzard: 100 / (3 * 60) } as Record<string, number>,
+    /** In a blizzard, daytime is only a little kinder than night (and it can kill by day). */
+    blizzardDayFactor: 0.6,
     /** Extra cold multiplier at full wind. */
     windChill: 0.3,
     /** Warmth regained per minute inside a house / outside in dry daylight. */
@@ -128,11 +132,11 @@ export const CONFIG = {
     burn: { tree: 90, sapling: 20, bush: 30, grass: 12, building: 300, divine: 25 } as Record<string, number>,
     /** Chance per fire update (12 game minutes) a burning tile lights each neighbour, by the neighbour's fuel. */
     spread: { tree: 0.22, sapling: 0.1, bush: 0.15, grass: 0.04, building: 0.12 } as Record<string, number>,
-    /** Multiplier for spreading downwind, scaled by wind strength. */
-    windBoost: 3,
-    weatherSpread: { clear: 1, drought: 2.2, rain: 0.25, storm: 0.35 } as Record<string, number>,
+    /** Extra spread at full wind strength (spread × (1 + windBoost × strength)). */
+    windBoost: 1,
+    weatherSpread: { clear: 1, drought: 2.2, rain: 0.25, storm: 0.35, blizzard: 0.2 } as Record<string, number>,
     /** Chance per update a burning tile is put out by the weather. */
-    weatherDouse: { clear: 0, drought: 0, rain: 0.15, storm: 0.2 } as Record<string, number>,
+    weatherDouse: { clear: 0, drought: 0, rain: 0.15, storm: 0.2, blizzard: 0.25 } as Record<string, number>,
     /** Health per game minute lost standing in fire. */
     damage: 1.5,
     /** Building hp lost per game minute per burning tile (hp 100). */
@@ -154,8 +158,14 @@ export const CONFIG = {
     waitMinutes: 120,
     /** While the village is ready to grow, two villagers are nudged this often (daytime). */
     nudgeEveryMinutes: 240,
+    /** After a deadlock, the two aren't nudged together again for this long. */
+    avoidPartnerMinutes: 3 * 24 * 60,
     /** Conversation limits (real time). */
-    maxMessages: 10,
+    maxMessages: 12,
+    /** Agreement doesn't count before this many messages: they must talk it through first. */
+    minMessagesBeforeAgree: 4,
+    /** The new person's description must be at least this long. */
+    minPersonalityWords: 40,
     maxSeconds: 90,
     maxMessageChars: 600,
     /** Whole proposal (name + personality), in words. */

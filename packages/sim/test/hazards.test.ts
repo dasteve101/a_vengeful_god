@@ -160,7 +160,6 @@ describe("fire", () => {
     const spot = findSpot(w, "house", { x: w.center.x + 14, y: w.center.y + 14 }, 20)!;
     const house = addBuilding(w, "house", spot.x, spot.y, true);
     for (let x = spot.x - 6; x < spot.x; x++) for (const y of [spot.y, spot.y + 1]) if (!w.buildingAt[y * w.width + x]) setFeature(w, x, y, "tree", 5);
-    w.weather.wind = "W"; // blows east, towards the house
     w.weather.windStrength = 1;
     expect(ignite(w, spot.x - 6, spot.y)).toBe(true);
     run(w, 1500);
@@ -198,5 +197,24 @@ describe("fire", () => {
     run(w, 5);
     expect(v.health).toBeLessThan(h0);
     expect(v.triggers.some((s) => /STANDING IN FIRE/.test(s))).toBe(true);
+  });
+});
+
+describe("blizzard", () => {
+  it("freezes villagers outside even by day; a house keeps them warm", () => {
+    const w = quiet(51);
+    for (const f of w.weather.forecast) f.weather = "blizzard";
+    w.weather.current = "blizzard";
+    const [out, inside] = w.villagers as [Villager, Villager];
+    for (const v of w.villagers.slice(2)) v.alive = false;
+    const house = addBuilding(w, "house", ...(Object.values(findSpot(w, "house", w.center, 20)!) as [number, number]), true);
+    inside.pos = { x: house.pos.x + 0.5, y: house.pos.y + 0.5 };
+    out.hunger = inside.hunger = 0;
+    inside.energy = 5; // so they stay asleep
+    act(w, inside, { type: "sleep" });
+    // 4 daytime hours: a storm couldn't take warmth below 65 by day; a blizzard keeps going.
+    runWith(w, (4 * 60) / 1.2, [inside]);
+    expect(out.warmth).toBeLessThan(30);
+    expect(inside.warmth).toBeGreaterThan(90);
   });
 });

@@ -99,7 +99,7 @@ describe("needs", () => {
     expect(b!.warmth).toBeLessThan(70);
   });
 
-  it("resting in a bed heals and restores energy twice as fast as the ground", () => {
+  it("resting in a bed heals 4× and restores energy 2× as fast as the ground", () => {
     const rest = (bed: boolean) => {
       const w = generateWorld(3);
       runIdle(w, Math.round((16 * 60) / 1.2)); // 22:00
@@ -122,7 +122,7 @@ describe("needs", () => {
     };
     const inBed = rest(true), ground = rest(false);
     expect(inBed.inBed).toBe(true);
-    expect(inBed.heal / ground.heal).toBeCloseTo(2, 1);
+    expect(inBed.heal / ground.heal).toBeCloseTo(4, 1);
     expect(inBed.energy / ground.energy).toBeCloseTo(2, 1);
   });
 });

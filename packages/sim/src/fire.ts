@@ -17,7 +17,6 @@ import {
   type Villager,
   type World,
 } from "./world.ts";
-import { WIND_VEC } from "./weather.ts";
 
 /** What would burn on a tile, if anything. */
 export function fuelAt(w: World, x: number, y: number): string | undefined {
@@ -106,7 +105,8 @@ export function updateFire(w: World, minutes: number) {
   if (!w.burning.length) return;
   const cfg = CONFIG.fire;
   const weather = w.weather.current;
-  const wind = WIND_VEC[w.weather.wind];
+  // Wind fans the flames in every direction.
+  const windMul = 1 + cfg.windBoost * w.weather.windStrength;
   const spreadMul = cfg.weatherSpread[weather] ?? 1;
   const douse = cfg.weatherDouse[weather] ?? 0;
   const next: number[] = [];
@@ -126,12 +126,10 @@ export function updateFire(w: World, minutes: number) {
       w.fire[i] = 0;
       continue;
     }
-    // Spread to neighbours (more likely downwind).
+    // Spread to neighbours.
     for (const [dx, dy] of N8) {
       const fuel = fuelAt(w, x + dx, y + dy);
       if (!fuel || isBurning(w, x + dx, y + dy)) continue;
-      const along = wind ? (dx * wind.x + dy * wind.y) / Math.hypot(dx, dy) : 0;
-      const windMul = 1 + Math.max(0, along) * cfg.windBoost * w.weather.windStrength - Math.max(0, -along) * 0.5;
       const diag = dx && dy ? 0.7 : 1;
       const p = (cfg.spread[fuel] ?? 0) * spreadMul * windMul * diag * (minutes / 12);
       if (w.rng.chance(Math.min(0.9, p))) lit.push(idx(w, x + dx, y + dy));

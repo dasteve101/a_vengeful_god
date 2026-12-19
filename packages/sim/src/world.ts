@@ -85,6 +85,8 @@ export interface Villager {
   longing?: boolean;
   /** When they last prayed or made an offering. */
   lastPrayedTick?: number;
+  /** Who they last failed to agree with at the ritual, and when. */
+  ritualFailedWith?: { id: number; tick: number };
   beliefs: Belief[];
   notes: string[];
   recent: MemoryEntry[];

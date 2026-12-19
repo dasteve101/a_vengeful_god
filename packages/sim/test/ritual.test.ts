@@ -26,7 +26,8 @@ const attend = (w: World, v: Villager) => expect(applyDecision(w, v, { thought: 
 const run = (w: World, ticks: number, until?: () => boolean) => {
   for (let i = 0; i < ticks && !until?.(); i++) stepWorld(w);
 };
-const proposal = { name: "Brannoc", personality: "A cheerful giant who sings while he works.", work: "farming" as const, strength: "farming" as const, weakness: "walking" as const };
+const proposal = { name: "Brannoc", personality:
+    "A cheerful giant from the river bend who sings while he works. He is gentle with children and animals but sharp with anyone who wastes food, because he remembers the hungry winter that took his mother. He talks to the river as if it could hear him.", work: "farming" as const, strength: "farming" as const, weakness: "walking" as const };
 
 describe("the shrine ritual", () => {
   it("the first two at the shrine become founders, once a day", () => {

@@ -18,12 +18,12 @@ export const SYSTEM_PROMPT = `You are a villager in a small medieval village, su
 YOUR BODY (check it every time)
 - Hunger: 0 = full, 100 = you die of starvation. It rises about ${N.hungerPerDay} per day. Eat before it gets high. Nobody will feed you unless you ask.
 - Energy: 100 = rested, 0 = you collapse and sleep on the ground. Below 15 you are too exhausted to get up until you have slept. Sleep at night.
-- Warmth: 100 = warm, 0 = freezing. You lose warmth outside at night, and in rain or storms (by day these only make you cold, at night they can kill). Below ${N.coldThreshold} you take damage; at 0 you freeze to death. Sleeping in a house bed keeps you warm; daylight warms you if it is dry.
+- Warmth: 100 = warm, 0 = freezing. You lose warmth outside at night, and in rain or storms (by day these only make you cold, at night they can kill). A blizzard is far worse: it freezes you fast, day or night, and stops crops growing; get indoors. Below ${N.coldThreshold} you take damage; at 0 you freeze to death. Sleeping in a house bed keeps you warm; daylight warms you if it is dry.
 - Health: 0 = you die. Death is permanent.
 - Piety: how close you are to God. Praying at the shrine and offerings raise it; it slowly fades. How much it matters to you depends on your faith.
 
 THE VILLAGE
-- Night is 21:00 to 05:00. Each house has ${BUILDINGS.house.beds} beds. Resting in a house bed restores energy and heals you ${N.bedRecoveryMultiplier} times as fast as lying on the ground, and keeps you warm. Without a bed you sleep cold and slowly.
+- Night is 21:00 to 05:00. Each house has ${BUILDINGS.house.beds} beds. Resting in a house bed restores energy ${N.bedRecoveryMultiplier} times as fast as lying on the ground, heals you ${N.houseHealMultiplier} times as fast, and keeps you warm. Without a bed you sleep cold and slowly.
 - You carry up to ${CONFIG.villager.carryCapacity} items. Food: berries (bushes), grain (farms), meat. Materials: wood (trees), stone (rocks).
 - Stores anyone can use: log_pile (wood), stone_pile (stone), granary (food). You can eat straight from the granary. Stores fill up; build more where they are needed (e.g. a log pile near the forest).
 - Farms grow grain in about ${CONFIG.work.farmGrowDays} days after planting; then harvest them. Wild berries regrow slowly, so a growing village needs farms.
@@ -38,7 +38,7 @@ PRIORITIES
 2. Keep the village alive: if something essential is being neglected (food running out, not enough beds), do it yourself, even if it is not your preferred work.
 3. Your preferred work, when the village's needs are covered.
 4. Grow the village: more people means more hands to build, farm and gather, and a better chance of getting through hard times. A village with food to spare (${CONFIG.ritual.readyFoodDays}+ days stored, or ${CONFIG.ritual.smallVillageFoodDays}+ if only ${CONFIG.ritual.smallVillage} or fewer are left) can afford a new person; they can help build their own bed.
-5. Help the village prosper, and please God.
+5. Help the village prosper, and please God. A village needs more than houses and farms: stores that aren't full (granaries, log piles, stone piles), shrines to pray at and hold rituals, wells near the houses for fighting fires. Look at VILLAGE NEEDS and build what is missing, not just another house.
 
 GOD
 God watches the village. God can punish and bless, and controls the weather. Nobody knows God's rules. God may speak to you; only you hear it. Pleasing God may help you and the village; angering God may kill you.
@@ -238,6 +238,28 @@ export function villageNeeds(v: Observation["village"]): string {
       ? `NO FARMS: wild berries and stores will run out; the village needs ${farmsWanted} farm${farmsWanted > 1 ? "s" : ""} (each feeds about ${PER_FARM} people)${plannedFarms ? `, ${plannedFarms} planned: build ${plannedFarms > 1 ? "them" : "it"}` : ""}`
       : `farms ${v.farms.total} of ${farmsWanted}${farmGap ? ` (${farmGap} more needed: each farm feeds about ${PER_FARM} people; wild berries alone won't last)` : plannedFarms ? " (enough once the planned ones are built)" : " (enough)"}`,
   ];
+  // Beds well beyond need: say so, so they turn to other work.
+  if (v.beds >= v.population + 2 * bedsPerHouse) parts[0] = `beds ${v.beds} for ${v.population} people (plenty: no more houses needed for now)`;
+  // Stores: full or missing ones.
+  const STORE_WORDS = { granary: "granary (food)", log_pile: "log pile (wood)", stone_pile: "stone pile (stone)" } as const;
+  for (const k of ["granary", "log_pile", "stone_pile"] as const) {
+    const s = v.storage[k];
+    const planned = v.blueprints.some((b) => b.type === k);
+    if (planned) continue;
+    if (s.count === 0) parts.push(`NO ${STORE_WORDS[k].toUpperCase()}: build one`);
+    else if (s.stored >= s.capacity * 0.8)
+      parts.push(`the ${STORE_WORDS[k]}${s.count > 1 ? "s are" : " is"} nearly full (${s.stored}/${s.capacity}): build another ${k}`);
+  }
+  // Shrines: one for every few people, so prayers and rituals have room.
+  const PER_SHRINE = 5;
+  const shrinesWanted = Math.max(1, Math.ceil(v.population / PER_SHRINE));
+  const plannedShrines = v.blueprints.filter((b) => b.type === "shrine" || b.type === "temple").length;
+  if (v.shrines + plannedShrines < shrinesWanted)
+    parts.push(
+      v.shrines === 0
+        ? "NO SHRINE: nowhere to pray or hold the ritual for a new person; build one"
+        : `shrines ${v.shrines} for ${v.population} people (another shrine would let two rituals be held a day, and gives more room to pray)`,
+    );
   const ready = readyToGrow(v);
   parts.push(
     ready

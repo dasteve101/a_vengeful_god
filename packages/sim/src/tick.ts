@@ -43,7 +43,7 @@ export function stepWorld(w: World) {
     if (nightHour && !v.asleep && v.task?.action.type !== "sleep") {
       trigger(v, `It is ${clock(w)} at night and you are still up (energy ${Math.round(v.energy)}, warmth ${Math.round(v.warmth)}). Go to sleep in a house bed.`);
     }
-    if (nightfall && !v.asleep) trigger(v, `Night has fallen (21:00). It gets cold outside${w.weather.current === "storm" || w.weather.current === "rain" ? `, and in this ${w.weather.current} dangerously so` : ""}; wolves may come.`);
+    if (nightfall && !v.asleep) trigger(v, `Night has fallen (21:00). It gets cold outside${w.weather.current === "storm" || w.weather.current === "rain" || w.weather.current === "blizzard" ? `, and in this ${w.weather.current} dangerously so` : ""}; wolves may come.`);
     updateNeeds(w, v, m);
     if (!v.alive) continue;
     updateTask(w, v, m);
@@ -67,10 +67,12 @@ export function coldPerMinute(w: World, v: Villager): number {
   if (v.warmUntilTick !== undefined && w.tick < v.warmUntilTick) return 0;
   const weather = w.weather.current;
   const night = isNight(w);
-  if (!night && weather !== "rain" && weather !== "storm") return 0;
   const base = n.coldPerMinute[weather] ?? n.coldPerMinute.clear!;
+  const chill = 1 + n.windChill * w.weather.windStrength;
+  if (weather === "blizzard") return base * (night ? 1 : n.blizzardDayFactor) * chill;
+  if (!night && weather !== "rain" && weather !== "storm") return 0;
   if (!night && v.warmth <= n.dayWetFloor) return 0;
-  return base * (night ? 1 : 0.5) * (1 + n.windChill * w.weather.windStrength);
+  return base * (night ? 1 : 0.5) * chill;
 }
 
 function updateNeeds(w: World, v: Villager, m: number) {
@@ -94,7 +96,7 @@ function updateNeeds(w: World, v: Villager, m: number) {
   if (indoors || blessed) v.warmth = Math.min(100, v.warmth + n.warmIndoorsPerMinute * m);
   else if (chill > 0) {
     // By day, rain and storms leave you cold and wet but can't freeze you.
-    const floor = night ? 0 : Math.min(v.warmth, n.dayWetFloor);
+    const floor = night || weather === "blizzard" ? 0 : Math.min(v.warmth, n.dayWetFloor);
     v.warmth = Math.max(floor, v.warmth - chill * m);
   } else v.warmth = Math.min(100, v.warmth + n.warmDaylightPerMinute * m);
   if (v.warmth <= 0) {
@@ -115,7 +117,7 @@ function updateNeeds(w: World, v: Villager, m: number) {
 
   // Slow healing when fed and warm.
   if (v.hunger < n.hungerHealsBelow && !cold && (v.energy > 10 || v.asleep)) {
-    const rest = indoors ? n.bedRecoveryMultiplier : 1;
+    const rest = indoors ? n.houseHealMultiplier : 1;
     v.health = Math.min(100, v.health + n.healthRegenPerDay * rest * perDay);
   }
 
@@ -252,7 +254,7 @@ function updateNodes(w: World, minutes: number) {
 }
 
 function updateFarms(w: World, minutes: number) {
-  const weatherRate = { clear: 1, rain: 1.5, storm: 1.2, drought: 0.3 }[w.weather.current];
+  const weatherRate = { clear: 1, rain: 1.5, storm: 1.2, blizzard: 0, drought: 0.3 }[w.weather.current];
   for (const b of w.buildings.values()) {
     if (b.type !== "farm" || !b.complete || b.crop?.stage !== "growing") continue;
     const p = b.crop.progress + (minutes / (CONFIG.work.farmGrowDays * MINUTES_PER_DAY)) * weatherRate;

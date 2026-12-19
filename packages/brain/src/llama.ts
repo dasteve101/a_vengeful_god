@@ -106,7 +106,7 @@ export class LlamaBrain implements Brain {
 
   async ritualTurn(input: RitualTurnInput): Promise<RitualTurnResult> {
     const t0 = performance.now();
-    const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, ritualMessage(input), RITUAL_SCHEMA, { maxTokens: 300, temperature: 0.9 });
+    const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, ritualMessage(input), RITUAL_SCHEMA, { maxTokens: 500, temperature: 0.9 });
     return { turn: parseRitualTurn(value), stats: statsOf(timings, t0) };
   }
 }
@@ -138,7 +138,7 @@ const IDENTITY_SCHEMA: JsonSchema = {
         type: "object",
         properties: {
           name: { type: "string", pattern: "^[A-Z][a-z]{2,9}$" },
-          personality: { type: "string", minLength: 10, maxLength: 160 },
+          personality: { type: "string", minLength: 120, maxLength: 700 },
         },
         required: ["name", "personality"],
         additionalProperties: false,
@@ -156,11 +156,11 @@ const IDENTITY_SCHEMA: JsonSchema = {
 export async function inventVillagers(url: string, preferences: string[]): Promise<Identity[]> {
   const user =
     `Invent ${preferences.length} villagers for a small, poor medieval village. Give each a short, ` +
-    `old-fashioned first name (all different) and a one-sentence personality (under 20 words): who they are and what they are like, without listing weaknesses. ` +
+    `old-fashioned first name (all different) and a personality: a short portrait of 3 to 4 full sentences (40 to 90 words) in plain words: where they come from, their temperament, habits, what they care about and fear, how they treat others, and one particular thing that makes them a real person. Don't list weaknesses. Make each villager clearly different. ` +
     `Their preferred work and their faith in God, in order (let the personality fit both):\n${preferences.map((p, i) => `${i + 1}. ${p}`).join("\n")}\n` +
     `Reply with JSON: {"villagers": [{"name": "...", "personality": "..."}]}, in the same order.`;
   const { value } = await chatJson(url, "You write characters for a medieval village game.", user, IDENTITY_SCHEMA, {
-    maxTokens: 120 * preferences.length,
+    maxTokens: 220 * preferences.length,
     temperature: 1.0,
   });
   const list = (value as { villagers: Identity[] }).villagers;

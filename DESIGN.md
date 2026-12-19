@@ -60,7 +60,7 @@ Game time stops only when the game is paused (manual pause, or the shrine ritual
 
 | Building | Purpose | Approx. cost |
 |---|---|---|
-| House | Sleeps 2. Resting in a bed restores energy and heals twice as fast as on the ground, and keeps you warm. Without a bed: villagers get cold, recover slowly and are exposed to wolves | 20 wood, 10 stone |
+| House | Sleeps 2. Resting in a bed restores energy twice as fast as on the ground and heals 4× as fast, and keeps you warm. Without a bed: villagers get cold, recover slowly and are exposed to wolves | 20 wood, 10 stone |
 | Log pile | Wood store | 5 wood |
 | Stone pile | Stone store | 5 wood |
 | Granary | Food store; slows spoilage | 15 wood, 5 stone |
@@ -79,6 +79,8 @@ their own work, so two builders finish twice as fast. Blueprints show how many a
 - **Rain:** puts out fires, waters crops, slows movement slightly.
 - **Storms:** heavy rain, wind, random natural lightning strikes.
 - **Drought:** crops wither, fire spreads faster.
+- **Blizzard:** rare. Freezes anyone outside fast, day or night (about 3 hours from warm at
+  night); crops stop growing. Only a house keeps you warm.
 
 ### Weather forecast (editable by the player)
 - The game keeps a **5-day forecast**. Each day has a weather type (clear / rain / storm /
@@ -95,7 +97,7 @@ their own work, so two builders finish twice as fast. Blueprints show how many a
   weather, villagers can reflect on it the same way as other divine acts, but only when
   the change happens suddenly (an edit to today); edits to future days look natural.
 - **Fire:** spreads tile to tile across trees, bushes, grass and buildings, faster
-  downwind and in drought, slower in rain (which also puts fires out). Storms
+  in wind and drought, slower in rain (which also puts fires out). Storms
   occasionally start fires with lightning. Burnt ground turns to ash and grows back to
   grass in ~3 days.
   - Standing in fire causes heavy damage; there is no reflex to step out.
@@ -418,6 +420,10 @@ reflection prompt says it may have been God's doing or only their body, and they
    - **Success:** both founders back the same proposal (proposing it counts as backing it).
    - **Failure:** limits run out. The pop-up says so; closing it tells the founders they
      could not agree.
+Founders must talk it over: agreement doesn't count before the 4th message, and each is told
+to argue for what they think the village needs. Near the end they are pushed to compromise.
+The new person's description must be a portrait of at least 40 words. If they deadlock, each
+remembers it and resolves to try with someone else; the nudge won't pair them again for 3 days.
 5. **Approve / Deny** become clickable once they agree. If God says nothing for 30 s, the
    request is granted (the pop-up counts down).
    - **Approve:** the new villager appears beside the shrine, fed and rested, piety 40, with
@@ -442,7 +448,7 @@ Typical with Qwen3-4B: 4–6 messages, 5–10 s. Founders usually ask for what t
   last thought, beliefs, notes, recent events, and a text box to speak to them as the god.
 - **Event log:** deaths, births, god acts, rituals, fires, attacks.
 - **God toolbar:** select a power, then click a target.
-- **Forecast strip:** the next 5 days, each with a weather icon and wind. Click a day to change it.
+- **Forecast strip:** the next 5 days, each with a weather icon and wind strength. Click a day to change it.
 - **Top-right metrics:**
   - generated tokens/s
   - prompt tokens/s

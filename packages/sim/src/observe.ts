@@ -78,6 +78,10 @@ export interface VillageSummary {
   /** Beds nobody is sleeping in right now. */
   freeBeds: number;
   houses: number;
+  /** Completed shrines and temples. */
+  shrines: number;
+  /** Each kind of store: how many, how full. */
+  storage: Record<"granary" | "log_pile" | "stone_pile", { count: number; stored: number; capacity: number }>;
   farms: { total: number; empty: number; growing: number; ripe: number };
   stores: Inventory;
   /** Days the stored food lasts at current population. */
@@ -173,7 +177,12 @@ export function jobOf(v: Villager): string {
 export function villageSummary(w: World): VillageSummary {
   const living = livingVillagers(w);
   const stores: Inventory = {};
-  let beds = 0, houses = 0, freeBedCount = 0;
+  let beds = 0, houses = 0, freeBedCount = 0, shrines = 0;
+  const storage: VillageSummary["storage"] = {
+    granary: { count: 0, stored: 0, capacity: 0 },
+    log_pile: { count: 0, stored: 0, capacity: 0 },
+    stone_pile: { count: 0, stored: 0, capacity: 0 },
+  };
   const farms = { total: 0, empty: 0, growing: 0, ripe: 0 };
   const blueprints: VillageSummary["blueprints"] = [];
   for (const b of w.buildings.values()) {
@@ -186,6 +195,13 @@ export function villageSummary(w: World): VillageSummary {
       houses++;
       beds += BUILDINGS.house.beds ?? 0;
       freeBedCount += freeBeds(b);
+    }
+    if (b.type === "shrine" || b.type === "temple") shrines++;
+    if (b.type === "granary" || b.type === "log_pile" || b.type === "stone_pile") {
+      const s = storage[b.type];
+      s.count++;
+      s.capacity += BUILDINGS[b.type].capacity ?? 0;
+      s.stored += Object.values(b.stock).reduce((a, n) => a + (n ?? 0), 0);
     }
     if (b.type === "farm") {
       farms.total++;
@@ -207,6 +223,8 @@ export function villageSummary(w: World): VillageSummary {
     beds,
     freeBeds: freeBedCount,
     houses,
+    shrines,
+    storage,
     farms,
     stores,
     foodDays: Math.round((foodValue / needPerDay) * 10) / 10,
@@ -335,7 +353,7 @@ export function observe(w: World, v: Villager): Observation {
     clock: clock(w),
     night: isNight(w),
     weather: w.weather.current,
-    wind: `${w.weather.wind} ${w.weather.windStrength > 0.6 ? "strong" : w.weather.windStrength > 0.3 ? "moderate" : "light"}`,
+    wind: `${w.weather.windStrength > 0.6 ? "strong" : w.weather.windStrength > 0.3 ? "moderate" : "light"}`,
     resources: [...res.values()],
     buildings,
     villagers,

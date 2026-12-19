@@ -98,17 +98,13 @@ export interface Animal {
 
 // ---------- Weather ----------
 
-export const WEATHER_KINDS = ["clear", "rain", "storm", "drought"] as const;
+export const WEATHER_KINDS = ["clear", "rain", "storm", "blizzard", "drought"] as const;
 export type WeatherKind = (typeof WEATHER_KINDS)[number];
-
-export const WIND_DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as const;
-export type WindDir = (typeof WIND_DIRS)[number];
 
 export interface DayForecast {
   /** Absolute day number this forecast is for. */
   day: number;
   weather: WeatherKind;
-  wind: WindDir;
   /** 0..1 */
   windStrength: number;
   /** True if God edited this day. */
@@ -117,7 +113,6 @@ export interface DayForecast {
 
 export interface WeatherState {
   current: WeatherKind;
-  wind: WindDir;
   windStrength: number;
   /** Weather we are transitioning to, and the tick it takes effect. */
   pending?: { weather: WeatherKind; atTick: number; divine: boolean };
