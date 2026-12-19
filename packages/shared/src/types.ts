@@ -203,6 +203,8 @@ export interface PendingReflection {
   when: string;
   doing: string;
   where: string;
+  /** Maybe not God's doing at all (a collapse from exhaustion or hunger): they decide. */
+  uncertain?: boolean;
 }
 
 /** A villager's interpretation of a divine act (from the brain). */

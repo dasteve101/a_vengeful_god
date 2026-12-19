@@ -79,6 +79,8 @@ export interface Villager {
   skills: Skills;
   /** How much they care about God. */
   faith: Faith;
+  /** Fainted from hunger already (until they eat). */
+  fainted?: boolean;
   /** Already told they long to pray (until they do). */
   longing?: boolean;
   /** When they last prayed or made an offering. */
@@ -155,8 +157,8 @@ export interface World {
   named?: boolean;
   /** A shrine ritual waiting to be talked through and judged by God. */
   ritual?: RitualState;
-  /** Day number villagers were last told the village could grow. */
-  ritualNudgeDay?: number;
+  /** When two villagers were last nudged towards the ritual. */
+  ritualNudgeTick?: number;
 }
 
 // ---------- Grid helpers ----------

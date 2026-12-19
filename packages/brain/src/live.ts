@@ -2,7 +2,7 @@
 // Usage: node packages/brain/src/live.ts [seconds=60] [seed=42] [url=http://127.0.0.1:8080]
 // FIRE_AT=<seconds>: start a fire in trees near the village at that time (FIRE_ON=<building type> to set a building alight).
 // WOLVES_AT=<seconds>: send a pack of 3 wolves at the loneliest villager.
-import { FAITH, TICK_HZ, addBuilding, describeSkills, findSpot, resolveRitual, clock, dayNumber, featureAt, generateWorld, ignite, invString, livingVillagers, passable, stepWorld } from "@avg/sim";
+import { FAITH, TICK_HZ, ritualInfo, villageSummary, addBuilding, describeSkills, findSpot, resolveRitual, clock, dayNumber, featureAt, generateWorld, ignite, invString, livingVillagers, passable, stepWorld } from "@avg/sim";
 import { LlamaBrain, runRitual, Scheduler, inventVillagers, probeServer, userMessage, SYSTEM_PROMPT, takeObservationPreview } from "./index.ts";
 
 const seconds = Number(process.argv[2] ?? 60);
@@ -101,6 +101,12 @@ while (performance.now() - t0 - paused < seconds * 1000) {
     ticks++;
     if (fireAt && ticks === fireAt * TICK_HZ) startFire();
     if (wolvesAt && ticks === wolvesAt * TICK_HZ) sendWolves();
+    if (w.tick % 1200 === 0) {
+      const s = villageSummary(w);
+      const ri = ritualInfo(w);
+      console.log(`[${clock(w)}] == DAY ${dayNumber(w) + 1}: pop ${s.population}, beds ${s.beds}, farms ${s.farms.total} (${s.farms.ripe} ripe), food ${s.foodDays} days, stores {${invString(s.stores)}}, ready ${ri.ready}`);
+      for (const v of livingVillagers(w)) console.log(`      ${v.name.padEnd(9)} hp ${Math.round(v.health)} hun ${Math.round(v.hunger)} en ${Math.round(v.energy)} warm ${Math.round(v.warmth)} piety ${Math.round(v.piety)} ${v.asleep ? (v.bedId !== undefined ? "in bed" : "asleep on ground") : (v.task?.label ?? "idle")}`);
+    }
   }
   for (const v of w.villagers) {
     const key = `${v.thought}|${v.task?.label ?? ""}`;

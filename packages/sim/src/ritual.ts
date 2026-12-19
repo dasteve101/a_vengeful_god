@@ -10,6 +10,7 @@ import { RITUAL_STRENGTH, RITUAL_WEAKNESS, WORK_SKILL, describeSkills } from "./
 import { CONFIG, MINUTES_PER_TICK } from "./config.ts";
 import { experience } from "./divine.ts";
 import {
+  minuteOfDay,
   buildingCenter,
   dayNumber,
   livingVillagers,
@@ -55,6 +56,16 @@ export interface RitualInfo {
   ready: boolean;
 }
 
+/** Can the village afford another person? Enough food; a small village needs less. Beds can come later. */
+export function readyToGrow(s: { population: number; foodDays: number }): boolean {
+  return s.foodDays >= (s.population <= R().smallVillage ? R().smallVillageFoodDays : R().readyFoodDays);
+}
+
+/** Why not yet, in plain words (for the prompt). */
+export function notReadyReason(s: { population: number; foodDays: number }): string {
+  return `${s.population <= R().smallVillage ? R().smallVillageFoodDays : R().readyFoodDays}+ days of food stored`;
+}
+
 export const isShrine = (b: Building) => (b.type === "shrine" || b.type === "temple") && b.complete;
 
 /** A shrine that can still hold today's ritual (each holds one a day). */
@@ -69,7 +80,7 @@ export function ritualInfo(w: World): RitualInfo {
   const s = villageSummary(w);
   const free = [...w.buildings.values()].filter((b) => shrineAvailable(w, b)).length;
   return {
-    ready: s.foodDays >= R().readyFoodDays && s.beds > s.population,
+    ready: readyToGrow(s),
     held: free === 0,
     shrinesFree: free,
     waiting: attendees(w).map((v) => v.name),
@@ -125,14 +136,7 @@ export function updateRitual(w: World) {
   if (w.ritual || w.tick % 10 !== 0) return;
   const r = ritualInfo(w);
   if (r.held || r.blocked) return;
-  if (r.ready && w.ritualNudgeDay !== dayNumber(w)) {
-    w.ritualNudgeDay = dayNumber(w);
-    for (const v of livingVillagers(w)) {
-      if (!v.asleep) {
-        trigger(v, "The village has food to spare and a spare bed: it could ask God for a new person at the shrine ritual today (attend_ritual; two people are needed).");
-      }
-    }
-  }
+  nudgePair(w, r);
   const byShrine = new Map<number, Villager[]>();
   for (const v of attendees(w)) {
     const id = v.task!.buildingId ?? -1;
@@ -170,6 +174,30 @@ export function scriptedProposal(w: World): Proposal {
   const name = names.find((n) => checkProposal(w, { name: n, work, strength: "walking", weakness: "stone", personality: "x x x x x" }) === null) ?? "Newborn";
   const strength = WORK_SKILL[work];
   return { name, work, strength, weakness: strength === "walking" ? "stone" : "walking", personality: "Willing and steady, glad to be alive." };
+}
+
+/**
+ * While the village can afford another person and nobody is waiting at a shrine, every few daytime
+ * hours two villagers (the most devout of those free to go) each feel it is time, and are named to
+ * each other. Just a thought in their heads: they may still say no.
+ */
+function nudgePair(w: World, r: RitualInfo) {
+  if (!r.ready || r.waiting.length) return;
+  const m = minuteOfDay(w);
+  if (m < 7 * 60 || m >= 19 * 60) return;
+  if (w.ritualNudgeTick !== undefined && (w.tick - w.ritualNudgeTick) * MINUTES_PER_TICK < R().nudgeEveryMinutes) return;
+  const free = livingVillagers(w)
+    .filter((v) => !v.asleep && v.hunger < 60 && v.energy > 30 && v.task?.action.type !== "attend_ritual" && !["douse", "flee", "hunt"].includes(v.task?.action.type ?? ""))
+    .sort((a, b) => b.piety - a.piety);
+  if (free.length < 2) return;
+  w.ritualNudgeTick = w.tick;
+  const [a, b] = free as [Villager, Villager];
+  for (const [v, other] of [[a, b], [b, a]] as const) {
+    trigger(
+      v,
+      `You feel the village is ready for a new person: there is food to spare${livingVillagers(w).length <= R().smallVillage ? ", and so few of you are left" : ""}. You could go to the shrine with ${other.name} and ask God for one (attend_ritual).`,
+    );
+  }
 }
 
 /** Words in a proposal (what the 250-word limit counts). */

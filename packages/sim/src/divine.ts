@@ -63,11 +63,18 @@ function circumstances(w: World, v: Villager) {
  * Record that a villager experienced something divine: they remember it, are prompted
  * to react, and will reflect on what it meant.
  */
-export function experience(w: World, v: Villager, text: string, kind: DivineKind, role: "target" | "witness") {
+export function experience(
+  w: World,
+  v: Villager,
+  text: string,
+  kind: DivineKind,
+  role: "target" | "witness",
+  opts: { uncertain?: boolean; noTrigger?: boolean } = {},
+) {
   if (!v.alive) return;
   remember(w, v, text);
-  trigger(v, text);
-  v.reflections.push({ tick: w.tick, text, kind, role, ...circumstances(w, v) });
+  if (!opts.noTrigger) trigger(v, text);
+  v.reflections.push({ tick: w.tick, text, kind, role, ...circumstances(w, v), ...(opts.uncertain ? { uncertain: true } : {}) });
   if (v.reflections.length > MAX_PENDING) v.reflections.shift();
 }
 
@@ -359,6 +366,8 @@ export interface ReflectionInput {
   when: string;
   doing: string;
   where: string;
+  /** It may not have been God's doing at all. */
+  uncertain?: boolean;
   obs: Observation;
 }
 
@@ -372,7 +381,7 @@ export function takeReflection(w: World, v: Villager): ReflectionInput | undefin
   if (!r) return undefined;
   const window = 300; // ~30 s real before the event
   const before = v.recent.filter((m) => m.tick <= r.tick && m.tick >= r.tick - window && m.text !== r.text).map((m) => m.text);
-  return { event: r.text, role: r.role, kind: r.kind, minutesAgo: Math.round((w.tick - r.tick) * 1.2), before, when: r.when, doing: r.doing, where: r.where, obs: observe(w, v) };
+  return { event: r.text, role: r.role, kind: r.kind, minutesAgo: Math.round((w.tick - r.tick) * 1.2), before, when: r.when, doing: r.doing, where: r.where, uncertain: r.uncertain, obs: observe(w, v) };
 }
 
 /** Store what a villager concluded: a new or revised belief about God. */

@@ -386,8 +386,15 @@ what a watching god would see (what they do and say, their condition, beliefs, n
 
 **Why villagers want to grow the village:** more people means more hands to build, farm and
 gather, and a better chance of getting through hard times (priority 4 in every prompt). The
-village-needs line says whether the village is *ready for a new person*: 3+ days of food
-stored and a spare bed. When it first is each day, villagers are told so, and that two people are needed.
+village-needs line says whether the village is *ready for a new person*: 2+ days of food
+stored (1+ if only 3 or fewer are left: a shrinking village needs hands most). Beds are not
+required; the newcomer can help build one. While it is ready and nobody is waiting at a shrine,
+every 4 daytime hours the two most devout villagers free to go each feel it is time, and are
+named to each other ("You could go to the shrine with Isolde…"). They may still say no.
+
+**Collapse and fainting** (energy runs out; hunger reaches 90, which makes them drop what they
+are doing) are remembered and reflected on as *possibly* a slight punishment from God: the
+reflection prompt says it may have been God's doing or only their body, and they decide.
 
 1. **When:** any time of day. **Each shrine (or temple) holds one ritual a day**, so a
    village with two shrines can ask twice. Villagers choose `attend_ritual`: they walk to the

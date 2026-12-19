@@ -16,6 +16,7 @@ import { findPath } from "./path.ts";
 import { routeToPoint } from "./targets.ts";
 import { skill } from "./skills.ts";
 import { faithOf, prayed } from "./faith.ts";
+import { experience } from "./divine.ts";
 import { arriveAtRitual, cannotAttend, shrineAvailable, waitAtRitual } from "./ritual.ts";
 import {
   addBuilding,
@@ -855,9 +856,17 @@ export function wake(w: World, v: Villager) {
 
 /** Villager collapses where they stand (energy hit 0). */
 export function collapse(w: World, v: Villager) {
+  // Recorded before they drop, so the reflection knows what they were doing.
+  experience(
+    w,
+    v,
+    `You collapsed from exhaustion and fell asleep on the ground${isNight(w) ? " in the night" : ""}. Perhaps it was only your body giving out; perhaps it was a slight punishment from God.`,
+    "punishment",
+    "target",
+    { uncertain: true, noTrigger: true },
+  );
   v.task = { ...newTask(w, { type: "sleep" }), phase: "work" };
   v.asleep = true;
-  remember(w, v, "You collapsed from exhaustion and fell asleep on the ground.");
   logEvent(w, "info", `${v.name} collapsed from exhaustion.`, { villagerId: v.id, pos: { ...v.pos } });
 }
 

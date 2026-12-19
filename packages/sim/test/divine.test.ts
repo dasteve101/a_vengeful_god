@@ -101,3 +101,19 @@ describe("reflection", () => {
     expect(w.events.some((e) => e.kind === "belief" && e.text.includes(v.name))).toBe(true);
   });
 });
+
+describe("collapse and hunger", () => {
+  it("collapsing from exhaustion or fainting with hunger may be taken as a slight punishment", () => {
+    const w = calm(95);
+    const [a, b] = w.villagers;
+    a!.energy = 0.01;
+    b!.hunger = 89.99;
+    for (let i = 0; i < 3; i++) stepWorld(w);
+    expect(a!.asleep).toBe(true);
+    expect(a!.reflections.at(-1)).toMatchObject({ kind: "punishment", uncertain: true });
+    expect(a!.reflections.at(-1)!.text).toMatch(/collapsed from exhaustion/);
+    expect(b!.fainted).toBe(true);
+    expect(b!.reflections.at(-1)).toMatchObject({ kind: "punishment", uncertain: true });
+    expect(b!.recent.at(-1)!.text).toMatch(/faint with hunger/);
+  });
+});

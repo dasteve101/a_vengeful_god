@@ -53,20 +53,22 @@ export const CONFIG = {
     pietyDecayPerDay: 5,
     /** Hunger levels (rising) that trigger a decision. */
     hungerAlerts: [60, 80, 95],
+    /** At this hunger a villager faints: drops their task (and may blame God). */
+    faintHunger: 90,
     energyAlerts: [25, 10],
     /** Warmth lost per game minute outside at night, by weather. */
-    coldPerMinute: { clear: 100 / (12 * 60), drought: 100 / (14 * 60), rain: 100 / (8 * 60), storm: 100 / (6 * 60) } as Record<string, number>,
+    coldPerMinute: { clear: 100 / (14 * 60), drought: 100 / (16 * 60), rain: 100 / (11 * 60), storm: 100 / (9 * 60) } as Record<string, number>,
     /** Extra cold multiplier at full wind. */
-    windChill: 0.5,
+    windChill: 0.3,
     /** Warmth regained per minute inside a house / outside in dry daylight. */
     warmIndoorsPerMinute: 100 / (2 * 60),
     warmDaylightPerMinute: 100 / (4 * 60),
     /** Below this warmth, health drains and sleep is halved. */
     coldThreshold: 30,
     /** Daytime rain/storm can't take warmth below this. */
-    dayWetFloor: 50,
+    dayWetFloor: 65,
     coldDamagePerDay: 40,
-    warmthAlerts: [40, 20],
+    warmthAlerts: [60, 40, 20],
   },
 
   food: { berries: 12, grain: 18, meat: 35 } as Record<string, number>,
@@ -150,6 +152,8 @@ export const CONFIG = {
   ritual: {
     /** How long someone waits alone at the shrine before giving up (game minutes). */
     waitMinutes: 120,
+    /** While the village is ready to grow, two villagers are nudged this often (daytime). */
+    nudgeEveryMinutes: 240,
     /** Conversation limits (real time). */
     maxMessages: 10,
     maxSeconds: 90,
@@ -158,7 +162,10 @@ export const CONFIG = {
     maxProposalWords: 250,
     maxPopulation: 50,
     /** What the village should have before it asks for another mouth. */
-    readyFoodDays: 3,
+    readyFoodDays: 2,
+    /** A village this small (or smaller) needs hands most: ready with less food. */
+    smallVillage: 3,
+    smallVillageFoodDays: 1,
   },
 
   startingStock: {

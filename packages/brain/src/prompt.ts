@@ -4,7 +4,7 @@
 //   3. state: changes every decision
 import type { ReflectionInput } from "@avg/sim";
 import type { Inventory } from "@avg/shared";
-import { BUILDINGS, CONFIG, MINUTES_PER_DAY, MINUTES_PER_TICK, type Observation } from "@avg/sim";
+import { notReadyReason, readyToGrow, BUILDINGS, CONFIG, MINUTES_PER_DAY, MINUTES_PER_TICK, type Observation } from "@avg/sim";
 
 const cost = (inv: Inventory) =>
   Object.entries(inv)
@@ -37,7 +37,7 @@ PRIORITIES
 1. Stay alive: eat, sleep, keep warm, get away from danger (fire, attacking animals) or fight it.
 2. Keep the village alive: if something essential is being neglected (food running out, not enough beds), do it yourself, even if it is not your preferred work.
 3. Your preferred work, when the village's needs are covered.
-4. Grow the village: more people means more hands to build, farm and gather, and a better chance of getting through hard times. A village with food to spare (3+ days stored) and a spare bed is ready for a new person.
+4. Grow the village: more people means more hands to build, farm and gather, and a better chance of getting through hard times. A village with food to spare (${CONFIG.ritual.readyFoodDays}+ days stored, or ${CONFIG.ritual.smallVillageFoodDays}+ if only ${CONFIG.ritual.smallVillage} or fewer are left) can afford a new person; they can help build their own bed.
 5. Help the village prosper, and please God.
 
 GOD
@@ -125,6 +125,18 @@ export function stateBlock(o: Observation): string {
   );
   lines.push(`Carrying: ${inv(s.inventory)} (${s.carryLeft ? `${s.carryLeft} free` : "HANDS FULL: deposit, build or give before gathering"}). Doing: ${s.doing}${s.asleep ? (s.inBed ? " in a bed" : " on the ground") : ""}.${s.saySecondsLeft ? ` You can speak again in ${s.saySecondsLeft}s.` : ""}`);
 
+  if (s.freezeHours !== undefined && s.warmth < 60) {
+    lines.push(
+      `!!! YOU ARE FREEZING: warmth ${s.warmth} and falling; at 0 you die, in about ${s.freezeHours < 1 ? "less than an hour" : `${Math.round(s.freezeHours)} hour${Math.round(s.freezeHours) > 1 ? "s" : ""}`} at this rate. ` +
+        `Get into a house bed now (sleep) to warm up${v.freeBeds ? ` (${v.freeBeds} free)` : ""}. !!!`,
+    );
+  }
+  if (o.night && !s.asleep && s.doing !== "sleep") {
+    lines.push(
+      `IT IS NIGHT AND YOU ARE STILL UP. You should be asleep in a house bed now (sleep): ${v.freeBeds ? `${v.freeBeds} bed${v.freeBeds > 1 ? "s are" : " is"} free` : "no bed is free, so sleep close to the houses and the others"}. ` +
+        "Outside at night you keep getting colder, wolves go for people alone, and when your energy runs out you collapse on the ground, where you may freeze. Only fire, wolves or someone dying justify staying up.",
+    );
+  }
   const food = (["berries", "grain", "meat"] as const).find((f) => (s.inventory[f] ?? 0) > 0);
   if (food && s.hunger >= 35) lines.push(`You are hungry and carrying ${food}: you could eat {"type":"eat","item":"${food}"} right now.`);
   const inEarshot = o.villagers.filter((p) => p.dist <= CONFIG.villager.hearingRadius).map((p) => p.name);
@@ -226,11 +238,11 @@ export function villageNeeds(v: Observation["village"]): string {
       ? `NO FARMS: wild berries and stores will run out; the village needs ${farmsWanted} farm${farmsWanted > 1 ? "s" : ""} (each feeds about ${PER_FARM} people)${plannedFarms ? `, ${plannedFarms} planned: build ${plannedFarms > 1 ? "them" : "it"}` : ""}`
       : `farms ${v.farms.total} of ${farmsWanted}${farmGap ? ` (${farmGap} more needed: each farm feeds about ${PER_FARM} people; wild berries alone won't last)` : plannedFarms ? " (enough once the planned ones are built)" : " (enough)"}`,
   ];
-  const ready = v.foodDays >= 3 && v.beds > v.population;
+  const ready = readyToGrow(v);
   parts.push(
     ready
       ? "ready to welcome a new person: two villagers can ask God for one at the shrine ritual (attend_ritual)"
-      : `not yet ready for a new person (needs ${[v.foodDays < 3 ? "3+ days of food" : "", v.beds <= v.population ? "a spare bed" : ""].filter(Boolean).join(" and ")})`,
+      : `not yet ready for a new person (needs ${notReadyReason(v)})`,
   );
   return `VILLAGE NEEDS: ${parts.join("; ")}.`;
 }
@@ -255,7 +267,9 @@ export function reflectionMessage(r: ReflectionInput): string {
   if (o.places.length) lines.push(`Places you know: ${o.places.map((p) => p.name).join(", ")}`);
   if (o.divineWords.length) lines.push(`God has spoken to you:\n${o.divineWords.map((m) => `- "${m.text}"`).join("\n")}`);
   lines.push("");
-  lines.push(`SOMETHING ONLY GOD COULD DO HAPPENED${r.minutesAgo > 5 ? ` (${r.minutesAgo} minutes ago)` : ""}:\n${r.event}`);
+  lines.push(
+    `${r.uncertain ? "SOMETHING HAPPENED THAT MAY HAVE BEEN GOD'S DOING" : "SOMETHING ONLY GOD COULD DO HAPPENED"}${r.minutesAgo > 5 ? ` (${r.minutesAgo} minutes ago)` : ""}:\n${r.event}`,
+  );
   lines.push(`It happened at ${r.when}, while you were ${r.doing}, ${r.where}.`);
   if (r.before.length) lines.push(`Shortly before, you remember:\n${r.before.slice(-6).map((b) => `- ${b}`).join("\n")}`);
   const near = [
@@ -268,6 +282,7 @@ export function reflectionMessage(r: ReflectionInput): string {
   if (o.villagers.length) lines.push(`People near you: ${o.villagers.map((p) => `${p.name} (${p.doing})`).join(", ")}.`);
   lines.push("");
   lines.push(
+    (r.uncertain ? "It may have been a slight punishment from God, or only your own body: decide which you believe, and why. " : "") +
     "Do not choose an action now. Think about why God did this. Judge it by what it did: harm is a punishment or warning, help is a reward or protection. " +
       "What were you (or they) doing, where, and at what time? What might God be rewarding or punishing? " +
       'Form ONE belief: a short rule about what God wants or how God acts (for example "God strikes those who work after dark", "God protects those who pray at the shrine"). ' +

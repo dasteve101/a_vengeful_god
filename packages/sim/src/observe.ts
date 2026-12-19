@@ -2,6 +2,7 @@ import type { BuildingType, Inventory, Item, MemoryEntry, Belief, Vec } from "@a
 import { ritualInfo, type RitualInfo } from "./ritual.ts";
 import { describeSkills } from "./skills.ts";
 import { faithOf } from "./faith.ts";
+import { coldPerMinute } from "./tick.ts";
 import { BUILDINGS, CONFIG, MINUTES_PER_DAY } from "./config.ts";
 import { helpersOn } from "./actions.ts";
 import { fireNear } from "./fire.ts";
@@ -74,6 +75,8 @@ export interface SeenVillager {
 export interface VillageSummary {
   population: number;
   beds: number;
+  /** Beds nobody is sleeping in right now. */
+  freeBeds: number;
   houses: number;
   farms: { total: number; empty: number; growing: number; ripe: number };
   stores: Inventory;
@@ -106,6 +109,8 @@ export interface Observation {
     inBed: boolean;
     pos: Vec;
     saySecondsLeft: number;
+    /** Losing warmth where they are: game hours until it reaches 0 at this rate. */
+    freezeHours?: number;
   };
   day: number;
   clock: string;
@@ -168,7 +173,7 @@ export function jobOf(v: Villager): string {
 export function villageSummary(w: World): VillageSummary {
   const living = livingVillagers(w);
   const stores: Inventory = {};
-  let beds = 0, houses = 0;
+  let beds = 0, houses = 0, freeBedCount = 0;
   const farms = { total: 0, empty: 0, growing: 0, ripe: 0 };
   const blueprints: VillageSummary["blueprints"] = [];
   for (const b of w.buildings.values()) {
@@ -180,6 +185,7 @@ export function villageSummary(w: World): VillageSummary {
     if (b.type === "house") {
       houses++;
       beds += BUILDINGS.house.beds ?? 0;
+      freeBedCount += freeBeds(b);
     }
     if (b.type === "farm") {
       farms.total++;
@@ -199,6 +205,7 @@ export function villageSummary(w: World): VillageSummary {
   return {
     population: living.length,
     beds,
+    freeBeds: freeBedCount,
     houses,
     farms,
     stores,
@@ -319,6 +326,10 @@ export function observe(w: World, v: Villager): Observation {
       inBed: v.bedId !== undefined,
       pos: here,
       saySecondsLeft: Math.max(0, Math.ceil(cd / 10)),
+      freezeHours: (() => {
+        const c = coldPerMinute(w, v);
+        return c > 0 && isNight(w) ? Math.round((v.warmth / c / 60) * 10) / 10 : undefined;
+      })(),
     },
     day: dayNumber(w),
     clock: clock(w),

@@ -1,6 +1,7 @@
 import { CONFIG, MINUTES_PER_DAY, MINUTES_PER_TICK, TICKS_PER_DAY, realSecondsToTicks } from "./config.ts";
 import { updateRitual } from "./ritual.ts";
 import { updateFaith } from "./faith.ts";
+import { experience } from "./divine.ts";
 import { updateAnimals } from "./animals.ts";
 import { fireEffects, fireNear, updateFire } from "./fire.ts";
 import { collapse, updateTask, wake } from "./actions.ts";
@@ -13,6 +14,7 @@ import {
   featureAt,
   invAdd,
   isNight,
+  clock,
   livingVillagers,
   logEvent,
   minuteOfDay,
@@ -32,9 +34,15 @@ export function stepWorld(w: World) {
   const m = MINUTES_PER_TICK;
   const divineChange = updateWeather(w);
   if (divineChange) divineWeather(w, divineChange);
+  // Every whole hour of the night after nightfall, those still up are reminded to sleep.
+  const mod = minuteOfDay(w);
+  const nightHour = isNight(w) && Math.floor(mod / 60) !== Math.floor((mod - m + 1440) % 1440 / 60) && Math.floor(mod) !== CONFIG.time.nightStart;
   const nightfall = Math.floor(minuteOfDay(w)) === CONFIG.time.nightStart && Math.floor(minuteOfDay(w) - m) < CONFIG.time.nightStart;
   for (const v of w.villagers) {
     if (!v.alive) continue;
+    if (nightHour && !v.asleep && v.task?.action.type !== "sleep") {
+      trigger(v, `It is ${clock(w)} at night and you are still up (energy ${Math.round(v.energy)}, warmth ${Math.round(v.warmth)}). Go to sleep in a house bed.`);
+    }
     if (nightfall && !v.asleep) trigger(v, `Night has fallen (21:00). It gets cold outside${w.weather.current === "storm" || w.weather.current === "rain" ? `, and in this ${w.weather.current} dangerously so` : ""}; wolves may come.`);
     updateNeeds(w, v, m);
     if (!v.alive) continue;
@@ -50,6 +58,19 @@ export function stepWorld(w: World) {
     updateFire(w, m * NODE_UPDATE_EVERY);
     noticeFire(w);
   }
+}
+
+/** Warmth a villager is losing per game minute where they are now (0 if not losing any). */
+export function coldPerMinute(w: World, v: Villager): number {
+  const n = CONFIG.needs;
+  if (v.asleep && v.bedId !== undefined) return 0;
+  if (v.warmUntilTick !== undefined && w.tick < v.warmUntilTick) return 0;
+  const weather = w.weather.current;
+  const night = isNight(w);
+  if (!night && weather !== "rain" && weather !== "storm") return 0;
+  const base = n.coldPerMinute[weather] ?? n.coldPerMinute.clear!;
+  if (!night && v.warmth <= n.dayWetFloor) return 0;
+  return base * (night ? 1 : 0.5) * (1 + n.windChill * w.weather.windStrength);
 }
 
 function updateNeeds(w: World, v: Villager, m: number) {
@@ -69,13 +90,12 @@ function updateNeeds(w: World, v: Villager, m: number) {
 
   // Warmth: lose heat outside at night or in rain/storm; regain indoors or in dry daylight.
   const blessed = v.warmUntilTick !== undefined && w.tick < v.warmUntilTick;
+  const chill = coldPerMinute(w, v);
   if (indoors || blessed) v.warmth = Math.min(100, v.warmth + n.warmIndoorsPerMinute * m);
-  else if (night || weather === "rain" || weather === "storm") {
-    const base = n.coldPerMinute[weather] ?? n.coldPerMinute.clear!;
-    const dayFactor = night ? 1 : 0.5;
+  else if (chill > 0) {
     // By day, rain and storms leave you cold and wet but can't freeze you.
     const floor = night ? 0 : Math.min(v.warmth, n.dayWetFloor);
-    v.warmth = Math.max(floor, v.warmth - base * dayFactor * (1 + n.windChill * w.weather.windStrength) * m);
+    v.warmth = Math.max(floor, v.warmth - chill * m);
   } else v.warmth = Math.min(100, v.warmth + n.warmDaylightPerMinute * m);
   if (v.warmth <= 0) {
     die(w, v, "cold");
@@ -110,6 +130,21 @@ function updateNeeds(w: World, v: Villager, m: number) {
       remember(w, v, "The meat you were carrying has rotted; you threw it away.");
     }
   } else v.meatSince = undefined;
+
+  // Faint with hunger: they drop what they are doing (once, until they have eaten).
+  if (v.hunger < 70) v.fainted = false;
+  else if (v.hunger >= n.faintHunger && !v.fainted && !v.asleep) {
+    v.fainted = true;
+    v.task = null;
+    experience(
+      w,
+      v,
+      `You grew faint with hunger (hunger ${Math.round(v.hunger)}) and fell to your knees, dropping what you were doing. Perhaps it was only your empty belly; perhaps it was a slight punishment from God.`,
+      "punishment",
+      "target",
+      { uncertain: true },
+    );
+  }
 
   // Alerts, so the brain gets a chance to react.
   // alert() works on falling "goodness" values, so hunger is passed as 100 - hunger.
