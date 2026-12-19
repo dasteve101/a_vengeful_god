@@ -122,7 +122,9 @@ export type Action =
   | { type: "give"; villager: string; item: Item; qty: number }
   | { type: "name_place"; name: string }
   | { type: "remember"; text: string }
-  | { type: "wait"; seconds: number };
+  | { type: "wait"; seconds: number }
+  /** Keep doing the current task (e.g. after being spoken to). */
+  | { type: "continue" };
 
 export type ActionType = Action["type"];
 
@@ -171,6 +173,8 @@ export interface VillagerPublic {
   beliefs: Belief[];
   notes: string[];
   recent: MemoryEntry[];
+  /** Messages the god has spoken to this villager (most recent last). */
+  divineWords: MemoryEntry[];
 }
 
 // ---------- Events ----------

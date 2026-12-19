@@ -48,3 +48,21 @@ export function bless(w: World, v: Villager, kind: PersonalBlessing): boolean {
   }
   return true;
 }
+
+export const GOD_MESSAGE_MAX_CHARS = 500;
+const DIVINE_WORDS_KEPT = 3;
+
+/**
+ * The god speaks privately to one villager. It doesn't interrupt their task: it asks for a
+ * new decision, and the villager may choose to `continue`.
+ */
+export function godSpeak(w: World, v: Villager, text: string): boolean {
+  const t = text.replace(/\s+/g, " ").trim().slice(0, GOD_MESSAGE_MAX_CHARS);
+  if (!v.alive || !t) return false;
+  v.divineWords.push({ tick: w.tick, text: t });
+  if (v.divineWords.length > DIVINE_WORDS_KEPT) v.divineWords.shift();
+  remember(w, v, "The god spoke to you.");
+  trigger(v, `The god spoke to you: "${t}"`);
+  logEvent(w, "god", `The god spoke to ${v.name}: "${t}"`, { villagerId: v.id, pos: { ...v.pos } });
+  return true;
+}

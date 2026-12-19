@@ -100,6 +100,7 @@ export interface Observation {
   villagers: SeenVillager[];
   places: { name: string; dist: number; dir: string }[];
   recent: MemoryEntry[];
+  divineWords: MemoryEntry[];
   notes: string[];
   beliefs: Belief[];
   village: VillageSummary;
@@ -277,6 +278,7 @@ export function observe(w: World, v: Villager): Observation {
     villagers,
     places,
     recent: [...v.recent],
+    divineWords: [...v.divineWords],
     notes: [...v.notes],
     beliefs: [...v.beliefs],
     village: villageSummary(w),

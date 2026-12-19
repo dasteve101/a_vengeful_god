@@ -66,6 +66,7 @@ export function actionLabel(a: Action): string {
     case "say": return "talk";
     case "name_place": return "name a place";
     case "wait": return "wait";
+    case "continue": return "continue";
     default: return a.type;
   }
 }
@@ -91,6 +92,10 @@ export function applyDecision(w: World, v: Villager, d: Decision): string | null
     return err;
   }
 
+  if (a.type === "continue") {
+    if (!v.task) trigger(v, "You have nothing to continue; choose something to do.");
+    return null;
+  }
   if (v.asleep && a.type !== "sleep") wake(w, v);
   if (a.type === "sleep" && v.asleep) return null; // already sleeping
   v.task = null;

@@ -193,6 +193,7 @@ Each decision returns JSON (constrained by a grammar):
 | `remember` | text ≤ 100 chars | Adds a note |
 | `attend_ritual` | — | Go to the shrine for the morning ritual |
 | `wait` | seconds | |
+| `continue` | — | Keep doing the current task (e.g. after being spoken to) |
 
 **Helping is a choice.** There is no help mechanic. Requests are made with `say`. The
 listener sees the request in their next prompt and decides for themselves whether to
@@ -266,6 +267,13 @@ boar or other animal is seen as the god protecting the village, not punishing it
 Villagers who see it (especially anyone the animal was attacking) reflect on it as a blessing.
 Collateral damage still counts: a villager caught in the blast experiences a punishment.
 
+### Speaking to villagers
+Click a villager, type a message and press **Send**. Only that villager hears it, as the
+voice of the god. Up to 500 characters; the last 3 messages are kept in a separate
+"divine words" memory that doesn't scroll away. It doesn't interrupt them: it prompts a new
+decision, and they can choose `continue` to keep doing what they were doing. Others only
+learn of it if the villager tells them.
+
 The player can also inspect anything, pause, and pan/zoom.
 
 ### Reflection
@@ -325,7 +333,7 @@ Population cap: 50 (config).
   4 s + 50 ms × characters (140 chars ≈ 11 s).
 - **Name labels** in each villager's colour.
 - **Inspect panel** (click a villager): stats, inventory, preference, personality, current action,
-  last thought, beliefs, notes, recent events.
+  last thought, beliefs, notes, recent events, and a text box to speak to them as the god.
 - **Event log:** deaths, births, god acts, rituals, fires, attacks.
 - **God toolbar:** select a power, then click a target.
 - **Forecast strip:** the next 5 days, each with a weather icon and wind. Click a day to change it.
@@ -344,40 +352,50 @@ Population cap: 50 (config).
 
 ## 10. Tech stack
 
-All TypeScript, as npm workspaces.
+All TypeScript, as npm workspaces. **The whole game runs in the browser** and is hosted
+on GitHub Pages. Only the models run outside it.
 
 ```
 packages/
-  shared/   shared types: world state, actions, network messages
+  shared/   shared types: world state, actions, decisions
   sim/      pure deterministic simulation (no I/O). Fixed 10 Hz tick. World gen from seed,
             needs, pathfinding (A*), fire, weather, animals, buildings. Unit-tested with Vitest,
-            can run headless with scripted villagers.
-  server/   Node: runs the sim in real time, brain scheduler, prompt builder,
-            llama-server client (JSON schema output, timing metrics), ritual orchestrator,
-            reflection, WebSocket stream to the client.
-  client/   Vite + PixiJS: rendering, UI panels, god toolbar, ritual modal, metrics.
+            can run headless in Node with scripted villagers.
+  brain/    prompt builder, decision schema, request scheduler, model backends,
+            reflection and ritual orchestration. Runs in the browser (and in Node for tests).
+  client/   Vite + PixiJS: runs the sim loop, rendering, UI panels, god toolbar,
+            forecast strip, ritual modal, metrics. Saves the village to browser storage.
 tools/
-  bench/    model benchmark: sends a sample villager prompt batch to llama-server, reports
-            tokens/s and valid-JSON rate, and saves sample decisions for review.
+  bench/    model benchmark against llama-server.
 ```
 
-**Model runtime:** `llama-server` from llama.cpp, built for the RX 6700-series GPU with
-**Vulkan** and with **ROCm** (`HSA_OVERRIDE_GFX_VERSION=10.3.0`); keep whichever is faster.
-It runs with continuous batching and N parallel slots, and requests include a JSON schema.
-Models are GGUF files and swapped via config.
+### Model backends (selectable in the UI)
+1. **Local llama-server (default):** the page calls `http://localhost:8080`. This gives full native
+   GPU speed with parallel batching. Browsers allow a public HTTPS page to reach localhost;
+   Chrome may ask once for local network access. llama-server is started with `--cors`-friendly
+   defaults and `--device Vulkan0` (the discrete GPU; otherwise it may split onto the iGPU).
+2. **In-browser WebGPU (later, optional):** e.g. WebLLM. No install, but slower and with no
+   parallel batching, so it suits small villages.
 
-**The server owns the game.** The client only renders snapshots/diffs and sends god actions,
-pause/resume and ritual approve/deny. Refreshing the browser doesn't affect the sim.
+**Measured on this machine** (RX 6750 XT 12 GB, llama.cpp b13368 Vulkan, 8 slots):
+Qwen3-4B-Instruct-2507 gives about 1.5 decisions/s with the best judgement (default);
+Qwen3.5-2B about 2.6/s (fallback for bigger villages). 16 slots adds latency with no extra
+throughput. The bottleneck is processing each prompt's uncached state text, so keeping that
+short matters most.
+
+**Saving:** the sim state is plain data and is saved to IndexedDB periodically, so a
+refresh resumes the village. Closing the tab pauses the world.
 
 ---
 
 ## 11. Build plan
 
-1. **Model benchmark + llama.cpp build:** compare a few 0.6–4B models on speed and
-   decision quality. Run in parallel with step 2.
-2. **Simulation core:** world gen, resources, needs, actions, pathfinding, scripted villagers.
-3. **Client:** rendering, inspect panel, speech bubbles (fake text), metrics HUD.
-4. **Brains:** scheduler, prompts, model-chosen actions, death by neglect.
+1. **Model benchmark + llama.cpp setup:** compare a few 0.6–4B models on speed and
+   decision quality. (Done.)
+2. **Simulation core:** world gen, resources, needs, actions, pathfinding, scripted villagers. (Done.)
+3. **Client:** in-browser sim loop, rendering, inspect panel, speech bubbles, metrics HUD,
+   GitHub Pages deployment.
+4. **Brains:** scheduler, prompts, llama-server backend, model-chosen actions, death by neglect.
 5. **Speech and cooperation:** `say`, `give`, hearing radius and cooldown.
 6. **Hazards:** weather, fire, animals, hunting and protection.
 7. **God layer:** powers, blessings, piety, offerings, reflection, beliefs, place naming.

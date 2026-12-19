@@ -60,6 +60,8 @@ export interface Villager {
   beliefs: Belief[];
   notes: string[];
   recent: MemoryEntry[];
+  /** Messages the god spoke to this villager; kept apart so they don't scroll away. */
+  divineWords: MemoryEntry[];
   /** Place names this villager knows. */
   knownPlaces: Set<string>;
   asleep: boolean;
@@ -309,6 +311,7 @@ export function newVillager(
     beliefs: [],
     notes: [],
     recent: [],
+    divineWords: [],
     knownPlaces: new Set(),
     asleep: false,
     task: null,

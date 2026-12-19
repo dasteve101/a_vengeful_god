@@ -4,6 +4,11 @@ A 2D top-down medieval village where small local language models control the vil
 They must eat, sleep, keep warm and build to survive, and they try to please the god
 watching them: you. See [DESIGN.md](DESIGN.md) for the full design.
 
+**Play (early preview):** https://dasteve101.github.io/a_vengeful_god/
+
+The game runs entirely in the browser. The villagers' minds will come from a language model
+served by [llama.cpp](https://github.com/ggml-org/llama.cpp) running on your own machine.
+
 ## Status
 
 - [x] Model benchmark (llama.cpp, Vulkan)
@@ -21,6 +26,7 @@ Requires Node 24+ (TypeScript files run directly, no build step).
 
 ```sh
 npm install
+npm run dev                                # browser client at http://localhost:5173
 npm test                                   # sim unit tests
 npm run typecheck
 node packages/sim/src/headless.ts 6 42     # run 6 days with scripted villagers, seed 42

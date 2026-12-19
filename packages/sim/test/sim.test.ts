@@ -5,6 +5,7 @@ import {
   addBuilding,
   applyDecision,
   bless,
+  godSpeak,
   dayNumber,
   editForecast,
   findPath,
@@ -159,6 +160,24 @@ describe("actions", () => {
     expect(act(w, a!, { type: "name_place", name: "Stillwood" })).toBeNull();
     expect(b!.knownPlaces.has("Stillwood")).toBe(true);
     expect(act(w, a!, { type: "name_place", name: "stillwood" })).toMatch(/already/);
+  });
+});
+
+describe("god speech", () => {
+  it("reaches only the target and doesn't interrupt their task", () => {
+    const w = generateWorld(10);
+    const [a, b] = w.villagers;
+    b!.pos = { x: a!.pos.x + 1, y: a!.pos.y };
+    for (const v of w.villagers) takeObservation(w, v);
+    act(w, a!, { type: "gather", resource: "wood" });
+    expect(godSpeak(w, a!, "Do not cut the trees by the lake.")).toBe(true);
+    expect(a!.task?.action.type).toBe("gather");
+    expect(a!.divineWords.at(-1)?.text).toBe("Do not cut the trees by the lake.");
+    expect(wantingDecision(w)).toContain(a);
+    expect(b!.divineWords).toHaveLength(0);
+    expect(b!.recent.some((m) => m.text.includes("trees"))).toBe(false);
+    act(w, a!, { type: "continue" });
+    expect(a!.task?.action.type).toBe("gather");
   });
 });
 

@@ -1,5 +1,20 @@
 {
   "extends": "./tsconfig.base.json",
-  "compilerOptions": { "types": ["node"] },
-  "include": ["packages/shared/src", "packages/sim/src", "packages/sim/test", "packages/server/src", "tools/bench/src"]
+  "compilerOptions": {
+    "types": [
+      "node"
+    ],
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ]
+  },
+  "include": [
+    "packages/shared/src",
+    "packages/sim/src",
+    "packages/sim/test",
+    "tools/bench/src",
+    "packages/client/src"
+  ]
 }

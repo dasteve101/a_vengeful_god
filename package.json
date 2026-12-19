@@ -8,7 +8,9 @@
   ],
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "dev": "npm run dev -w @avg/client",
+    "build": "npm run build -w @avg/client"
   },
   "engines": {
     "node": ">=24"
