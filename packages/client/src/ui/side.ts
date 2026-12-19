@@ -45,38 +45,63 @@ export class EventLog {
 export class Roster {
   root = el("div", { class: "panel", attrs: { id: "roster" } });
   private app: App;
+  /** One row per villager, kept between updates so clicks are never lost to a rebuild. */
+  private rows = new Map<number, { row: HTMLElement; name: HTMLElement; warn: HTMLElement }>();
+  private order = "";
   constructor(app: App) {
     this.app = app;
+  }
+  reset() {
+    this.rows.clear();
+    this.order = "";
+    this.root.replaceChildren();
   }
   update() {
     const sel = this.app.selection;
     const vs = [...this.app.world.villagers].sort((a, b) => Number(b.alive) - Number(a.alive));
-    this.root.replaceChildren(
-      ...vs.map((v) => {
-        const warns: string[] = [];
-        if (v.alive) {
-          if (v.hunger > 75) warns.push("🍽");
-          if (v.warmth < 35) warns.push("🥶");
-          if (v.energy < 15) warns.push("😴");
-          if (v.health < 40) warns.push("❤");
-        }
-        return el(
+    for (const v of vs) {
+      let r = this.rows.get(v.id);
+      if (!r) {
+        const name = el("span");
+        const warn = el("span", { class: "warn" });
+        const row = el(
           "div",
           {
-            class: `who${sel?.kind === "villager" && sel.id === v.id ? " sel" : ""}${v.alive ? "" : " dead"}`,
-            title: v.alive ? v.preference : `Died of ${v.causeOfDeath}`,
+            class: "who",
             on: {
               click: () => {
-                this.app.select({ kind: "villager", id: v.id });
-                this.app.centerOn(v.pos.x, v.pos.y);
+                const cur = this.app.world.villagers.find((x) => x.id === v.id);
+                if (!cur) return;
+                this.app.select({ kind: "villager", id: cur.id });
+                this.app.centerOn(cur.pos.x, cur.pos.y);
               },
             },
           },
           el("span", { class: "dot", style: { background: v.color } }),
-          el("span", { text: v.name }),
-          el("span", { class: "warn", text: warns.join("") }),
+          name,
+          warn,
         );
-      }),
-    );
+        r = { row, name, warn };
+        this.rows.set(v.id, r);
+      }
+      const warns: string[] = [];
+      if (v.alive) {
+        if (v.hunger > 75) warns.push("🍽");
+        if (v.warmth < 35) warns.push("🥶");
+        if (v.energy < 15) warns.push("😴");
+        if (v.health < 40) warns.push("❤");
+      }
+      if (r.name.textContent !== v.name) r.name.textContent = v.name;
+      const w = warns.join("");
+      if (r.warn.textContent !== w) r.warn.textContent = w;
+      r.row.title = v.alive ? v.preference : `Died of ${v.causeOfDeath}`;
+      r.row.classList.toggle("sel", sel?.kind === "villager" && sel.id === v.id);
+      r.row.classList.toggle("dead", !v.alive);
+    }
+    const order = vs.map((v) => v.id).join(",");
+    if (order !== this.order) {
+      this.order = order;
+      this.root.replaceChildren(...vs.map((v) => this.rows.get(v.id)!.row));
+    }
   }
 }

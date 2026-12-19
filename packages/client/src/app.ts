@@ -1,5 +1,5 @@
 import type { Scheduler } from "@avg/brain";
-import type { PersonalBlessing, World } from "@avg/sim";
+import type { Creation, PersonalBlessing, World } from "@avg/sim";
 import type { Camera, Renderer } from "./render/renderer.ts";
 
 export type Selection =
@@ -8,7 +8,7 @@ export type Selection =
   | { kind: "tile"; x: number; y: number }
   | null;
 
-export type Tool = "inspect" | PersonalBlessing;
+export type Tool = "inspect" | PersonalBlessing | Creation;
 
 /** Shared state the UI pieces read and change. */
 export interface App {
@@ -20,6 +20,11 @@ export interface App {
   tool: Tool;
   paused: boolean;
   follow: boolean;
+  /** Brain connection status for the UI. */
+  brainStatus: string;
+  brainOk: boolean;
+  /** llama-server URL when connected to one. */
+  llamaUrl?: string;
   select(s: Selection): void;
   setTool(t: Tool): void;
   setPaused(p: boolean): void;

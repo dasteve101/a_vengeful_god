@@ -224,7 +224,6 @@ function startTask(w: World, v: Villager, a: Action): Task | string {
 }
 
 function placeBlueprint(w: World, v: Villager, type: Building["type"], target: string): Task | string {
-  if (type === "shrine") return "There can be only one shrine.";
   if (!BUILDINGS[type]) return `Unknown building "${type}".`;
   const open = [...w.buildings.values()].filter((b) => !b.complete).length;
   if (open >= MAX_OPEN_BLUEPRINTS) return `There are already ${open} unfinished buildings. Finish one first.`;

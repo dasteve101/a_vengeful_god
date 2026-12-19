@@ -13,6 +13,7 @@ import {
   type Villager,
 } from "@avg/sim";
 import type { Building } from "@avg/shared";
+import { LlamaBrain } from "@avg/brain";
 import type { App } from "../app.ts";
 import { bar, el } from "./dom.ts";
 
@@ -33,6 +34,7 @@ export class InspectPanel {
   private count = el("span", { class: "count" });
   private sendBtn: HTMLButtonElement;
   private lastKey = "";
+  private promptOpen = false;
 
   private app: App;
   constructor(app: App) {
@@ -144,6 +146,14 @@ export class InspectPanel {
     }
     out.push(el("h3", { text: "Recent memory" }));
     out.push(el("ul", {}, ...[...v.recent].reverse().map((m) => el("li", { text: `${tickTime(m.tick)} ${m.text}` }))));
+    const brain = this.app.scheduler.brain;
+    const ex = brain instanceof LlamaBrain ? brain.lastExchange.get(v.name) : undefined;
+    if (ex) {
+      const d = el("details", {}, el("summary", { text: "Last prompt and reply" }), el("pre", { text: `${ex.prompt}\n\n→ ${ex.reply}` }));
+      d.open = this.promptOpen;
+      d.addEventListener("toggle", () => (this.promptOpen = d.open));
+      out.push(d);
+    }
     return out;
   }
 

@@ -115,6 +115,6 @@ export const BUILDINGS: Record<BuildingType, BuildingSpec> = {
   farm: { w: 3, h: 3, cost: { wood: 8, stone: 4 }, work: 60 },
   well: { w: 1, h: 1, cost: { stone: 10 }, work: 60 },
   palisade: { w: 1, h: 1, cost: { wood: 4 }, work: 15 },
-  shrine: { w: 2, h: 2, cost: {}, work: 0 },
+  shrine: { w: 2, h: 2, cost: { stone: 10, wood: 5 }, work: 90 },
   temple: { w: 3, h: 3, cost: { stone: 30, wood: 20 }, work: 360 },
 };

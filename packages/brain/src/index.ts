@@ -1,5 +1,6 @@
 import type { Decision } from "@avg/shared";
 import {
+  observe,
   applyDecision,
   scriptedDecide,
   takeObservation,
@@ -149,4 +150,13 @@ export class Scheduler {
       errors: this.errors,
     };
   }
+}
+
+export * from "./schema.ts";
+export * from "./prompt.ts";
+export * from "./llama.ts";
+
+/** Observation without consuming the villager's triggers (for previews and debugging). */
+export function takeObservationPreview(w: World, v: Villager): Observation {
+  return observe(w, v);
 }

@@ -6,6 +6,9 @@ import {
   applyDecision,
   bless,
   godSpeak,
+  create,
+  featureAt,
+  amountAt,
   loadWorld,
   saveWorld,
   dayNumber,
@@ -231,5 +234,36 @@ describe("save and load", () => {
     runIdle(copy, 300);
     expect(copy.villagers.map((v) => v.pos)).toEqual(w.villagers.map((v) => v.pos));
     expect(copy.rng.next()).toBe(w.rng.next());
+  });
+});
+
+describe("god creation", () => {
+  it("makes trees, bushes and rocks on empty land only, and witnesses notice", () => {
+    const w = generateWorld(12);
+    const v = first(w);
+    const t = tileOf(v.pos);
+    const spot = findSpot(w, "palisade", { x: t.x + 2, y: t.y }, 5)!;
+    expect(create(w, spot.x, spot.y, "bush")).toBe(true);
+    expect(featureAt(w, spot.x, spot.y)).toBe("bush");
+    expect(amountAt(w, spot.x, spot.y)).toBeGreaterThan(0);
+    expect(create(w, spot.x, spot.y, "tree")).toBe(false); // occupied
+    expect(create(w, t.x, t.y, "rock")).toBe(false); // someone is standing there
+    expect(v.recent.at(-1)?.text).toMatch(/berry bush/);
+    const shrine = [...w.buildings.values()].find((b) => b.type === "shrine")!;
+    expect(create(w, shrine.pos.x, shrine.pos.y, "tree")).toBe(false);
+  });
+});
+
+describe("new stores and shrines", () => {
+  it("villagers can plan log piles, granaries and extra shrines", () => {
+    const w = generateWorld(13);
+    const v = first(w);
+    for (const b of ["log_pile", "granary", "shrine"] as const) {
+      expect(act(w, v, { type: "place_blueprint", building: b, target: "dir:S:6" })).toBeNull();
+      run(w, 2);
+    }
+    const planned = [...w.buildings.values()].filter((b) => !b.complete).map((b) => b.type).sort();
+    expect(planned).toEqual(["granary", "log_pile", "shrine"]);
+    expect([...w.buildings.values()].find((b) => b.type === "shrine" && !b.complete)!.needs).toEqual({ stone: 10, wood: 5 });
   });
 });

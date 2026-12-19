@@ -1,8 +1,13 @@
 import "./style.css";
-import { ScriptedBrain, Scheduler } from "@avg/brain";
+import { ScriptedBrain, Scheduler, inventVillagers } from "@avg/brain";
+import { connect, loadSettings } from "./brainSettings.ts";
+import { SettingsPanel } from "./ui/settings.ts";
 import {
+  CREATIONS,
   TICK_HZ,
   bless,
+  create,
+  type Creation,
   buildingAtTile,
   generateWorld,
   inBounds,
@@ -41,8 +46,11 @@ const app: App = {
   cam,
   selection: null,
   tool: "inspect",
-  paused: false,
+  // Held until the brain is connected, so scripted minds don't act in the meantime.
+  paused: true,
   follow: false,
+  brainStatus: "Starting…",
+  brainOk: true,
   select(s: Selection) {
     app.selection = s;
     app.follow = false;
@@ -65,6 +73,7 @@ const app: App = {
     app.scheduler.reset();
     renderer.setWorld(w);
     log.reset();
+    roster.reset();
     lastSpeechSeq = -1;
     app.select(null);
     app.centerOn(w.center.x, w.center.y);
@@ -72,6 +81,7 @@ const app: App = {
     app.setPaused(false);
     void storeWorld(w);
     history.replaceState(null, "", location.pathname);
+    void nameVillagers();
   },
   centerOn(x: number, y: number) {
     cam.x = x;
@@ -100,14 +110,56 @@ const help = el(
   { class: "panel", attrs: { id: "help" } },
   el("div", { text: "Drag to pan · scroll to zoom · click to inspect" }),
   el("div", { text: "Space: pause · Esc: close · F: follow selected" }),
-  el("div", { text: "1–5: tools · click a forecast day to change the weather" }),
+  el("div", { text: "1–8: tools · creation tools paint when you drag · arrows/WASD pan" }),
+  el("div", { text: "Click a forecast day to change the weather" }),
 );
 const helpBtn = el("button", { text: "?", title: "Help", on: { click: () => help.classList.toggle("open") } });
-status.root.append(helpBtn);
+const settings = new SettingsPanel(applyBrain);
+const settingsBtn = el("button", { text: "⚙", title: "Villager minds (model settings)", on: { click: () => settings.toggle() } });
+const naming = el("div", { class: "panel", attrs: { id: "naming" } }, el("div", { text: "The villagers are waking up and remembering who they are…" }));
+status.root.append(settingsBtn, helpBtn);
 document.body.append(
   status.root, metrics.root, forecast.root, forecast.menu, toolbar.root, inspect.root,
-  log.root, roster.root, pausedBadge, banner, help,
+  log.root, roster.root, pausedBadge, banner, help, settings.root, naming,
 );
+
+/** Connect to the brain chosen in settings; returns a status line. */
+async function applyBrain(): Promise<string> {
+  const conn = await connect(loadSettings());
+  app.scheduler.brain = conn.brain;
+  app.brainStatus = conn.status;
+  app.brainOk = conn.ok;
+  app.llamaUrl = conn.llama?.url;
+  settings.setStatus(conn.status);
+  metrics.update();
+  if (!conn.ok) settings.toggle(true);
+  await nameVillagers();
+  return conn.status;
+}
+
+/** Let the model invent names and personalities for a fresh village's founders. */
+async function nameVillagers() {
+  const w = app.world;
+  if (!app.llamaUrl || w.named || w.tick > TICK_HZ * 5) return;
+  const wasPaused = app.paused;
+  app.setPaused(true);
+  naming.classList.add("open");
+  try {
+    const ids = await inventVillagers(app.llamaUrl, w.villagers.map((v) => v.preference));
+    if (app.world !== w) return;
+    w.villagers.forEach((v, i) => {
+      v.name = ids[i]!.name;
+      v.personality = ids[i]!.personality;
+    });
+    w.named = true;
+    roster.update();
+  } catch (e) {
+    console.warn("Could not invent villagers; keeping the default names.", e);
+  } finally {
+    naming.classList.remove("open");
+    if (app.world === w) app.setPaused(wasPaused);
+  }
+}
 toolbar.update();
 
 // ---------- Input ----------
@@ -132,8 +184,12 @@ canvas.addEventListener("pointermove", (e) => {
   if (!down.moved && Math.hypot(dx, dy) < 4) return;
   down.moved = true;
   app.follow = false;
-  cam.x -= dx / cam.zoom;
-  cam.y -= dy / cam.zoom;
+  if (isCreation(app.tool)) {
+    paint(renderer.screenToWorld(cam, e.clientX, e.clientY), app.tool);
+  } else {
+    cam.x -= dx / cam.zoom;
+    cam.y -= dy / cam.zoom;
+  }
   down.x = e.clientX;
   down.y = e.clientY;
 });
@@ -163,10 +219,27 @@ addEventListener("keydown", (e) => {
     if (app.tool !== "inspect") app.setTool("inspect");
     else app.select(null);
     forecast.close();
+  } else if (PAN_KEYS[e.key]) {
+    e.preventDefault();
+    const [dx, dy] = PAN_KEYS[e.key]!;
+    app.follow = false;
+    cam.x += (dx * 120) / cam.zoom;
+    cam.y += (dy * 120) / cam.zoom;
   } else if (e.key === "f" || e.key === "F") {
     app.follow = app.selection?.kind === "villager" ? !app.follow : false;
   }
 });
+
+const PAN_KEYS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
+  a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1],
+};
+
+const isCreation = (t: Tool): t is Creation => (CREATIONS as readonly string[]).includes(t);
+
+function paint(p: Vec, kind: Creation) {
+  if (create(app.world, Math.floor(p.x), Math.floor(p.y), kind)) renderer.updateTerrain();
+}
 
 function pickVillager(p: Vec) {
   let best: (typeof app.world.villagers)[number] | undefined;
@@ -184,6 +257,7 @@ function pickVillager(p: Vec) {
 
 function click(p: Vec) {
   const w = app.world;
+  if (isCreation(app.tool)) return paint(p, app.tool);
   const v = pickVillager(p);
   if (app.tool !== "inspect") {
     if (v && v.alive) {
@@ -269,6 +343,7 @@ document.addEventListener("visibilitychange", () => {
 
 status.update();
 forecast.update();
+void applyBrain().then(() => app.setPaused(false));
 metrics.update();
 roster.update();
 log.update();

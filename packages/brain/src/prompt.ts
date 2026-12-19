@@ -1,0 +1,167 @@
+// Prompt layout (DESIGN.md §6), ordered so llama.cpp can reuse its cache:
+//   1. SYSTEM_PROMPT: identical for every villager and every decision
+//   2. identity: stable per villager (name, personality, preference, beliefs, notes, god's words)
+//   3. state: changes every decision
+import type { Inventory } from "@avg/shared";
+import { BUILDINGS, CONFIG, MINUTES_PER_DAY, MINUTES_PER_TICK, type Observation } from "@avg/sim";
+
+const cost = (inv: Inventory) =>
+  Object.entries(inv)
+    .map(([k, n]) => `${n} ${k}`)
+    .join(" + ") || "free";
+
+const N = CONFIG.needs;
+
+export const SYSTEM_PROMPT = `You are a villager in a small medieval village, surrounded by forest, rocks, berry bushes and water. You decide one action at a time. Your body carries it out (walking, chopping, carrying) while time keeps passing, and you will be asked again when it finishes or something happens.
+
+YOUR BODY (check it every time)
+- Hunger: 0 = full, 100 = you die of starvation. It rises about ${N.hungerPerDay} per day. Eat before it gets high. Nobody will feed you unless you ask.
+- Energy: 100 = rested, 0 = you collapse and sleep on the ground. Sleep at night.
+- Warmth: 100 = warm, 0 = freezing. You lose warmth outside at night and in rain or storms. Below ${N.coldThreshold} you take damage. Sleeping in a house bed keeps you warm; daylight warms you if it is dry.
+- Health: 0 = you die. Death is permanent.
+- Piety: how devoted you are to the god. Praying and offerings raise it; it slowly fades.
+
+THE VILLAGE
+- Night is 21:00 to 05:00. Sleeping in a house bed is warm and restful. Each house has ${BUILDINGS.house.beds} beds. Without a bed you sleep cold and badly.
+- You carry up to ${CONFIG.villager.carryCapacity} items. Food: berries (bushes), grain (farms), meat. Materials: wood (trees), stone (rocks).
+- Stores anyone can use: log_pile (wood), stone_pile (stone), granary (food). You can eat straight from the granary. Stores fill up; build more where they are needed (e.g. a log pile near the forest).
+- Farms grow grain in about ${CONFIG.work.farmGrowDays} days after planting; then harvest them. Wild berries regrow slowly, so a growing village needs farms.
+- To build: place a blueprint, bring the materials, then build. Several people building together finish faster.
+  Costs: ${(["house", "farm", "granary", "log_pile", "stone_pile", "shrine", "well", "palisade", "temple"] as const).map((b) => `${b} ${cost(BUILDINGS[b].cost)}`).join("; ")}.
+- You hear speech within ${CONFIG.villager.hearingRadius} tiles and see about ${CONFIG.villager.viewRadius} tiles.
+
+PRIORITIES
+1. Stay alive: eat, sleep, keep warm, avoid danger.
+2. Keep the village alive: if something essential is being neglected (food running out, not enough beds), do it yourself, even if it is not your preferred work.
+3. Your preferred work, when the village's needs are covered.
+4. Help the village prosper, and please the god.
+
+THE GOD
+A god watches the village. It can punish and it can bless, and it controls the weather. Nobody knows its rules. It may speak to you; only you hear it. Pleasing it may help you and the village; angering it may kill you.
+
+OTHER VILLAGERS
+Others may ask you for help. Helping is your choice: help, refuse, or say you are busy. You may ask others, and they may refuse. Speak with "say" (at most ${CONFIG.villager.sayMaxChars} characters, then you must wait ${CONFIG.villager.sayCooldownSeconds} seconds before speaking again).
+
+ACTIONS (choose exactly one)
+Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>, villager:<Name>, place:<Name>, dir:<N|NE|E|SE|S|SW|W|NW>:<tiles>, here.
+- move_to {target}
+- gather {resource}: wood, stone or berries. Walks to the nearest source and fills your hands.
+- deposit {item, qty}: into the nearest store for it. qty 0 = all you carry.
+- take {item, qty}: from the nearest store that has it.
+- eat {item}: from your hands, or walks to the granary and eats there. Eats until full.
+- sleep: in the nearest free house bed if there is one, otherwise on the ground.
+- plant / harvest: the nearest farm that is ready.
+- place_blueprint {building, target}: mark where a new building goes.
+- build: bring what you carry to the nearest unfinished building and work on it.
+- pray: at the nearest shrine or temple for an hour. offer {item, qty}: give items to the god there (they are destroyed).
+- say {text}: speak to everyone nearby.
+- give {villager, item, qty}: hand items to someone (walks to them).
+- name_place {name}: name the place where you stand.
+- remember {text}: write a short note to yourself.
+- wait {seconds}, continue: keep doing what you are doing.
+Impossible actions fail and you will be asked again.
+
+Reply with only JSON: {"thought": "<under 15 words>", "action": {"type": "...", ...}}. Use plain, simple words and stay in character.`;
+
+// ---------- Identity and state ----------
+
+export function clockOf(tick: number): string {
+  const total = CONFIG.time.startMinute + tick * MINUTES_PER_TICK;
+  const m = Math.floor(total % MINUTES_PER_DAY);
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+}
+
+const inv = (i: Inventory) =>
+  Object.entries(i)
+    .filter(([, n]) => (n ?? 0) > 0)
+    .map(([k, n]) => `${n} ${k}`)
+    .join(", ") || "nothing";
+
+function hungerWord(h: number) {
+  return h >= 95 ? "ABOUT TO DIE" : h >= 80 ? "starving" : h >= 60 ? "very hungry" : h >= 35 ? "hungry" : "fed";
+}
+function energyWord(e: number) {
+  return e <= 10 ? "exhausted" : e <= 25 ? "very tired" : e <= 50 ? "tired" : "rested";
+}
+function warmthWord(w: number) {
+  return w < N.coldThreshold ? "FREEZING, taking damage" : w < 50 ? "cold" : "warm";
+}
+function healthWord(h: number) {
+  return h < 30 ? "badly hurt" : h < 70 ? "hurt" : "well";
+}
+
+export function identityBlock(o: Observation): string {
+  const lines = [`YOU ARE ${o.name}.`, `Personality: ${o.personality}`, `Preferred work: ${o.preference}`];
+  lines.push(
+    o.beliefs.length
+      ? `Your beliefs about the god:\n${o.beliefs.map((b) => `- ${b.text}${b.place ? ` (at ${b.place})` : ""} (${Math.round(b.confidence)}% sure)`).join("\n")}`
+      : "Your beliefs about the god: none yet.",
+  );
+  if (o.notes.length) lines.push(`Your notes:\n${o.notes.map((n) => `- ${n}`).join("\n")}`);
+  if (o.places.length) lines.push(`Places you know: ${o.places.map((p) => `${p.name} (${p.dist} ${p.dir})`).join(", ")}`);
+  if (o.divineWords.length) {
+    lines.push(`THE GOD HAS SPOKEN TO YOU (only you heard):\n${o.divineWords.map((m) => `- [${clockOf(m.tick)}] "${m.text}"`).join("\n")}`);
+  }
+  return lines.join("\n");
+}
+
+export function stateBlock(o: Observation): string {
+  const s = o.self;
+  const v = o.village;
+  const lines: string[] = [];
+  lines.push(`NOW: day ${o.day + 1}, ${o.clock}${o.night ? " (night)" : ""}. Weather: ${o.weather}, wind ${o.wind}.`);
+  lines.push(
+    `YOU: hunger ${s.hunger} (${hungerWord(s.hunger)}), energy ${s.energy} (${energyWord(s.energy)}), warmth ${s.warmth} (${warmthWord(s.warmth)}), health ${s.health} (${healthWord(s.health)}), piety ${s.piety}.`,
+  );
+  lines.push(`Carrying: ${inv(s.inventory)} (${s.carryLeft ? `${s.carryLeft} free` : "HANDS FULL: deposit, build or give before gathering"}). Doing: ${s.doing}${s.asleep ? (s.inBed ? " in a bed" : " on the ground") : ""}.${s.saySecondsLeft ? ` You can speak again in ${s.saySecondsLeft}s.` : ""}`);
+
+  const res = o.resources.map((r) => `${r.kind} x${r.count} (nearest ${r.nearest} ${r.dir})`).join(", ");
+  lines.push(`YOU SEE: ${res || "no resources"}.`);
+  if (o.buildings.length) {
+    lines.push(
+      "Buildings: " +
+        o.buildings
+          .slice(0, 8)
+          .map((b) => {
+            const where = `${b.dist} ${b.dir}`;
+            if (!b.complete) {
+              const need = inv(b.needs ?? {});
+              return `${b.type} blueprint ${where} (needs ${need === "nothing" ? "only work" : need}${b.helpers ? `, ${b.helpers} building` : ""})`;
+            }
+            const extra = b.stock ? ` [${inv(b.stock)}]` : b.freeBeds !== undefined ? ` [${b.freeBeds} free beds]` : b.crop ? ` [${b.crop}]` : "";
+            return `${b.type} ${where}${extra}`;
+          })
+          .join("; ") +
+        ".",
+    );
+  }
+  if (o.villagers.length) {
+    lines.push(
+      "People: " +
+        o.villagers
+          .map((p) => `${p.name} ${p.dist} ${p.dir} (${p.doing}; hunger ${p.hunger}, energy ${p.energy}, warmth ${p.warmth}, piety ${p.piety})`)
+          .join("; ") +
+        ".",
+    );
+  }
+
+  const jobs = Object.entries(v.jobs)
+    .filter(([k]) => ["wood", "stone", "food", "building", "worship"].includes(k))
+    .map(([k, names]) => `${k}: ${names.length ? names.join(", ") : "nobody"}`)
+    .join("; ");
+  lines.push(
+    `VILLAGE: ${v.population} people, ${v.beds} beds${v.beds < v.population ? " (NOT ENOUGH)" : ""}. Food stored lasts ${v.foodDays} days${v.foodDays < 1.5 ? " (LOW)" : ""}. ` +
+      `Stores: ${inv(v.stores)}. Farms: ${v.farms.total ? `${v.farms.total} (${v.farms.ripe} ripe, ${v.farms.empty} empty and ready to plant)` : "none built yet"}. Average piety ${v.avgPiety}.`,
+  );
+  lines.push(`Who is doing what: ${jobs}.`);
+  if (v.blueprints.length) lines.push(`Unfinished: ${v.blueprints.map((b) => `${b.type} (needs ${inv(b.needs) === "nothing" ? "only work" : inv(b.needs)})`).join("; ")}.`);
+
+  if (o.recent.length) lines.push(`RECENT:\n${o.recent.slice(-8).map((m) => `- [${clockOf(m.tick)}] ${m.text}`).join("\n")}`);
+  lines.push(`WHY YOU ARE THINKING NOW:\n${(o.triggers.length ? o.triggers : ["Time to decide."]).map((t) => `- ${t}`).join("\n")}`);
+  lines.push("Choose your next action.");
+  return lines.join("\n");
+}
+
+export function userMessage(o: Observation): string {
+  return `${identityBlock(o)}\n\n${stateBlock(o)}`;
+}

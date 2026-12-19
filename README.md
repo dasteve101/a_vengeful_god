@@ -14,7 +14,7 @@ served by [llama.cpp](https://github.com/ggml-org/llama.cpp) running on your own
 - [x] Model benchmark (llama.cpp, Vulkan)
 - [x] Simulation core (world, needs, actions, pathfinding, weather forecast, blessings)
 - [x] Browser client (map, inspect, god speech, blessings, editable forecast, bubbles, saving)
-- [ ] Model-driven villagers
+- [x] Model-driven villagers (llama-server, model-invented founders)
 - [ ] Speech and cooperation
 - [ ] Fire, animals, hazards
 - [ ] God powers, reflection, beliefs
@@ -35,12 +35,23 @@ node packages/sim/src/headless.ts 6 42     # run 6 days with scripted villagers,
 URL options: `?seed=N` starts a fresh world from a seed, `?new` forces a new random world,
 `?speed=N` runs the world N times faster (for testing). Otherwise the saved village is resumed.
 
-### Local model server
+### Villager minds (local model server)
 
-Models and llama.cpp binaries aren't in the repo. Download a prebuilt llama.cpp release into
-`vendor/llama.cpp/current/` and GGUF models into `models/`, then:
+The villagers think with a model served by llama.cpp on your machine. Models and llama.cpp
+binaries aren't in the repo: download a prebuilt llama.cpp release (Vulkan build works on AMD)
+into `vendor/llama.cpp/current/` and a GGUF model into `models/`, then start the server:
 
 ```sh
-tools/bench/run-server.sh Qwen3-4B-Instruct-2507-Q4_K_M.gguf 8
-node tools/bench/src/bench.ts --label qwen3-4b
+tools/bench/run-server.sh Qwen3-4B-Instruct-2507-Q4_K_M.gguf 8 4096   # model, slots, context per slot
+```
+
+Open the game (locally or on GitHub Pages). It connects to `http://127.0.0.1:8080`
+automatically; change this with the ⚙ button. Without a server the villagers fall back to
+simple scripted behaviour. The browser may ask permission to access local network devices.
+
+Other tools:
+
+```sh
+node packages/brain/src/live.ts 60      # run the village for 60 s in the terminal, printing decisions
+node tools/bench/src/bench.ts --label x # benchmark a model on sample villager prompts
 ```

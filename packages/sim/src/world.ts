@@ -108,6 +108,8 @@ export interface World {
   center: Vec;
   nextId: number;
   eventSeq: number;
+  /** True once the founders' names and personalities have been invented by the model. */
+  named?: boolean;
 }
 
 // ---------- Grid helpers ----------

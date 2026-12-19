@@ -1,4 +1,5 @@
 import { CONFIG, gameMinutesToTicks, MINUTES_PER_DAY } from "./config.ts";
+import { buildingAtTile, featureAt, inBounds, setFeature, terrainAt } from "./world.ts";
 import { dist, livingVillagers, logEvent, minuteOfDay, remember, trigger, type Villager, type World } from "./world.ts";
 
 /** Personal blessings: together they can keep a villager alive with no help from the village. */
@@ -64,5 +65,41 @@ export function godSpeak(w: World, v: Villager, text: string): boolean {
   remember(w, v, "The god spoke to you.");
   trigger(v, `The god spoke to you: "${t}"`);
   logEvent(w, "god", `The god spoke to ${v.name}: "${t}"`, { villagerId: v.id, pos: { ...v.pos } });
+  return true;
+}
+
+/** Things the god can make appear on an empty tile. */
+export const CREATIONS = ["tree", "bush", "rock"] as const;
+export type Creation = (typeof CREATIONS)[number];
+
+const CREATION_AMOUNT: Record<Creation, number> = {
+  tree: CONFIG.nodes.treeWood,
+  bush: CONFIG.nodes.bushBerries,
+  rock: CONFIG.nodes.rockStone,
+};
+const CREATION_SEEN: Record<Creation, string> = {
+  tree: "A tree suddenly grew out of the ground",
+  bush: "A berry bush suddenly sprang up, heavy with berries",
+  rock: "A boulder suddenly rose out of the earth",
+};
+
+/**
+ * The god makes a tree, berry bush or rock appear on an empty land tile. Villagers who
+ * see it remember it (without being interrupted, so painting many tiles isn't disruptive).
+ */
+export function create(w: World, x: number, y: number, kind: Creation): boolean {
+  if (!inBounds(w, x, y)) return false;
+  if (terrainAt(w, x, y) === "water" || featureAt(w, x, y) !== "none" || buildingAtTile(w, x, y)) return false;
+  // Trees and rocks block movement, so don't trap anyone inside one.
+  if (kind !== "bush" && w.villagers.some((v) => v.alive && Math.floor(v.pos.x) === x && Math.floor(v.pos.y) === y)) return false;
+  setFeature(w, x, y, kind, CREATION_AMOUNT[kind]);
+  for (const o of livingVillagers(w)) {
+    if (o.asleep || dist(o.pos, { x: x + 0.5, y: y + 0.5 }) > CONFIG.villager.viewRadius) continue;
+    const last = o.recent[o.recent.length - 1];
+    const text = `${CREATION_SEEN[kind]} nearby.`;
+    // Collapse repeats from painting into one memory.
+    if (last?.text === text && w.tick - last.tick < 50) continue;
+    remember(w, o, text);
+  }
   return true;
 }

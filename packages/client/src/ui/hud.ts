@@ -1,5 +1,5 @@
 import { WEATHER_KINDS, WIND_DIRS, type WeatherKind, type WindDir } from "@avg/shared";
-import { PERSONAL_BLESSINGS, clock, dayNumber, editForecast, villageSummary } from "@avg/sim";
+import { CREATIONS, PERSONAL_BLESSINGS, clock, dayNumber, editForecast, villageSummary } from "@avg/sim";
 import type { App, Tool } from "../app.ts";
 import { el, fmt } from "./dom.ts";
 
@@ -10,6 +10,9 @@ const TOOL_INFO: Record<Tool, { icon: string; label: string; key: string }> = {
   warmth: { icon: "🔥", label: "Warmth", key: "3" },
   rest: { icon: "💤", label: "Rest", key: "4" },
   heal: { icon: "✚", label: "Heal", key: "5" },
+  tree: { icon: "🌳", label: "Tree", key: "6" },
+  bush: { icon: "🫐", label: "Berries", key: "7" },
+  rock: { icon: "🪨", label: "Rock", key: "8" },
 };
 
 export class StatusBar {
@@ -56,7 +59,7 @@ export class MetricsPanel {
     const m = this.app.scheduler.metrics();
     const row = (k: string, v: string) => el("div", { class: "row" }, el("span", { text: k }), el("span", { text: v }));
     this.root.replaceChildren(
-      el("div", { class: "brain", text: `Brain: ${m.brain}` }),
+      el("div", { class: `brain${this.app.brainOk ? "" : " bad"}`, text: `Brain: ${m.brain}`, title: this.app.brainStatus }),
       el("div", { class: "row" }, el("span", { text: "tokens/s" }), el("span", { class: "big", text: fmt(m.genTps) })),
       row("prompt tok/s", fmt(m.promptTps)),
       row("decisions/s", fmt(m.decisionsPerSec, 1)),
@@ -153,16 +156,22 @@ export class Toolbar {
   private app: App;
   constructor(app: App) {
     this.app = app;
-    const tools: Tool[] = ["inspect", ...PERSONAL_BLESSINGS];
+    const tools: Tool[] = ["inspect", ...PERSONAL_BLESSINGS, ...CREATIONS];
     for (const t of tools) {
       const info = TOOL_INFO[t];
       const b = el("button", {
         text: `${info.icon} ${info.label}`,
-        title: t === "inspect" ? `Click things to inspect them (${info.key})` : `Blessing: click a villager to ${t} them (${info.key})`,
+        title:
+          t === "inspect"
+            ? `Click things to inspect them (${info.key})`
+            : (CREATIONS as readonly string[]).includes(t)
+              ? `Create: click or drag on empty land to make ${t === "bush" ? "berry bushes" : `${t}s`} appear (${info.key})`
+              : `Blessing: click a villager to ${t} them (${info.key})`,
         on: { click: () => app.setTool(app.tool === t ? "inspect" : t) },
       });
       this.buttons.set(t, b);
       if (t === "nourish") this.root.append(el("span", { class: "group", text: "Bless:" }));
+      if (t === "tree") this.root.append(el("span", { class: "group", text: "Create:" }));
       this.root.append(b);
     }
     this.root.append(el("span", { class: "group", text: "Smite: coming soon" }));

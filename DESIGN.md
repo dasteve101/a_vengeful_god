@@ -67,7 +67,8 @@ Game time stops only when the game is paused (manual pause, or the shrine ritual
 | Farm plot | Grows grain. Wild berries regrow too slowly to feed a growing village, so farms are essential | 8 wood, 4 stone |
 | Well | Water near the village | 10 stone |
 | Palisade segment | Blocks animals | 4 wood |
-| Shrine (exists) / Temple (upgrade) | Prayer and offerings; temple gives more piety | Temple: 30 stone, 20 wood |
+| Shrine | Prayer, offerings and the morning ritual. One exists at the start; villagers can build more | 10 stone, 5 wood |
+| Temple | Prayer and offerings; gives more piety than a shrine | 30 stone, 20 wood |
 
 Construction works like this: place a blueprint, deliver materials, then do build work.
 Several villagers can contribute materials and work at the same time; each builder adds
@@ -267,6 +268,15 @@ boar or other animal is seen as the god protecting the village, not punishing it
 Villagers who see it (especially anyone the animal was attacking) reflect on it as a blessing.
 Collateral damage still counts: a villager caught in the blast experiences a punishment.
 
+### Creation
+The god can make a **tree**, **berry bush** or **rock** appear on any empty land tile
+(click, or drag to paint several). Villagers who see it happen remember it.
+
+### Smiting buildings and supplies
+Lightning, fire and meteors also hit what they land on: they damage or destroy houses,
+farms and blueprints, and burn or scatter the contents of the log pile, stone pile and
+granary. (Built with the other smite powers in step 7.)
+
 ### Speaking to villagers
 Click a villager, type a message and press **Send**. Only that villager hears it, as the
 voice of the god. Up to 200 characters; the last 5 messages are kept in a separate
@@ -301,8 +311,9 @@ The same flow runs after a **denied** ritual (section 8) and after a failed ritu
 ## 8. The shrine ritual (creating new villagers)
 
 1. **Window:** 05:00–09:00 in-game each morning (about 20 s real time).
-2. Villagers must choose `attend_ritual`. If **2 or more** are at the shrine within the
-   window, the **first two to arrive** become the founders. One ritual per day at most.
+2. Villagers must choose `attend_ritual`. If **2 or more** are at the same shrine (any
+   shrine counts) within the window, the **first two to arrive there** become the founders.
+   One ritual per day at most.
 3. **The game pauses** and a full-screen modal opens:
    *"Aldric and Maren wish to bring a new soul into the village."*
    - **Left side:** the ritual chat, streaming live, each founder's text in their colour.
