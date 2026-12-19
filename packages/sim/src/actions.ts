@@ -674,7 +674,21 @@ function work(w: World, v: Villager, t: Task, minutes: number): Step {
     case "hunt": {
       const an = animalById(w, t.animalId);
       if (!an) return { done: `The ${a.animal} is gone.` };
-      if (dist(an.pos, v.pos) > 1.6) {
+      const d = dist(an.pos, v.pos);
+      if (d > 1.6) {
+        // Close: step straight at it (paths only reach the next tile, which can still be 2 tiles off).
+        if (d < 3.5) {
+          const step = Math.min(CONFIG.villager.speed * minutes, d - 1.2);
+          const nx = v.pos.x + ((an.pos.x - v.pos.x) / d) * step, ny = v.pos.y + ((an.pos.y - v.pos.y) / d) * step;
+          if (passable(w, Math.floor(nx), Math.floor(ny))) {
+            v.pos.x = nx;
+            v.pos.y = ny;
+            if (w.tick - t.startedTick > HUNT_GIVE_UP_TICKS) return { done: `You gave up chasing the ${an.kind}.` };
+            return "running";
+          }
+          const r = routeToPoint(w, v, tileOf(an.pos), 1);
+          if (!r || r.path.length === 0) return { fail: `the ${an.kind} is out of reach (among rocks or trees).` };
+        }
         t.phase = "walk";
         t.repathTick = -1e9;
         return "running";

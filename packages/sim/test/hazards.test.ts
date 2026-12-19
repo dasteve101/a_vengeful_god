@@ -65,6 +65,19 @@ describe("animals", () => {
     expect(invCount(v.inventory, "meat")).toBe(CONFIG.animals.meat.deer);
   });
 
+  it("a hunter next to the animal's tile but 2 tiles from it closes in and kills it", () => {
+    const w = quiet(33);
+    const v = solo(w);
+    const p = free(w, tileOf(v.pos));
+    v.pos = { x: p.x + 0.5, y: p.y + 0.5 };
+    // Put the rabbit in the far corner of a diagonal neighbouring tile, if open.
+    const q = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dy]) => ({ x: p.x + dx!, y: p.y + dy!, dx: dx!, dy: dy! })).find((c) => passable(w, c.x, c.y))!;
+    w.animals.push({ id: 998, kind: "rabbit", pos: { x: q.x + 0.5 + q.dx * 0.45, y: q.y + 0.5 + q.dy * 0.45 }, health: 8, state: "wander", repathTick: 0 });
+    expect(act(w, v, { type: "hunt", animal: "rabbit" })).toBeNull();
+    runWith(w, 100, [v], () => !w.animals.some((a) => a.id === 998));
+    expect(w.animals.some((a) => a.id === 998)).toBe(false);
+  });
+
   it("wolves go for a lone villager outside at night but not one asleep in a house", () => {
     const w = quiet(32);
     const [out, inside] = w.villagers;
