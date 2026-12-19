@@ -79,6 +79,8 @@ their own work, so two builders finish twice as fast. Blueprints show how many a
 - **Rain:** puts out fires, waters crops, slows movement slightly.
 - **Storms:** heavy rain, wind, random natural lightning strikes.
 - **Drought:** crops wither, fire spreads faster.
+- **Sleep check:** every 2 hours asleep, a villager stirs and is asked whether to keep
+  sleeping (continue) or get up; skipped while too exhausted to rise.
 - **Blizzard:** rare. Freezes anyone outside fast, day or night (about 3 hours from warm at
   night); crops stop growing. Only a house keeps you warm: villagers can `shelter` (go inside
   the nearest house and stay until the cold passes, no bed needed) or sleep in a bed, which they

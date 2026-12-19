@@ -52,6 +52,18 @@ export function stepWorld(w: World) {
     } else if (nightHour && !v.asleep && v.task?.action.type !== "sleep") {
       trigger(v, `It is ${clock(w)} at night and you are still up (energy ${Math.round(v.energy)}, warmth ${Math.round(v.warmth)}). Go to sleep in a house bed.`);
     }
+    // Every couple of hours asleep, they stir and decide whether to sleep on (unless too exhausted to rise).
+    if (v.asleep && v.task?.action.type === "sleep" && v.energy >= 15) {
+      const slept = (w.tick - v.task.startedTick) * m;
+      const every = CONFIG.needs.sleepCheckMinutes;
+      if (slept >= every && Math.floor(slept / every) !== Math.floor((slept - m) / every)) {
+        const hours = Math.round(slept / 60);
+        trigger(
+          v,
+          `You stir after ${hours} hours of sleep${v.bedId === undefined ? " on the ground" : ""} (energy ${Math.round(v.energy)}, warmth ${Math.round(v.warmth)}, hunger ${Math.round(v.hunger)}; it is ${clock(w)}${isNight(w) ? ", night" : ""}, ${w.weather.current}). Keep sleeping (continue), or get up and do something?`,
+        );
+      }
+    }
     if (nightfall && !v.asleep) trigger(v, `Night has fallen (21:00). It gets cold outside${w.weather.current === "storm" || w.weather.current === "rain" || w.weather.current === "blizzard" ? `, and in this ${w.weather.current} dangerously so` : ""}; wolves may come.`);
     updateNeeds(w, v, m);
     if (!v.alive) continue;

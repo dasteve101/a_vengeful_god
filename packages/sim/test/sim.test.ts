@@ -371,3 +371,24 @@ describe("arriving with no steps to walk", () => {
     expect(v.bedId).toBe(house.id);
   });
 });
+
+describe("sleep check", () => {
+  it("sleepers stir every 2 hours and may sleep on", () => {
+    const w = generateWorld(8);
+    w.animals = [];
+    const v = w.villagers[0]!;
+    for (const o of w.villagers.slice(1)) o.alive = false;
+    v.energy = 30;
+    v.hunger = 0;
+    applyDecision(w, v, { thought: "", action: { type: "sleep" } });
+    for (let i = 0; i < 200 && !v.asleep; i++) stepWorld(w);
+    expect(v.asleep).toBe(true);
+    v.triggers = [];
+    v.wantsDecision = false;
+    for (let i = 0; i < (2 * 60) / 1.2 + 5; i++) stepWorld(w);
+    expect(v.triggers.some((t) => /You stir after 2 hours/.test(t))).toBe(true);
+    applyDecision(w, v, { thought: "", action: { type: "continue" } });
+    stepWorld(w);
+    expect(v.asleep).toBe(true);
+  });
+});

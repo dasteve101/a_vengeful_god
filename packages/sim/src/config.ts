@@ -47,6 +47,8 @@ export const CONFIG = {
     /** Energy gained per sleeping minute in a bed (full in ~8h) / outside. */
     sleepBedPerMinute: 100 / (8 * 60),
     sleepOutsidePerMinute: 100 / (16 * 60),
+    /** Sleepers stir this often and choose whether to keep sleeping. */
+    sleepCheckMinutes: 120,
     healthRegenPerDay: 15,
     /** Resting in a house bed restores energy this many times faster than outside. */
     bedRecoveryMultiplier: 2,

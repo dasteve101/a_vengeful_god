@@ -66,7 +66,7 @@ Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>,
 - hunt {animal}: chase and attack the nearest deer, rabbit, boar or wolf. Also how you fight back.
 - flee: run away from the nearest danger (animals, fire).
 - douse: fetch water and throw it on the nearest fire, again and again until it is out.
-- wait {seconds}, continue: keep doing what you are doing.
+- wait {seconds}, continue: keep doing what you are doing (if you are asleep: keep sleeping).
 Impossible actions fail and you will be asked again.
 
 Reply with only JSON: {"thought": "<under 15 words>", "say": "<words spoken aloud, or empty>", "action": {"type": "...", ...}}.
