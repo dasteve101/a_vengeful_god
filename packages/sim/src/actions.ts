@@ -29,6 +29,7 @@ import {
   invAdd,
   invCount,
   invString,
+  livingVillagers,
   invTotal,
   isNight,
   logEvent,
@@ -332,6 +333,13 @@ function placeBlueprint(w: World, v: Villager, type: Building["type"], target: s
   if (open >= MAX_OPEN_BLUEPRINTS) return `There are already ${open} unfinished buildings. Finish one first.`;
   const same = [...w.buildings.values()].filter((b) => !b.complete && b.type === type).length;
   if (same >= MAX_OPEN_OF_A_KIND) return `There are already ${same} unfinished ${nice(type)}s. Finish one, or plan something else the village needs.`;
+  if (type === "shrine" || type === "temple") {
+    const shrines = [...w.buildings.values()].filter((b) => b.type === "shrine" || b.type === "temple").length;
+    const pop = livingVillagers(w).length;
+    const max = Math.max(CONFIG.ritual.minShrineCap, Math.ceil(pop / CONFIG.ritual.peoplePerShrine));
+    if (shrines >= max)
+      return `The village already has ${shrines} shrines (built or planned) for ${pop} people; that is plenty. Each holds one ritual a day. Build what else the village needs (food, houses, stores).`;
+  }
   const p = resolvePoint(w, v, target || "here");
   if (typeof p === "string") return p;
   const spot = findSpot(w, type, p, 10);
@@ -481,8 +489,17 @@ function arrive(w: World, v: Villager, t: Task): Step {
   }
   const b = t.buildingId !== undefined ? w.buildings.get(t.buildingId) : undefined;
   switch (a.type) {
-    case "move_to":
+    case "move_to": {
+      // Standing at a shrine does nothing by itself: say how to pray or ask for a new person.
+      if (b && (b.type === "shrine" || b.type === "temple") && b.complete) {
+        const waiting = livingVillagers(w).filter((o) => o.task?.action.type === "attend_ritual" && o.task.buildingId === b.id && o.task.arrivedTick !== undefined);
+        const how = shrineAvailable(w, b)
+          ? `To ask God for a new person you must use attend_ritual${waiting.length ? ` (${waiting.map((o) => o.name).join(" and ")} ${waiting.length > 1 ? "are" : "is"} waiting here for the ritual)` : ""}; to pray, use pray.`
+          : "This shrine has held its ritual today; to pray here, use pray.";
+        return { done: `Arrived at the ${nice(b.type)}. Just standing here does nothing. ${how}` };
+      }
       return { done: `Arrived at ${a.target}.` };
+    }
     case "deposit": {
       if (!b) return { fail: "the store is gone." };
       const n = Math.min(a.qty > 0 ? a.qty : Infinity, invCount(v.inventory, a.item), storeSpace(b));

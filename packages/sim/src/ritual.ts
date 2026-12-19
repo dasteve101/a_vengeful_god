@@ -126,6 +126,7 @@ export function cannotAttend(w: World): string | null {
 export function arriveAtRitual(w: World, v: Villager) {
   const others = attendees(w).filter((o) => o.id !== v.id);
   v.task!.arrivedTick = w.tick;
+  logEvent(w, "ritual", `${v.name} is waiting at the shrine for the ritual${others.length ? "" : "; one more person is needed"}.`, { villagerId: v.id, pos: { ...v.pos } });
   if (others.length === 0) {
     // Let the village know someone is waiting: one more is needed.
     for (const o of livingVillagers(w)) {
