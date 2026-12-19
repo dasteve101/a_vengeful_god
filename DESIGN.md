@@ -374,14 +374,17 @@ what a watching god would see (what they do and say, their condition, beliefs, n
 **Why villagers want to grow the village:** more people means more hands to build, farm and
 gather, and a better chance of getting through hard times (priority 4 in every prompt). The
 village-needs line says whether the village is *ready for a new person*: 3+ days of food
-stored and a spare bed. When it is, the dawn reminder says it's a good morning to ask God
-for someone, and that two people are needed.
+stored and a spare bed. When it first is each day, villagers are told so, and that two people are needed.
 
-1. **Window:** 05:00–09:00 each morning (villagers may set off from 04:00). Villagers choose
-   `attend_ritual`: they walk to a shrine (or temple) and wait. The first to arrive lets the
-   village know one more person is needed. If nobody else comes by 09:00, they give up.
-2. When **two** are waiting at the same shrine in the window, the first two become the
-   founders. One ritual per day; none at 50 villagers or without a shrine.
+1. **When:** any time of day. **Each shrine (or temple) holds one ritual a day**, so a
+   village with two shrines can ask twice. Villagers choose `attend_ritual`: they walk to the
+   nearest shrine that is still open today and wait. The first to arrive lets the village know
+   one more person is needed. Anyone left waiting alone for 2 game hours gives up.
+2. When **two** are waiting at the same open shrine, the first two become the founders. None
+   at 50 villagers. Once a day, when the village first becomes able to afford another person,
+   everyone awake is told so.
+   - **Looks:** an open shrine has a lit flame and a warm glow; once it has held its ritual it
+     goes cold and dark until tomorrow (the inspect panel says which).
 3. **The game pauses** and a pop-up opens: *"Aldric and Maren wish to bring a new soul into
    the village."* Left: the conversation, each founder in their colour, with "… is speaking".
    Right: the current proposal (name, preferred work, personality, strength and weakness, word

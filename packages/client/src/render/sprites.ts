@@ -167,28 +167,8 @@ const DRAW: Record<BuildingType, (c: Ctx, W: number, H: number, b?: Building) =>
     c.fillStyle = "#6b4a22";
     c.fillRect(W / 2 - 3, H - 7, 6, 4);
   },
-  temple: (c, W, H) => {
-    c.fillStyle = "#cfc6b0";
-    c.fillRect(1, 1, W - 2, H - 2);
-    c.fillStyle = "#e8e0c8";
-    c.fillRect(5, 5, W - 10, H - 10);
-    c.fillStyle = "#f5d76e";
-    c.beginPath();
-    c.arc(W / 2, H / 2, 5, 0, Math.PI * 2);
-    c.fill();
-  },
-  shrine: (c, W, H) => {
-    c.fillStyle = "#9c9686";
-    c.fillRect(2, 2, W - 4, H - 4);
-    c.fillStyle = "#bdb6a2";
-    c.fillRect(6, 6, W - 12, H - 12);
-    c.fillStyle = "#6e6757";
-    c.fillRect(W / 2 - 3, H / 2 - 6, 6, 9);
-    c.fillStyle = "#ffd75e";
-    c.beginPath();
-    c.arc(W / 2, H / 2 - 7, 2.5, 0, Math.PI * 2);
-    c.fill();
-  },
+  temple: (c, W, H) => drawTemple(c, W, H, true),
+  shrine: (c, W, H) => drawShrine(c, W, H, true),
   log_pile: (c) => {
     for (let i = 0; i < 3; i++) {
       for (let j = 0; j < 3 - i; j++) {
@@ -246,8 +226,48 @@ function drawFarm(c: Ctx, W: number, H: number, stage: string, progress: number)
   for (let y = 2; y < H; y += 5) for (let x = 1; x < W; x += 3) c.fillRect(x, y - h + 2, 2, h);
 }
 
-/** Sprite for a building in its current state. */
-export function buildingSprite(b: Building): HTMLCanvasElement {
+/** A shrine: lit (gold flame, warm stone) when it can hold a ritual today, cold and dark when used. */
+function drawShrine(c: Ctx, W: number, H: number, lit: boolean) {
+  c.fillStyle = lit ? "#a89f86" : "#77736a";
+  c.fillRect(2, 2, W - 4, H - 4);
+  c.fillStyle = lit ? "#d6c99f" : "#8f8b80";
+  c.fillRect(6, 6, W - 12, H - 12);
+  c.fillStyle = lit ? "#6e6757" : "#4f4b44";
+  c.fillRect(W / 2 - 3, H / 2 - 6, 6, 9);
+  if (lit) {
+    c.fillStyle = "rgba(255, 215, 94, 0.35)";
+    c.beginPath();
+    c.arc(W / 2, H / 2 - 7, 4.5, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "#ffd75e";
+    c.beginPath();
+    c.arc(W / 2, H / 2 - 7, 2.5, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "#fff4c2";
+    c.fillRect(W / 2 - 0.5, H / 2 - 8, 1, 1.5);
+  } else {
+    // A cold, smoked-out wick.
+    c.fillStyle = "#2e2b27";
+    c.fillRect(W / 2 - 1, H / 2 - 8, 2, 2);
+  }
+}
+
+function drawTemple(c: Ctx, W: number, H: number, lit: boolean) {
+  c.fillStyle = lit ? "#cfc6b0" : "#8f8a7e";
+  c.fillRect(1, 1, W - 2, H - 2);
+  c.fillStyle = lit ? "#e8e0c8" : "#a6a093";
+  c.fillRect(5, 5, W - 10, H - 10);
+  c.fillStyle = lit ? "#f5d76e" : "#5a564e";
+  c.beginPath();
+  c.arc(W / 2, H / 2, 5, 0, Math.PI * 2);
+  c.fill();
+}
+
+/** Sprite for a building in its current state. `lit`: a shrine that can hold a ritual today. */
+export function buildingSprite(b: Building, lit = true): HTMLCanvasElement {
+  if ((b.type === "shrine" || b.type === "temple") && !lit) {
+    return cached(`${b.type}:dark`, b.w, b.h, (c, W, H) => (b.type === "shrine" ? drawShrine : drawTemple)(c, W, H, false));
+  }
   if (b.type === "farm") {
     const stage = b.crop?.stage ?? "empty";
     const p = b.crop?.stage === "growing" ? Math.floor(b.crop.progress * 4) / 4 : 0;

@@ -1,5 +1,5 @@
 import { CONFIG, MINUTES_PER_DAY, MINUTES_PER_TICK, TICKS_PER_DAY, realSecondsToTicks } from "./config.ts";
-import { ritualInfo, updateRitual } from "./ritual.ts";
+import { updateRitual } from "./ritual.ts";
 import { updateAnimals } from "./animals.ts";
 import { fireEffects, fireNear, updateFire } from "./fire.ts";
 import { collapse, updateTask, wake } from "./actions.ts";
@@ -32,20 +32,9 @@ export function stepWorld(w: World) {
   const divineChange = updateWeather(w);
   if (divineChange) divineWeather(w, divineChange);
   const nightfall = Math.floor(minuteOfDay(w)) === CONFIG.time.nightStart && Math.floor(minuteOfDay(w) - m) < CONFIG.time.nightStart;
-  const dawn = Math.floor(minuteOfDay(w)) === CONFIG.ritual.start && Math.floor(minuteOfDay(w) - m) < CONFIG.ritual.start;
-  const dawnRitual = dawn ? ritualInfo(w) : undefined;
-  const ritualPossible = !!dawnRitual && !dawnRitual.blocked;
   for (const v of w.villagers) {
     if (!v.alive) continue;
     if (nightfall && !v.asleep) trigger(v, `Night has fallen (21:00). It gets cold outside${w.weather.current === "storm" || w.weather.current === "rain" ? `, and in this ${w.weather.current} dangerously so` : ""}; wolves may come.`);
-    if (ritualPossible && !v.asleep) {
-      trigger(
-        v,
-        dawnRitual!.ready
-          ? "Dawn (05:00): the village has food to spare and a spare bed, so it is a good morning to ask God for a new person at the shrine ritual (attend_ritual, until 09:00). Two people are needed."
-          : "Dawn (05:00): the shrine ritual can be held until 09:00, if two villagers attend.",
-      );
-    }
     updateNeeds(w, v, m);
     if (!v.alive) continue;
     updateTask(w, v, m);

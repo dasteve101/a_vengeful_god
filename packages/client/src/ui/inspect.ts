@@ -13,6 +13,7 @@ import {
   terrainAt,
   type Villager,
   describeSkills,
+  shrineAvailable,
 } from "@avg/sim";
 import type { Animal, Building } from "@avg/shared";
 import type { App } from "../app.ts";
@@ -177,6 +178,18 @@ export class InspectPanel {
       const names = b.sleepers.map((id) => w.villagers.find((v) => v.id === id)?.name).filter(Boolean);
       out.push(el("h3", { text: "Beds" }));
       out.push(el("div", { text: `${freeBeds(b)} free${names.length ? ` · sleeping: ${names.join(", ")}` : ""}` }));
+    }
+    if ((b.type === "shrine" || b.type === "temple") && b.complete) {
+      out.push(el("h3", { text: "Ritual" }));
+      out.push(
+        el("div", {
+          text: w.ritual?.shrineId === b.id
+            ? "A ritual is being held here now."
+            : shrineAvailable(w, b)
+              ? "Open: two villagers can ask you for a new soul here today."
+              : "Held today. It can be used again tomorrow.",
+        }),
+      );
     }
     if (b.type === "shrine" || b.type === "temple") {
       out.push(el("h3", { text: "Offerings to you" }));

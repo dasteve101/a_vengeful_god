@@ -1,5 +1,5 @@
 import type { Animal, Vec } from "@avg/shared";
-import { BUILDINGS, TICK_HZ, amountAt, featureAt, minuteOfDay, terrainAt, type Villager, type World } from "@avg/sim";
+import { BUILDINGS, TICK_HZ, amountAt, featureAt, minuteOfDay, shrineAvailable, terrainAt, type Villager, type World } from "@avg/sim";
 import { T, buildingSprite, drawFeature, drawGround } from "./sprites.ts";
 
 /** How long a gravestone stays after a death (real seconds at normal speed). */
@@ -135,7 +135,35 @@ export class Renderer {
     for (const b of w.buildings.values()) {
       const x = b.pos.x * T, y = b.pos.y * T;
       if (b.complete) {
-        ctx.drawImage(buildingSprite(b), x, y);
+        const holy = b.type === "shrine" || b.type === "temple";
+        const lit = holy && (shrineAvailable(w, b) || w.ritual?.shrineId === b.id);
+        if (lit) {
+          // An open shrine glows softly; brighter while a ritual is held there.
+          const cx = x + (b.w * T) / 2, cy = y + (b.h * T) / 2 - 3;
+          const r = T * (2.2 + 0.25 * Math.sin(now / 500)) * (w.ritual?.shrineId === b.id ? 1.5 : 1);
+          const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+          g.addColorStop(0, "rgba(255, 220, 110, 0.55)");
+          g.addColorStop(0.5, "rgba(255, 200, 80, 0.18)");
+          g.addColorStop(1, "rgba(255, 200, 80, 0)");
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.drawImage(buildingSprite(b, !holy || lit), x, y);
+        if (lit && b.type === "shrine") {
+          // A flickering flame on the altar.
+          const fx = x + (b.w * T) / 2, fy = y + (b.h * T) / 2 - 7;
+          const f = 1 + 0.25 * Math.sin(now / 90) + 0.15 * Math.sin(now / 37);
+          ctx.fillStyle = "rgba(255, 150, 40, 0.9)";
+          ctx.beginPath();
+          ctx.ellipse(fx, fy - 1, 2.2, 3.6 * f, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#fff1b0";
+          ctx.beginPath();
+          ctx.ellipse(fx, fy, 1.1, 2 * f, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
         continue;
       }
       // Blueprint: ghost sprite, dashed outline, progress bar.

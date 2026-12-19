@@ -29,8 +29,8 @@ const run = (w: World, ticks: number, until?: () => boolean) => {
 const proposal = { name: "Brannoc", personality: "A cheerful giant who sings while he works.", work: "farming" as const, strength: "farming" as const, weakness: "walking" as const };
 
 describe("the shrine ritual", () => {
-  it("the first two at the shrine in the dawn window become founders", () => {
-    const w = calm(81); // day 0 starts at 06:00, inside the window
+  it("the first two at the shrine become founders, once a day", () => {
+    const w = calm(81);
     const [a, b, c] = w.villagers;
     attend(w, a!);
     attend(w, b!);
@@ -75,7 +75,45 @@ describe("the shrine ritual", () => {
     expect(b!.reflections.at(-1)).toMatchObject({ kind: "refusal" });
   });
 
-  it("someone alone waits, then gives up when the window closes", () => {
+  it("can be held in the afternoon, only once that day, and again the next day", () => {
+    const w = calm(87);
+    const [a, b, c, d] = w.villagers;
+    w.tick = 450; // day 0, 15:00
+    attend(w, a!);
+    attend(w, b!);
+    run(w, 300, () => !!w.ritual);
+    expect(w.ritual).toBeDefined();
+    resolveRitual(w, "denied", proposal);
+    expect(applyDecision(w, c!, { thought: "", action: { type: "attend_ritual" } })).toMatch(/Every shrine has held its ritual today/);
+    w.tick = TICKS_PER_DAY + 200; // the next day
+    attend(w, c!);
+    attend(w, d!);
+    run(w, 300, () => !!w.ritual);
+    expect(w.ritual).toBeDefined();
+  });
+
+  it("a second shrine can hold its own ritual the same day", () => {
+    const w = calm(88);
+    const [a, b, c, d] = w.villagers;
+    attend(w, a!);
+    attend(w, b!);
+    run(w, 300, () => !!w.ritual);
+    const first = w.ritual!.shrineId;
+    resolveRitual(w, "denied", proposal);
+    // The village's only shrine is used up for today.
+    expect(applyDecision(w, c!, { thought: "", action: { type: "attend_ritual" } })).toMatch(/Every shrine/);
+    const t = findSpot(w, "shrine", w.center, 15)!;
+    const second = addBuilding(w, "shrine", t.x, t.y, true);
+    expect(ritualInfo(w).shrinesFree).toBe(1);
+    attend(w, c!);
+    attend(w, d!);
+    expect(c!.task!.buildingId).toBe(second.id);
+    run(w, 400, () => !!w.ritual);
+    expect(w.ritual?.shrineId).toBe(second.id);
+    expect(second.id).not.toBe(first);
+  });
+
+  it("someone alone waits a while, then gives up", () => {
     const w = calm(84);
     const [a] = w.villagers;
     attend(w, a!);
@@ -83,7 +121,8 @@ describe("the shrine ritual", () => {
     expect(w.ritual).toBeUndefined();
     expect(a!.task).toBeNull();
     expect(a!.recent.some((m) => /Nobody else came/.test(m.text))).toBe(true);
-    expect(applyDecision(w, a!, { thought: "", action: { type: "attend_ritual" } })).toMatch(/at dawn/);
+    // Any time of day will do.
+    expect(applyDecision(w, a!, { thought: "", action: { type: "attend_ritual" } })).toBeNull();
   });
 
   it("checks proposals: name, length", () => {

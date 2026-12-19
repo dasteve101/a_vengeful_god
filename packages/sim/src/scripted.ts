@@ -41,7 +41,7 @@ export function scriptedDecide(o: Observation, role: string): Decision {
     return d("Time to rest.", { type: "sleep" });
   }
 
-  // The dawn ritual: when the village can feed and house another, the builder and the farmer go
+  // The ritual: when the village can feed and house another, the builder and the farmer go
   // (or anyone, once someone is already waiting).
   const ready = v.foodDays >= 3 && v.beds > v.population;
   if (o.ritual && !o.ritual.held && ready && s.doing !== "attend the ritual" && (role === "builder" || role === "farmer" || o.ritual.waiting.length === 1)) {

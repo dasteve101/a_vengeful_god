@@ -15,7 +15,7 @@ import { extinguish, fireNear, isBurning } from "./fire.ts";
 import { findPath } from "./path.ts";
 import { routeToPoint } from "./targets.ts";
 import { skill } from "./skills.ts";
-import { arriveAtRitual, cannotAttend, isShrine, waitAtRitual } from "./ritual.ts";
+import { arriveAtRitual, cannotAttend, shrineAvailable, waitAtRitual } from "./ritual.ts";
 import {
   addBuilding,
   amountAt,
@@ -253,8 +253,8 @@ function startTask(w: World, v: Villager, a: Action): Task | string {
       if (v.task?.action.type === "attend_ritual") return "You are already going to the ritual.";
       const why = cannotAttend(w);
       if (why) return why;
-      const r = routeToBuilding(w, v, isShrine);
-      return r ? newTask(w, a, r) : "There is no shrine.";
+      const r = routeToBuilding(w, v, (b) => shrineAvailable(w, b));
+      return r ? newTask(w, a, r) : "No shrine that can still hold a ritual today can be reached.";
     }
     case "give": {
       const o = villagerByName(w, a.villager);

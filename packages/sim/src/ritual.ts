@@ -1,20 +1,18 @@
 /**
- * The shrine ritual (DESIGN.md section 8). At dawn, villagers who chose `attend_ritual` wait at a
+ * The shrine ritual (DESIGN.md section 8). Once a day, at any time, villagers who chose `attend_ritual` wait at a
  * shrine; once two are there, the first two become founders and `w.ritual` is set. The game then
  * pauses while the founders talk (driven by the brain, outside the sim), and God approves or
  * denies what they agreed, or the talk fails. `resolveRitual` applies the outcome.
  */
 import { SKILLS, WORKS, type Building, type Proposal, type Skills, type Work } from "@avg/shared";
 import { RITUAL_STRENGTH, RITUAL_WEAKNESS, WORK_SKILL, describeSkills } from "./skills.ts";
-import { CONFIG } from "./config.ts";
+import { CONFIG, MINUTES_PER_TICK } from "./config.ts";
 import { experience } from "./divine.ts";
 import {
   buildingCenter,
-  clock,
   dayNumber,
   livingVillagers,
   logEvent,
-  minuteOfDay,
   newVillager,
   remember,
   tileOf,
@@ -44,12 +42,10 @@ export function workOf(v: { role: string; preference: string }): Work | undefine
 const R = () => CONFIG.ritual;
 
 export interface RitualInfo {
-  /** Within the dawn window now. */
-  open: boolean;
-  /** Villagers may set off now (shortly before the window, or during it). */
-  canAttend: boolean;
-  /** Already held today (whatever the outcome). */
+  /** Every shrine has held its ritual today (whatever the outcome). */
   held: boolean;
+  /** Shrines that can still hold one today. */
+  shrinesFree: number;
   /** Names waiting at a shrine for it. */
   waiting: string[];
   /** Why the village can't hold one at all (no shrine, too many people), if so. */
@@ -60,20 +56,21 @@ export interface RitualInfo {
 
 export const isShrine = (b: Building) => (b.type === "shrine" || b.type === "temple") && b.complete;
 
+/** A shrine that can still hold today's ritual (each holds one a day). */
+export const shrineAvailable = (w: World, b: Building) => isShrine(b) && b.ritualDay !== dayNumber(w) && w.ritual?.shrineId !== b.id;
+
 export function ritualInfo(w: World): RitualInfo {
-  const m = minuteOfDay(w);
-  const open = m >= R().start && m < R().end;
   const blocked = ![...w.buildings.values()].some(isShrine)
     ? "There is no shrine."
     : livingVillagers(w).length >= R().maxPopulation
       ? "The village is as large as it can be."
       : undefined;
   const s = villageSummary(w);
+  const free = [...w.buildings.values()].filter((b) => shrineAvailable(w, b)).length;
   return {
     ready: s.foodDays >= R().readyFoodDays && s.beds > s.population,
-    open,
-    canAttend: m >= R().start - R().earlyMinutes && m < R().end,
-    held: w.lastRitualDay === dayNumber(w) || !!w.ritual,
+    held: free === 0,
+    shrinesFree: free,
     waiting: attendees(w).map((v) => v.name),
     blocked,
   };
@@ -90,8 +87,7 @@ function attendees(w: World): Villager[] {
 export function cannotAttend(w: World): string | null {
   const r = ritualInfo(w);
   if (r.blocked) return r.blocked;
-  if (r.held) return "The ritual has already been held today; it is held again tomorrow at dawn (05:00-09:00).";
-  if (!r.canAttend) return `The ritual is held at dawn, between 05:00 and 09:00 (it is now ${clock(w)}).`;
+  if (r.held) return "Every shrine has held its ritual today (each can hold one a day); try again tomorrow.";
   return null;
 }
 
@@ -103,7 +99,7 @@ export function arriveAtRitual(w: World, v: Villager) {
     // Let the village know someone is waiting: one more is needed.
     for (const o of livingVillagers(w)) {
       if (o.id === v.id || o.asleep) continue;
-      trigger(o, `${v.name} is waiting at the shrine for the dawn ritual; one more person is needed to ask God for a new villager.`);
+      trigger(o, `${v.name} is waiting at the shrine for the ritual; one more person is needed to ask God for a new villager.`);
     }
   }
 }
@@ -111,28 +107,43 @@ export function arriveAtRitual(w: World, v: Villager) {
 /** While attending: keep waiting, or finish if the ritual can't happen. */
 export function waitAtRitual(w: World, v: Villager): "running" | { done: string } {
   if (w.ritual?.founders.includes(v.id)) return "running"; // talking (the game is paused)
+  const shrine = v.task?.buildingId !== undefined ? w.buildings.get(v.task.buildingId) : undefined;
+  if (!shrine || !shrineAvailable(w, shrine)) return { done: "This shrine has held its ritual today." };
   const r = ritualInfo(w);
-  if (r.held) return { done: "The ritual has been held today." };
   if (r.blocked) return { done: r.blocked };
-  if (minuteOfDay(w) >= R().end) return { done: "Nobody else came to the ritual before 09:00, so it could not be held." };
+  const waited = (w.tick - (v.task?.arrivedTick ?? w.tick)) * MINUTES_PER_TICK;
+  if (waited >= R().waitMinutes) return { done: `Nobody else came to the ritual after ${Math.round(waited / 60)} hours of waiting, so it could not be held.` };
   return "running";
 }
 
-/** Each tick: start a ritual when two villagers are waiting at the same shrine in the window. */
+/**
+ * Each tick: start a ritual when two villagers are waiting at the same shrine. Also, once a day,
+ * tell everyone awake when the village becomes able to afford another person.
+ */
 export function updateRitual(w: World) {
-  if (w.ritual) return;
+  if (w.ritual || w.tick % 10 !== 0) return;
   const r = ritualInfo(w);
-  if (!r.open || r.held || r.blocked) return;
+  if (r.held || r.blocked) return;
+  if (r.ready && w.ritualNudgeDay !== dayNumber(w)) {
+    w.ritualNudgeDay = dayNumber(w);
+    for (const v of livingVillagers(w)) {
+      if (!v.asleep) {
+        trigger(v, "The village has food to spare and a spare bed: it could ask God for a new person at the shrine ritual today (attend_ritual; two people are needed).");
+      }
+    }
+  }
   const byShrine = new Map<number, Villager[]>();
   for (const v of attendees(w)) {
     const id = v.task!.buildingId ?? -1;
     byShrine.set(id, [...(byShrine.get(id) ?? []), v]);
   }
   for (const [shrineId, list] of byShrine) {
-    if (list.length < 2) continue;
+    const sh = w.buildings.get(shrineId);
+    if (list.length < 2 || !sh || !shrineAvailable(w, sh)) continue;
     const [a, b] = list as [Villager, Villager];
     w.ritual = { day: dayNumber(w), shrineId, founders: [a.id, b.id], startedTick: w.tick };
-    w.lastRitualDay = dayNumber(w);
+    const shrine = w.buildings.get(shrineId);
+    if (shrine) shrine.ritualDay = dayNumber(w);
     logEvent(w, "ritual", `${a.name} and ${b.name} began the ritual at the shrine, to ask God for a new soul.`, { pos: { ...a.pos } });
     for (const o of list.slice(2)) {
       o.task = null;

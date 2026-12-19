@@ -148,11 +148,8 @@ export const CONFIG = {
   },
 
   ritual: {
-    /** The dawn window, in minutes of the day (05:00–09:00). */
-    start: 5 * 60,
-    end: 9 * 60,
-    /** Villagers may set off for the shrine this long before the window opens. */
-    earlyMinutes: 60,
+    /** How long someone waits alone at the shrine before giving up (game minutes). */
+    waitMinutes: 120,
     /** Conversation limits (real time). */
     maxMessages: 10,
     maxSeconds: 90,

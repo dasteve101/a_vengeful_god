@@ -147,8 +147,8 @@ export interface World {
   named?: boolean;
   /** A shrine ritual waiting to be talked through and judged by God. */
   ritual?: RitualState;
-  /** Day number of the last ritual (one a day at most). */
-  lastRitualDay?: number;
+  /** Day number villagers were last told the village could grow. */
+  ritualNudgeDay?: number;
 }
 
 // ---------- Grid helpers ----------

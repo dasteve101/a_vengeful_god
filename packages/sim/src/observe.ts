@@ -122,7 +122,7 @@ export interface Observation {
   notes: string[];
   beliefs: Belief[];
   village: VillageSummary;
-  /** The dawn ritual, when it can be attended (shortly before and during the window). */
+  /** The shrine ritual (once a day), unless the village can't hold one at all. */
   ritual?: RitualInfo;
   triggers: string[];
 }
@@ -335,7 +335,7 @@ export function observe(w: World, v: Villager): Observation {
     village: villageSummary(w),
     ritual: (() => {
       const ri = ritualInfo(w);
-      return ri.canAttend && !ri.blocked ? ri : undefined;
+      return ri.blocked ? undefined : ri;
     })(),
     triggers: [...v.triggers],
   };
