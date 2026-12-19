@@ -1,3 +1,4 @@
+import { TICKS_PER_DAY } from "@avg/sim";
 import type { WorldEvent } from "@avg/shared";
 import type { App } from "../app.ts";
 import { el } from "./dom.ts";
@@ -73,6 +74,9 @@ export class EventLog {
   }
 }
 
+/** Days a dead villager's name stays in the roster. */
+const DEAD_LISTED_DAYS = 7;
+
 export class Roster {
   root = el("div", { class: "panel", attrs: { id: "roster" } });
   private app: App;
@@ -89,7 +93,11 @@ export class Roster {
   }
   update() {
     const sel = this.app.selection;
-    const vs = [...this.app.world.villagers].sort((a, b) => Number(b.alive) - Number(a.alive));
+    const w = this.app.world;
+    // The dead stay listed for a week, then their names fade from the list.
+    const vs = [...w.villagers]
+      .filter((v) => v.alive || w.tick - (v.diedTick ?? w.tick) < DEAD_LISTED_DAYS * TICKS_PER_DAY)
+      .sort((a, b) => Number(b.alive) - Number(a.alive));
     for (const v of vs) {
       let r = this.rows.get(v.id);
       if (!r) {
