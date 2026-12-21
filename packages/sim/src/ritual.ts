@@ -146,8 +146,8 @@ export function waitAtRitual(w: World, v: Villager): "running" | "move" | { done
 }
 
 /**
- * Each tick: start a ritual when two villagers are waiting at the same shrine. Also, once a day,
- * now and then, while a shrine is free, remind two villagers that they could hold one.
+ * Each tick: start a ritual when two villagers are waiting at the same shrine. Also,
+ * now and then, while a shrine is free, an expansionist feels the urge to hold one.
  */
 export function updateRitual(w: World) {
   if (w.ritual) return;
@@ -155,7 +155,6 @@ export function updateRitual(w: World) {
   if (w.tick % 10 === 0) {
     const r = ritualInfo(w);
     if (!r.held && !r.blocked) {
-      nudgePair(w, r);
       expansionistUrge(w, { shrinesFree: r.shrinesFree, waiting: r.waiting });
     }
   }
@@ -199,37 +198,6 @@ export function scriptedProposal(w: World): Proposal {
   const name = names.find((n) => checkProposal(w, { name: n, work, strength: "walking", weakness: "stone", personality: SCRIPTED_PERSONALITY }) === null) ?? "Newborn";
   const strength = WORK_SKILL[work];
   return { name, work, strength, weakness: strength === "walking" ? "stone" : "walking", personality: SCRIPTED_PERSONALITY };
-}
-
-/**
- * While a shrine is free and nobody is waiting at it, every few daytime
- * hours two villagers (the most devout of those free to go) each feel it is time, and are named to
- * each other. Just a thought in their heads: they may still say no.
- */
-function nudgePair(w: World, r: RitualInfo) {
-  if (r.blocked || r.held || r.waiting.length) return;
-  const m = minuteOfDay(w);
-  if (m < 7 * 60 || m >= 19 * 60) return;
-  if (w.ritualNudgeTick !== undefined && (w.tick - w.ritualNudgeTick) * MINUTES_PER_TICK < R().nudgeEveryMinutes) return;
-  const free = livingVillagers(w)
-    .filter((v) => !v.asleep && v.hunger < 60 && v.energy > 30 && v.task?.action.type !== "attend_ritual" && !["douse", "flee", "hunt"].includes(v.task?.action.type ?? ""))
-    .sort((a, b) => Number(b.drive === "expansionist") - Number(a.drive === "expansionist") || b.piety - a.piety);
-  if (free.length < 2) return;
-  // Not two who recently deadlocked together, if anyone else will do.
-  const clash = (x: Villager, y: Villager) =>
-    [[x, y], [y, x]].some(([p, q]) => p!.ritualFailedWith?.id === q!.id && (w.tick - p!.ritualFailedWith.tick) * MINUTES_PER_TICK < R().avoidPartnerMinutes);
-  let pair: [Villager, Villager] | undefined;
-  for (let i = 0; i < free.length && !pair; i++)
-    for (let j = i + 1; j < free.length && !pair; j++) if (!clash(free[i]!, free[j]!)) pair = [free[i]!, free[j]!];
-  if (!pair) return;
-  const [a, b] = pair;
-  w.ritualNudgeTick = w.tick;
-  for (const [v, other] of [[a, b], [b, a]] as const) {
-    trigger(
-      v,
-      `The shrine is free today${livingVillagers(w).length <= R().smallVillage ? ", and so few of you are left" : ""}. With ${other.name} you could ask the Watcher for a new person there (attend_ritual): another pair of hands, and another mouth to feed.`,
-    );
-  }
 }
 
 /** Words in a proposal (what the 250-word limit counts). */

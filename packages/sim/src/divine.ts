@@ -330,20 +330,6 @@ function scorchStock(b: Building, frac: number): string {
   return parts.join(", ");
 }
 
-/** A change of weather by divine will, noticed by those outside and awake. */
-export function divineWeather(w: World, weather: string) {
-  const text =
-    weather === "drought" ? "The sky turned hard and cloudless all at once; the air is dry and hot."
-    : weather === "clear" ? "The clouds parted all at once and the sky cleared."
-    : weather === "storm" ? "A storm rose out of nowhere, with thunder and wind."
-    : weather === "blizzard" ? "Snow came howling out of the sky all at once: a blizzard, bitterly cold."
-    : "Rain began to fall from a sky that was clear moments ago.";
-  for (const v of livingVillagers(w)) {
-    if (v.asleep) continue;
-    experience(w, v, text, weather === "drought" || weather === "storm" || weather === "blizzard" ? "punishment" : "sign", "witness");
-  }
-}
-
 // ---------- Reflection ----------
 
 export interface ReflectionInput {

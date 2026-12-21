@@ -183,7 +183,8 @@ describe("expansionist", () => {
     for (const v of w.villagers) (v.triggers = []), (v.hunger = 0), (v.energy = 90);
     run(w, 20);
     expect(exp[0]!.triggers.some((t) => /long for the village to grow/.test(t))).toBe(true);
-    expect(w.villagers.some((v) => v.triggers.some((t) => /shrine is free today/.test(t)))).toBe(true);
+    const others = w.villagers.filter((v) => v !== exp[0]);
+    expect(others.some((v) => v.triggers.some((t) => /shrine/.test(t)))).toBe(false);
     expect(observe(w, exp[0]!).drive).toMatch(/Expansionist/);
   });
 });

@@ -76,12 +76,12 @@ describe("smiting", () => {
     expect(w.villagers.every((x) => x.reflections.some((r) => /Blight/.test(r.text)))).toBe(true);
   });
 
-  it("a drought set in today's forecast arrives within an hour and villagers notice the sudden change", () => {
+  it("a drought set in today's forecast arrives within an hour, without telling the villagers", () => {
     const w = calm(65);
     editForecast(w, dayNumber(w), { weather: "drought", windStrength: 0.5 });
     for (let i = 0; i < 60; i++) stepWorld(w);
     expect(w.weather.current).toBe("drought");
-    expect(w.villagers.some((v) => v.reflections.some((r) => /cloudless/.test(r.text)))).toBe(true);
+    expect(w.villagers.some((v) => v.reflections.length || v.triggers.some((t) => /sky|drought/i.test(t)))).toBe(false);
   });
 });
 

@@ -6,7 +6,6 @@ import { updateAnimals } from "./animals.ts";
 import { fireEffects, fireNear, updateFire } from "./fire.ts";
 import { collapse, updateTask, wake } from "./actions.ts";
 import { updateWeather } from "./weather.ts";
-import { divineWeather } from "./divine.ts";
 import {
   compass,
   dist,
@@ -33,8 +32,7 @@ export function stepWorld(w: World) {
   w.tick++;
   const m = MINUTES_PER_TICK;
   const wasWeather = w.weather.current;
-  const divineChange = updateWeather(w);
-  if (divineChange) divineWeather(w, divineChange);
+  updateWeather(w);
   const blizzardStarts = w.weather.current === "blizzard" && wasWeather !== "blizzard";
   // Every whole hour of the night after nightfall, those still up are reminded to sleep.
   const mod = minuteOfDay(w);
@@ -239,7 +237,7 @@ export function die(w: World, v: Villager, cause: string) {
   for (const o of livingVillagers(w)) {
     if (dist(o.pos, v.pos) <= CONFIG.villager.viewRadius) {
       remember(w, o, `You saw ${v.name} die: ${how}.`);
-      trigger(o, `${v.name} just died nearby.`);
+      trigger(o, `${v.name} just died nearby: ${v.name} ${how}.`);
     } else {
       remember(w, o, `News: ${v.name} ${how}.`);
     }

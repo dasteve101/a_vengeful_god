@@ -170,8 +170,6 @@ export interface World {
   named?: boolean;
   /** A shrine ritual waiting to be talked through and judged by the Watcher. */
   ritual?: RitualState;
-  /** When two villagers were last nudged towards the ritual. */
-  ritualNudgeTick?: number;
 }
 
 // ---------- Grid helpers ----------
