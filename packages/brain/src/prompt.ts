@@ -74,8 +74,8 @@ Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>,
 - wait {seconds}, continue: keep doing what you are doing (if you are asleep: keep sleeping).
 Impossible actions fail and you will be asked again.
 
-Reply with only JSON: {"reasoning": "<under 60 words>", "thought": "<under 15 words>", "say": "<words spoken aloud, or empty>", "action": {"type": "...", ...}, "thinking": "<what you are thinking now, under 40 words>"}.
-"reasoning" comes first: think it through briefly before you choose (your body, the dangers, what the village has, what you want). Nobody else sees it.
+Reply with only JSON: {"thought": "<under 15 words>", "say": "<words spoken aloud, or empty>", "action": {"type": "...", ...}, "thinking": "<what you are thinking now, under 40 words>"}.
+Think it through briefly before you reply (your body, the dangers, what the village has, what you want).
 "thinking" is what is on your mind now that you have chosen: your plans, hopes and worries. You will see it again the next time you decide.
 "say" is spoken to the people near you while you do the action: answers, requests, warnings, plans. It is "" when there is nothing worth saying or you can't speak yet. Use plain, simple words and stay in character.`;
 

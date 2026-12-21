@@ -40,7 +40,7 @@ export async function chatJson(
   system: string,
   user: string,
   schema: JsonSchema,
-  opts: { maxTokens?: number; temperature?: number; timeoutMs?: number; who?: string; kind?: string } = {},
+  opts: { maxTokens?: number; temperature?: number; timeoutMs?: number; who?: string; kind?: string; think?: boolean } = {},
 ): Promise<{ value: unknown; timings: ChatResponse["timings"] }> {
   const res = await fetch(`${trimSlash(url)}/v1/chat/completions`, {
     method: "POST",
@@ -55,7 +55,8 @@ export async function chatJson(
       max_tokens: opts.maxTokens ?? 200,
       cache_prompt: true,
       response_format: { type: "json_schema", json_schema: { name: "reply", strict: true, schema } },
-      chat_template_kwargs: { enable_thinking: false },
+      // Thinking (when the server allows it) comes before the JSON; its length is capped by the server's --reasoning-budget.
+      chat_template_kwargs: { enable_thinking: opts.think ?? false },
       // Who is asking and why: ignored by llama-server, used by tools/promptlog.mjs.
       ...(opts.who ? { user: opts.kind ? `${opts.who}|${opts.kind}` : opts.who } : {}),
     }),
@@ -84,7 +85,7 @@ export class LlamaBrain implements Brain {
   async decide(obs: Observation, v: { name: string }): Promise<BrainResult> {
     const t0 = performance.now();
     const user = userMessage(obs);
-    const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, user, DECISION_SCHEMA, { maxTokens: 360, who: v.name, kind: "decision" });
+    const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, user, DECISION_SCHEMA, { maxTokens: 600, who: v.name, kind: "decision", think: true });
     this.lastExchange.set(v.name, { prompt: user, reply: JSON.stringify(value) });
     return {
       decision: parseDecision(value),

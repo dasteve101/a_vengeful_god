@@ -62,6 +62,7 @@ http
     let messages = [];
     let tag = "";
     let content = reply.toString();
+    let reasoning = "";
     try {
       const sent = JSON.parse(body.toString());
       messages = sent.messages ?? [];
@@ -70,13 +71,16 @@ http
     const [who, kind = "request"] = tag.split("|");
     try {
       const data = JSON.parse(content);
-      content = data.choices?.[0]?.message?.content ?? content;
+      const msg = data.choices?.[0]?.message;
+      reasoning = msg?.reasoning_content ?? "";
+      content = msg?.content ?? content;
       try {
         content = JSON.stringify(JSON.parse(content), null, 2);
       } catch {}
     } catch {}
     const parts = [`\n===== #${id} ${started.toISOString()} ${kind} (${ms} ms, HTTP ${out.status}) =====\n`];
     for (const m of messages) parts.push(`--- ${m.role.toUpperCase()} ---\n${m.content}\n`);
+    if (reasoning) parts.push(`--- REASONING ---\n${reasoning}\n`);
     parts.push(`--- REPLY ---\n${content}\n`);
     if (who === "_founders" && lastWho !== "_founders") clearLogs();
     lastWho = who;
