@@ -237,3 +237,19 @@ describe("shelter", () => {
     expect(v.warmth).toBeGreaterThan(90);
   });
 });
+
+describe("move_to a house", () => {
+  it("going to a house means going inside: they shelter there", () => {
+    const w = quiet(53);
+    const v = solo(w);
+    v.hunger = 0;
+    v.energy = 100;
+    w.tick = (16 * 60) / 1.2; // 22:00
+    act(w, v, { type: "move_to", target: "building:house" });
+    runWith(w, 300, [v], () => v.task?.action.type === "shelter");
+    expect(v.task?.action.type).toBe("shelter");
+    v.warmth = 50;
+    runWith(w, 100, [v]);
+    expect(v.warmth).toBeGreaterThan(50);
+  });
+});

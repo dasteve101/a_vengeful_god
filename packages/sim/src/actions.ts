@@ -509,6 +509,13 @@ function arrive(w: World, v: Villager, t: Task): Step {
           : "This shrine has held its ritual today; to pray here, use pray.";
         return { done: `Arrived at the ${nice(b.type)}. Just standing here does nothing. ${how}` };
       }
+      // Walking to a house means going inside: they shelter there, warm, until the cold passes.
+      if (b && b.type === "house" && b.complete) {
+        t.action = { type: "shelter" };
+        t.label = actionLabel(t.action);
+        remember(w, v, "You went inside the house to shelter (you stay in until the cold passes).");
+        return "running";
+      }
       return { done: `Arrived at ${a.target}.` };
     }
     case "deposit": {
@@ -927,7 +934,7 @@ export function collapse(w: World, v: Villager) {
   experience(
     w,
     v,
-    `You collapsed from exhaustion and fell asleep on the ground${isNight(w) ? " in the night" : ""}. Perhaps it was only your body giving out; perhaps it was a slight punishment from God.`,
+    `You pushed yourself too hard without resting, and your body gave out: you collapsed from exhaustion and fell asleep on the ground${isNight(w) ? " in the night" : ""}. Perhaps it was only your body; perhaps it was a slight punishment from God for not resting when you needed to.`,
     "punishment",
     "target",
     { uncertain: true, noTrigger: true },
