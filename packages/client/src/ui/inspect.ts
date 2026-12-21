@@ -130,7 +130,9 @@ export class InspectPanel {
     const doing = v.asleep ? (v.bedId !== undefined ? "sleeping in a house" : "sleeping outside") : (v.task?.label ?? "idle");
     out.push(el("h3", { text: "Doing" }));
     out.push(el("div", { text: doing + (v.wantsDecision ? " · thinking…" : "") }));
-    if (v.thought) out.push(el("div", { class: "thought", text: `“${v.thought}”` }));
+    // What was on their mind after their last decision (falls back to the short thought from older saves).
+    const mind = v.thinking?.text || v.thought;
+    if (mind) out.push(el("div", { class: "thought", text: `“${mind}”` }));
     out.push(el("h3", { text: "Condition" }));
     out.push(
       el(
