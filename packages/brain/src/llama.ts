@@ -3,7 +3,7 @@ import type { Brain, BrainResult, ForgetResult, ReflectResult, RequestStats } fr
 import { RITUAL_SCHEMA, parseRitualTurn, ritualMessage, type RitualTurnInput, type RitualTurnResult } from "./ritual.ts";
 import { SYSTEM_PROMPT, forgetMessage, reflectionMessage, userMessage } from "./prompt.ts";
 import { DECISION_SCHEMA, FORGET_SCHEMA, REFLECTION_SCHEMA, parseDecision, parseReflection, type JsonSchema } from "./schema.ts";
-import { SchemaConverter } from "./vendor/json-schema-to-grammar.mjs";
+import { SchemaConverter } from "./third_party/json-schema-to-grammar.mjs";
 
 export interface ServerInfo {
   model: string;
