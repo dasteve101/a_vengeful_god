@@ -232,3 +232,35 @@ describe("shrine visits", () => {
     expect(plan()).toMatch(/plenty/);
   });
 });
+
+describe("ritual start", () => {
+  it("starts the moment the second person arrives; waiters aren't asked to change plans; walking to a waiter hints", () => {
+    const w = calm(64);
+    w.tick = 100;
+    const [a, b, c] = w.villagers as [Villager, Villager, Villager];
+    for (const v of w.villagers) (v.hunger = 0), (v.energy = 100);
+    attend(w, a);
+    run(w, 400, () => a.task?.arrivedTick !== undefined);
+    a.triggers = [];
+    a.wantsDecision = false;
+    a.lastDecisionTick = w.tick;
+    // c walks to a, not to the ritual (c starts close by).
+    c.pos = { x: a.pos.x + 3, y: a.pos.y };
+    applyDecision(w, c, { thought: "", action: { type: "move_to", target: `villager:${a.name}` } });
+    run(w, 150, () => c.task === null);
+    expect(c.recent.some((m) => /waiting at the shrine for the ritual.*attend_ritual/.test(m.text))).toBe(true);
+    a.lastDecisionTick = w.tick - 1000; // long since they last decided
+    run(w, 2);
+    expect(a.triggers.some((t) => /busy .* for a while/.test(t))).toBe(false);
+    b.pos = { x: a.pos.x + 2, y: a.pos.y };
+    // b joins properly: the ritual starts on arrival.
+    attend(w, b);
+    let started = -1;
+    for (let i = 0; i < 400 && !w.ritual; i++) {
+      stepWorld(w);
+      if (b.task?.arrivedTick !== undefined && started < 0) started = w.tick;
+    }
+    expect(w.ritual?.founders).toEqual([a.id, b.id]);
+    expect(w.tick - (b.task?.arrivedTick ?? w.tick)).toBeLessThanOrEqual(1);
+  });
+});

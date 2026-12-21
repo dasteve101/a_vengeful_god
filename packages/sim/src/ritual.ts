@@ -164,11 +164,15 @@ export function waitAtRitual(w: World, v: Villager): "running" | "move" | { done
  * tell everyone awake when the village becomes able to afford another person.
  */
 export function updateRitual(w: World) {
-  if (w.ritual || w.tick % 10 !== 0) return;
-  const r = ritualInfo(w);
-  if (r.held || r.blocked) return;
-  nudgePair(w, r);
-  expansionistUrge(w, { shrinesFree: r.shrinesFree, waiting: r.waiting, foodDays: villageSummary(w).foodDays });
+  if (w.ritual) return;
+  // Nudges now and then; pairing every tick, so a ritual starts the moment the second person arrives.
+  if (w.tick % 10 === 0) {
+    const r = ritualInfo(w);
+    if (!r.held && !r.blocked) {
+      nudgePair(w, r);
+      expansionistUrge(w, { shrinesFree: r.shrinesFree, waiting: r.waiting, foodDays: villageSummary(w).foodDays });
+    }
+  }
   const byShrine = new Map<number, Villager[]>();
   for (const v of attendees(w)) {
     const id = v.task!.buildingId ?? -1;

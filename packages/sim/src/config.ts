@@ -157,7 +157,7 @@ export const CONFIG = {
 
   ritual: {
     /** How long someone waits alone at the shrine before giving up (game minutes). */
-    waitMinutes: 120,
+    waitMinutes: 240,
     /** While the village is ready to grow, two villagers are nudged this often (daytime). */
     nudgeEveryMinutes: 240,
     /** After a deadlock, the two aren't nudged together again for this long. */

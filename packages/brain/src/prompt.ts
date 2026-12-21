@@ -138,6 +138,11 @@ export function stateBlock(o: Observation): string {
         `Go inside a house now (shelter) or into a house bed (sleep${v.freeBeds ? `: ${v.freeBeds} free` : ""}) to warm up. !!!`,
     );
   }
+  if (s.doing === "attend the ritual") {
+    lines.push(
+      "You are at (or on your way to) the shrine for the ritual. Keep waiting (continue) unless something urgent happens: if you leave, it cannot be held.",
+    );
+  }
   if (o.night && !s.asleep && s.doing !== "sleep") {
     lines.push(
       `IT IS NIGHT AND YOU ARE STILL UP. You should be asleep in a house bed now (sleep): ${v.freeBeds ? `${v.freeBeds} bed${v.freeBeds > 1 ? "s are" : " is"} free` : "no bed is free, so sleep close to the houses and the others"}. ` +

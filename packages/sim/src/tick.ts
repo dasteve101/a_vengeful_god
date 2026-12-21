@@ -247,6 +247,8 @@ function noticeFire(w: World) {
 
 function checkDecisionGap(w: World, v: Villager) {
   if (v.wantsDecision || v.asleep) return;
+  // Waiting at the shrine for a partner: let them wait (they give up by themselves after a while).
+  if (v.task?.action.type === "attend_ritual" && v.task.arrivedTick !== undefined) return;
   const gap = realSecondsToTicks(CONFIG.villager.maxDecisionGapSeconds);
   if (w.tick - v.lastDecisionTick >= gap) {
     trigger(v, v.task ? `You have been busy (${v.task.label}) for a while; continue or change plans.` : "You are idle.");

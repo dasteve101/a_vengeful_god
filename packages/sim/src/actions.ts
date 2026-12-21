@@ -501,6 +501,11 @@ function arrive(w: World, v: Villager, t: Task): Step {
   const b = t.buildingId !== undefined ? w.buildings.get(t.buildingId) : undefined;
   switch (a.type) {
     case "move_to": {
+      // Walking to someone who waits at the shrine doesn't join the ritual: say how.
+      const o = t.villagerId !== undefined ? w.villagers.find((x) => x.id === t.villagerId) : undefined;
+      if (o?.alive && o.task?.action.type === "attend_ritual" && o.task.arrivedTick !== undefined) {
+        return { done: `Arrived at ${o.name}, who is waiting at the shrine for the ritual. Standing beside them does nothing: to join the ritual you must use attend_ritual.` };
+      }
       // Standing at a shrine does nothing by itself: say how to pray or ask for a new person.
       if (b && (b.type === "shrine" || b.type === "temple") && b.complete) {
         const waiting = livingVillagers(w).filter((o) => o.task?.action.type === "attend_ritual" && o.task.buildingId === b.id && o.task.arrivedTick !== undefined);
