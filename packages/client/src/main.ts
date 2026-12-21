@@ -144,7 +144,8 @@ ritual = new RitualModal(app, (born) => {
   log.update();
   void storeWorld(app.world);
 });
-const naming = el("div", { class: "panel", attrs: { id: "naming" } }, el("div", { text: "The villagers are waking up and wondering how they got here…" }));
+const namingText = el("div", { text: "The villagers are waking up and wondering how they got here…" });
+const naming = el("div", { class: "panel", attrs: { id: "naming" } }, namingText);
 status.root.append(settingsBtn, helpBtn);
 document.body.append(
   status.root, status.graph.root, metrics.root, forecast.root, forecast.menu, toolbar.root, inspect.root,
@@ -183,9 +184,31 @@ async function nameVillagers() {
     roster.update();
   } catch (e) {
     console.warn("Could not invent villagers; keeping the default names.", e);
+  }
+  try {
+    if (app.world === w) await firstDecisions(w);
   } finally {
     naming.classList.remove("open");
+    namingText.textContent = "The villagers are waking up and wondering how they got here…";
     if (app.world === w) app.setPaused(wasPaused);
+  }
+}
+
+/**
+ * Before the first day starts, every villager makes their first decision (with time stopped),
+ * so the model is warmed up and nobody stands idle through the morning.
+ */
+async function firstDecisions(w: World) {
+  namingText.textContent = "The villagers are getting their bearings…";
+  const deadline = performance.now() + 120_000;
+  while (app.world === w && performance.now() < deadline) {
+    const living = livingVillagers(w);
+    // Done when nobody is waiting on the model and everyone has either something to do or nothing left to ask.
+    if (app.scheduler.metrics().inFlight === 0 && living.every((v) => v.task || !v.wantsDecision)) return;
+    // Time is stopped: a short wait after a failed action would never pass, so let them choose again now.
+    for (const v of living) if (!v.task && v.wantsDecision) v.decisionNotBefore = Math.min(v.decisionNotBefore, w.tick);
+    app.scheduler.pump(w);
+    await new Promise((r) => setTimeout(r, 200));
   }
 }
 toolbar.update();
