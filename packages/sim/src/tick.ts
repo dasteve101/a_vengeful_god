@@ -236,8 +236,9 @@ export function die(w: World, v: Villager, cause: string) {
   logEvent(w, "death", `${v.name} ${how}.`, { villagerId: v.id, pos: { ...v.pos } });
   for (const o of livingVillagers(w)) {
     if (dist(o.pos, v.pos) <= CONFIG.villager.viewRadius) {
-      remember(w, o, `You saw ${v.name} die: ${how}.`);
-      trigger(o, `${v.name} just died nearby: ${v.name} ${how}.`);
+      const seen = `${v.name} just died nearby: ${v.name} ${how}.`;
+      remember(w, o, seen);
+      trigger(o, seen);
     } else {
       remember(w, o, `News: ${v.name} ${how}.`);
       if (!o.asleep) trigger(o, `News: ${v.name} ${how}.`);
