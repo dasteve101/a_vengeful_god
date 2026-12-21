@@ -34,12 +34,12 @@ for (let i = 0; i < days * TICKS_PER_DAY; i++) {
     const s = villageSummary(w);
     console.log(
       `== day ${dayNumber(w)} ${clock(w)}: pop ${s.population}, beds ${s.beds}, farms ${s.farms.total}, ` +
-        `food ${s.foodDays} days, stores {${invString(s.stores)}}, piety ${s.avgPiety}, weather ${w.weather.current}`,
+        `food ${s.foodDays} days, stores {${invString(s.stores)}}, weather ${w.weather.current}`,
     );
     for (const v of livingVillagers(w)) {
       console.log(
         `   ${v.name.padEnd(7)} hp ${Math.round(v.health)} hun ${Math.round(v.hunger)} en ${Math.round(v.energy)} ` +
-          `warm ${Math.round(v.warmth)} piety ${Math.round(v.piety)} | ${v.asleep ? "sleeping" : (v.task?.label ?? "idle")} | ${invString(v.inventory)}`,
+          `warm ${Math.round(v.warmth)} | ${v.asleep ? "sleeping" : (v.task?.label ?? "idle")} | ${invString(v.inventory)}`,
       );
     }
     if (livingVillagers(w).length === 0) {

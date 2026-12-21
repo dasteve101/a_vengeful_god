@@ -149,24 +149,12 @@ describe("the shrine ritual", () => {
 });
 
 describe("faith", () => {
-  it("founders span devout to doubting; faith sets prayer gain and when they long for God", async () => {
-    const { FAITH, describeFaith } = await import("@avg/sim");
+  it("founders span devout to doubting", async () => {
+    const { describeFaith } = await import("@avg/sim");
     const w = calm(90);
     const faiths = w.villagers.map((v) => v.faith).sort();
     expect(faiths).toEqual(["devout", "doubting", "faithful", "faithful", "practical"]);
-    const devout = w.villagers.find((v) => v.faith === "devout")!;
-    const doubter = w.villagers.find((v) => v.faith === "doubting")!;
-    expect(devout.piety).toBe(FAITH.devout.startPiety);
-    expect(describeFaith("devout")).toMatch(/1.5×.*every day/);
-    // A day without prayer: the devout one longs for the shrine; the doubter never does.
-    for (const v of [devout, doubter]) {
-      v.triggers = [];
-      v.asleep = false;
-    }
-    devout.lastPrayedTick = doubter.lastPrayedTick = w.tick - TICKS_PER_DAY;
-    for (let i = 0; i < 5; i++) stepWorld(w);
-    expect(devout.longing).toBe(true);
-    expect(doubter.longing).toBeFalsy();
+    expect(describeFaith("devout")).toMatch(/matters deeply/);
   });
 });
 

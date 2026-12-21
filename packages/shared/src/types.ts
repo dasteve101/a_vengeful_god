@@ -146,7 +146,6 @@ export type Action =
   | { type: "place_blueprint"; building: BuildingType; target: TargetSpec }
   /** building: which kind of unfinished building to work on ("any" or omitted = the nearest). */
   | { type: "build"; building?: BuildingType | "any"; blueprint?: TargetSpec }
-  | { type: "pray" }
   /** Go to the shrine for the ritual (once a day) that asks the Watcher for a new villager. */
   | { type: "attend_ritual" }
   | { type: "say"; text: string }
@@ -237,7 +236,6 @@ export interface VillagerPublic {
   hunger: number;
   energy: number;
   warmth: number;
-  piety: number;
   inventory: Inventory;
   preference: string;
   personality: string;

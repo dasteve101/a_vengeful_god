@@ -89,12 +89,12 @@ describe("reflection", () => {
   it("blessings queue reflections; a reflection becomes a belief, and can revise one", () => {
     const w = calm(66);
     const v = w.villagers[0]!;
-    v.recent.push({ tick: w.tick, text: "Offered 3 berries to God (piety 30)." });
+    v.recent.push({ tick: w.tick, text: "Watched the sunrise at the shrine." });
     bless(w, v, "heal");
     const input = takeReflection(w, v)!;
     expect(input.kind).toBe("blessing");
     expect(input.role).toBe("target");
-    expect(input.before.join(" ")).toMatch(/Offered 3 berries/);
+    expect(input.before.join(" ")).toMatch(/sunrise at the shrine/);
     applyReflection(w, v, { interpretation: "God liked my offering.", belief: { text: "Offering berries earns God's healing.", confidence: 60 }, replaces: 0 });
     expect(v.beliefs).toHaveLength(1);
     applyReflection(w, v, { interpretation: "It was the berries.", belief: { text: "God loves berry offerings.", confidence: 80 }, replaces: 1 });

@@ -142,7 +142,6 @@ export class InspectPanel {
         bar(v.hunger, "#ffb74d", "hunger"),
         bar(v.energy, "#64b5f6", "energy"),
         bar(v.warmth, "#ff8a65", "warmth"),
-        bar(v.piety, "#e6c35c", "piety"),
       ),
     );
     out.push(el("h3", { text: "Carrying" }));

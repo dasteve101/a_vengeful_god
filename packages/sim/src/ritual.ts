@@ -268,7 +268,6 @@ export function resolveRitual(w: World, outcome: RitualOutcome, proposal?: Propo
   );
   nv.hunger = 0;
   nv.energy = 100;
-  nv.piety = Math.max(nv.piety, 30); // fresh from the Watcher's hand
   nv.knownPlaces = new Set([...a.knownPlaces, ...b.knownPlaces]);
   nv.triggers = [
     `You have just come into being at the shrine, by the Watcher's will, at the request of ${a.name} and ${b.name}. They asked for someone like you: "${proposal.personality}" Look around, find out what the village needs, and get to work.`,

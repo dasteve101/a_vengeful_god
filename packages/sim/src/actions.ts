@@ -15,7 +15,6 @@ import { extinguish, fireNear, isBurning } from "./fire.ts";
 import { findPath } from "./path.ts";
 import { routeToPoint } from "./targets.ts";
 import { favouriteSpeed, skill } from "./skills.ts";
-import { faithOf, prayed } from "./faith.ts";
 import { experience } from "./divine.ts";
 import { arriveAtRitual, cannotAttend, ritualShrineFor, shrineAvailable, waitAtRitual } from "./ritual.ts";
 import {
@@ -334,10 +333,6 @@ function startTask(w: World, v: Villager, a: Action): Task | string {
       t.siteId = r.building!.id;
       return t;
     }
-    case "pray": {
-      const r = routeToBuilding(w, v, (b) => (b.type === "shrine" || b.type === "temple") && b.complete);
-      return r ? newTask(w, a, r) : "There is no shrine to pray at.";
-    }
     case "shelter": {
       const houses = [...w.buildings.values()].filter((b) => b.type === "house" && b.complete);
       if (!houses.length) return "There is no house to shelter in.";
@@ -589,12 +584,12 @@ function arrive(w: World, v: Villager, t: Task): Step {
         const needs = invTotal(b.needs) ? `it still needs ${invString(b.needs)} and ${Math.ceil(b.workLeft)} min of work` : `it needs ${Math.ceil(b.workLeft)} min of work`;
         return { done: `Arrived at the ${nice(b.type)} (unfinished: ${needs}). Standing here does nothing: only build delivers materials and builds it.` };
       }
-      // Standing at a shrine does nothing by itself: say how to pray or ask for a new person.
+      // Standing at a shrine does nothing by itself: only attend_ritual asks for a new person.
       if (b && (b.type === "shrine" || b.type === "temple") && b.complete) {
         const waiting = livingVillagers(w).filter((o) => o.task?.action.type === "attend_ritual" && o.task.buildingId === b.id && o.task.arrivedTick !== undefined);
         const how = shrineAvailable(w, b)
-          ? `Only attend_ritual asks the Watcher for a new person${waiting.length ? ` (${waiting.map((o) => o.name).join(" and ")} ${waiting.length > 1 ? "are" : "is"} waiting here for the ritual)` : ""}; pray is how to pray.`
-          : "This shrine has held its ritual today; it is still a place to pray (pray).";
+          ? `Only attend_ritual asks the Watcher for a new person${waiting.length ? ` (${waiting.map((o) => o.name).join(" and ")} ${waiting.length > 1 ? "are" : "is"} waiting here for the ritual)` : ""}.`
+          : "This shrine has held its ritual today.";
         return { done: `Arrived at the ${nice(b.type)}. Just standing here does nothing. ${how}` };
       }
       if (b && b.type === "witch_hut" && b.complete) {
@@ -844,14 +839,6 @@ function work(w: World, v: Villager, t: Task, minutes: number): Step {
       // Stay in until it is safe out: no cold weather (and day), and warm again.
       const cold = isNight(w) || ["rain", "storm", "blizzard"].includes(w.weather.current);
       if (!cold && v.warmth >= 90) return { done: `The cold has passed; you are warm again (warmth ${Math.round(v.warmth)}).` };
-      return "running";
-    }
-    case "pray": {
-      const temple = b?.type === "temple" ? 2 : 1;
-      v.piety = Math.min(100, v.piety + (minutes / CONFIG.work.prayMinutesPerPiety) * temple * faithOf(v).gain);
-      if (t.progress === 0) prayed(w, v);
-      t.progress += minutes;
-      if (t.progress >= 60 || v.piety >= 100) return { done: `Prayed for an hour (piety ${Math.round(v.piety)}).` };
       return "running";
     }
     case "place_blueprint": {

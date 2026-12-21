@@ -69,5 +69,5 @@ export function expansionistUrge(w: World, info: { shrinesFree: number; waiting:
 function pickPartner(v: Villager, living: Villager[]): Villager | undefined {
   return living
     .filter((o) => o !== v && !o.asleep && o.ritualFailedWith?.id !== v.id && v.ritualFailedWith?.id !== o.id)
-    .sort((a, b) => b.piety - a.piety)[0];
+    .sort((a, b) => Math.hypot(a.pos.x - v.pos.x, a.pos.y - v.pos.y) - Math.hypot(b.pos.x - v.pos.x, b.pos.y - v.pos.y))[0];
 }

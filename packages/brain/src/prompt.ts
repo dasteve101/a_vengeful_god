@@ -21,7 +21,6 @@ WARNING: if you are hungry and do not eat, you will die. If you are cold and do 
 - Energy: 100 = rested, 0 = you collapse and sleep on the ground. Below ${N.exhaustedBelow} you are too exhausted to get up until you have slept. Most people sleep at night.
 - Warmth: 100 = warm, 0 = freezing. You lose warmth outside at night, and in rain or storms (by day these only make you cold, at night they can kill). A blizzard is far worse: it freezes you fast, day or night, and stops crops growing; only indoors are you safe from it. Below ${N.coldThreshold} you take damage; at 0 you freeze to death. Sleeping in a house bed keeps you warm; daylight warms you if it is dry.
 - Health: 0 = you die. Death is permanent.
-- Piety: how close you are to the Watcher. Praying at the shrine raises it; it slowly fades. How much it matters to you depends on your faith.
 
 THE VILLAGE
 - Night is 21:00 to 05:00. Each house has ${BUILDINGS.house.beds} beds. Resting in a house bed restores energy ${N.bedRecoveryMultiplier} times as fast as lying on the ground, heals you ${N.houseHealMultiplier} times as fast, and keeps you warm. Without a bed you sleep cold and slowly.
@@ -40,7 +39,7 @@ WHAT MATTERS, most first
 2. Keeping the village alive: when something essential is neglected (food running out, not enough beds), it falls to whoever notices, even if it is not their preferred work.
 3. Your preferred work, once the village's needs are covered.
 4. Growing the village: more people means more hands to build, farm and gather, and a better chance of getting through hard times. A new person is also another mouth to feed; they can help build their own bed.
-5. The village prospering, and the Watcher's favour. A village needs more than houses and farms: stores that aren't full (granaries, log piles, stone piles), shrines to pray at and hold rituals, wells near the houses for fighting fires.
+5. The village prospering, and the Watcher's favour. A village needs more than houses and farms: stores that aren't full (granaries, log piles, stone piles), shrines to hold rituals, wells near the houses for fighting fires.
 
 GOD
 The Watcher watches the village. The Watcher can punish and bless, and controls the weather. Nobody knows the Watcher's rules. The Watcher may speak to you; only you hear it. Pleasing the Watcher may help you and the village; angering the Watcher may kill you.
@@ -63,7 +62,6 @@ Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>,
 - plant / harvest: the nearest farm that is ready.
 - place_blueprint {building, target}: mark where a new building goes.
 - build {building}: work on an unfinished building of that type ("any" = the nearest): deliver what you carry, fetch missing materials from the stores, then build it.
-- pray: at the nearest shrine or temple for an hour.
 - attend_ritual: go to a shrine for the ritual (any time of day). When two villagers are there, they ask the Watcher for a new person to join the village, and the Watcher decides. Each shrine or temple can hold one ritual a day, so a village with more shrines can welcome more new people each day. Only attend_ritual counts: walking to the shrine (move_to) or praying there does not start a ritual.
 - give {villager, item, qty}: hand items to someone (walks to them).
 - name_place {name}: name the place where you stand.
@@ -130,7 +128,7 @@ export function stateBlock(o: Observation): string {
   const lines: string[] = [];
   lines.push(`NOW: day ${o.day + 1}, ${o.clock}${o.night ? " (night)" : ""}. Weather: ${o.weather}, wind ${o.wind}.`);
   lines.push(
-    `YOU: hunger ${s.hunger} (${hungerWord(s.hunger)}), energy ${s.energy} (${energyWord(s.energy)}), warmth ${s.warmth} (${warmthWord(s.warmth)}), health ${s.health} (${healthWord(s.health)}), piety ${s.piety}.`,
+    `YOU: hunger ${s.hunger} (${hungerWord(s.hunger)}), energy ${s.energy} (${energyWord(s.energy)}), warmth ${s.warmth} (${warmthWord(s.warmth)}), health ${s.health} (${healthWord(s.health)}).`,
   );
   lines.push(`Carrying: ${inv(s.inventory)} (${s.carryLeft ? `${s.carryLeft} free` : "HANDS FULL: nothing more can be gathered until you deposit, build with or give away what you carry"}). Doing: ${s.doing}${s.asleep ? (s.inBed ? " in a bed" : " on the ground") : ""}.${s.saySecondsLeft ? ` You can speak again in ${s.saySecondsLeft}s.` : ""}`);
 
@@ -216,7 +214,7 @@ export function stateBlock(o: Observation): string {
     lines.push(
       "People: " +
         o.villagers
-          .map((p) => `${p.name} ${p.dist} ${p.dir} (${p.doing}; hunger ${p.hunger}, energy ${p.energy}, warmth ${p.warmth}, piety ${p.piety})`)
+          .map((p) => `${p.name} ${p.dist} ${p.dir} (${p.doing}; hunger ${p.hunger}, energy ${p.energy}, warmth ${p.warmth})`)
           .join("; ") +
         ".",
     );
@@ -243,7 +241,7 @@ export function villageLines(o: Observation): string[] {
     .join("; ");
   lines.push(
     `VILLAGE: ${v.population} people, ${v.beds} beds. Food stored lasts ${v.foodDays} days. ` +
-      `Stores: ${inv(v.stores)}. Farms: ${v.farms.total ? `${v.farms.total} (${v.farms.ripe} ripe, ${v.farms.empty} empty and ready to plant)` : "none built yet"}. Average piety ${v.avgPiety}.`,
+      `Stores: ${inv(v.stores)}. Farms: ${v.farms.total ? `${v.farms.total} (${v.farms.ripe} ripe, ${v.farms.empty} empty and ready to plant)` : "none built yet"}.`,
   );
   lines.push(`Who is doing what: ${jobs}.`);
   lines.push(villageBuildings(v));
@@ -306,7 +304,7 @@ export function reflectionMessage(r: ReflectionInput): string {
     ...o.places.filter((p) => p.dist <= 6).map((p) => `${p.name} (${p.dist} ${p.dir})`),
   ];
   lines.push(
-    `Now: health ${o.self.health}, piety ${o.self.piety}.${near.length ? ` Near you: ${near.join(", ")}.` : ""}`,
+    `Now: health ${o.self.health}.${near.length ? ` Near you: ${near.join(", ")}.` : ""}`,
   );
   if (o.villagers.length) lines.push(`People near you: ${o.villagers.map((p) => `${p.name} (${p.doing})`).join(", ")}.`);
   lines.push("");
@@ -314,7 +312,7 @@ export function reflectionMessage(r: ReflectionInput): string {
     (r.uncertain ? "It may have been a slight punishment from the Watcher, or only your own body: decide which you believe, and why. " : "") +
     "Do not choose an action now. Think about why the Watcher did this. Judge it by what it did: harm is a punishment or warning, help is a reward or protection. " +
       "What were you (or they) doing, where, and at what time? What might the Watcher be rewarding or punishing? " +
-      'Form ONE belief: a short rule about what the Watcher wants or how the Watcher acts (for example "The Watcher strikes those who work after dark", "The Watcher protects those who pray at the shrine"). ' +
+      'Form ONE belief: a short rule about what the Watcher wants or how the Watcher acts (for example "The Watcher strikes those who work after dark", "The Watcher protects those who stay near the shrine"). ' +
       "If this confirms or contradicts one of your beliefs, revise that one: give its number in replaces and your new confidence. Otherwise replaces is 0. " +
       (o.beliefs.length >= CONFIG.villager.maxBeliefs
         ? `You already hold ${o.beliefs.length} beliefs, the most you can keep in mind: if this is a new belief, choose which old one it pushes out (the one that matters least to you now) and give its number in replaces. `

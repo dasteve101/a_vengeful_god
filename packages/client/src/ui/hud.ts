@@ -64,7 +64,7 @@ export class StatusBar {
     const foodWarn = s.foodDays < 1.5 ? " ⚠" : "";
     this.info.textContent =
       `👥 ${s.population}   🪦 ${dead.length}   🛏 ${s.beds}${bedsWarn}   🌾 ${s.foodDays}d${foodWarn}   ` +
-      `🪵 ${s.stores.wood ?? 0}   🪨 ${s.stores.stone ?? 0}   🙏 ${s.avgPiety}`;
+      `🪵 ${s.stores.wood ?? 0}   🪨 ${s.stores.stone ?? 0}`;
     this.info.title = dead.length
       ? `Deaths: ${dead.length}\n${dead.map((v) => `${v.name}: ${v.causeOfDeath ?? "unknown"}, day ${Math.floor((CONFIG.time.startMinute + (v.diedTick ?? 0) * MINUTES_PER_TICK) / 1440) + 1}`).join("\n")}`
       : "No deaths yet";

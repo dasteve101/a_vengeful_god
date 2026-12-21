@@ -71,7 +71,6 @@ export interface Villager {
   hunger: number;
   energy: number;
   warmth: number;
-  piety: number;
   inventory: Inventory;
   preference: string;
   personality: string;
@@ -92,10 +91,6 @@ export interface Villager {
   bedRequest?: { fromId: number; tick: number };
   /** Energy before this tick's update (to notice crossing a threshold). */
   lastEnergy?: number;
-  /** Already told they long to pray (until they do). */
-  longing?: boolean;
-  /** When they last prayed. */
-  lastPrayedTick?: number;
   /** Who they last failed to agree with at the ritual, and when. */
   ritualFailedWith?: { id: number; tick: number };
   beliefs: Belief[];
@@ -376,7 +371,6 @@ export function newVillager(
     hunger: 20,
     energy: 90,
     warmth: 100,
-    piety: FAITH[spec.faith ?? "faithful"].startPiety,
     inventory: {},
     preference: spec.preference,
     personality: spec.personality,

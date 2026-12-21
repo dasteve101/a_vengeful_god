@@ -1,6 +1,5 @@
 import { CONFIG, MINUTES_PER_DAY, MINUTES_PER_TICK, TICKS_PER_DAY, realSecondsToTicks } from "./config.ts";
 import { updateRitual } from "./ritual.ts";
-import { updateFaith } from "./faith.ts";
 import { experience } from "./divine.ts";
 import { updateAnimals } from "./animals.ts";
 import { fireEffects, fireNear, updateFire } from "./fire.ts";
@@ -159,7 +158,6 @@ function updateNeeds(w: World, v: Villager, m: number) {
     v.health = Math.min(100, v.health + n.healthRegenPerDay * rest * perDay);
   }
 
-  v.piety = Math.max(0, v.piety - n.pietyDecayPerDay * perDay);
 
   // Carried meat rots after a while (meat in the granary keeps).
   if (invCount(v.inventory, "meat") > 0) {
@@ -195,7 +193,6 @@ function updateNeeds(w: World, v: Villager, m: number) {
     x <= n.exhaustedBelow ? `You are very tired and about to collapse (energy ${x}).` : `You are tired (energy ${x}).`,
   );
   v.warmthAlert = alert(v, v.warmth, v.warmthAlert, n.warmthAlerts, (x) => `You are cold (warmth ${x}).`);
-  updateFaith(w, v);
 }
 
 function alert(v: Villager, value: number, last: number, thresholds: number[], msg: (x: number) => string): number {

@@ -66,7 +66,6 @@ export interface SeenVillager {
   hunger: number;
   energy: number;
   warmth: number;
-  piety: number;
   doing: string;
   preference: string;
   carrying: Inventory;
@@ -92,7 +91,6 @@ export interface VillageSummary {
   stores: Inventory;
   /** Days the stored food lasts at current population. */
   foodDays: number;
-  avgPiety: number;
   /** Who is doing what, by job. */
   jobs: Record<string, string[]>;
   blueprints: { type: BuildingType; needs: Inventory; helpers: number; workLeft: number }[];
@@ -113,7 +111,6 @@ export interface Observation {
     hunger: number;
     energy: number;
     warmth: number;
-    piety: number;
     inventory: Inventory;
     carryLeft: number;
     doing: string;
@@ -167,7 +164,6 @@ export function jobOf(v: Villager): string {
     case "build":
     case "place_blueprint":
       return "building";
-    case "pray":
     case "attend_ritual":
       return "worship";
     case "eat":
@@ -250,7 +246,6 @@ export function villageSummary(w: World): VillageSummary {
     farms,
     stores,
     foodDays: Math.round((foodValue / needPerDay) * 10) / 10,
-    avgPiety: living.length ? r(living.reduce((a, v) => a + v.piety, 0) / living.length) : 0,
     jobs,
     blueprints,
   };
@@ -312,7 +307,6 @@ export function observe(w: World, v: Villager): Observation {
       hunger: r(o.hunger),
       energy: r(o.energy),
       warmth: r(o.warmth),
-      piety: r(o.piety),
       doing: o.asleep ? "sleeping" : (o.task?.label ?? "idle"),
       preference: o.preference,
       carrying: { ...o.inventory },
@@ -359,7 +353,6 @@ export function observe(w: World, v: Villager): Observation {
       hunger: r(v.hunger),
       energy: r(v.energy),
       warmth: r(v.warmth),
-      piety: r(v.piety),
       inventory: { ...v.inventory },
       carryLeft: CONFIG.villager.carryCapacity - Object.values(v.inventory).reduce((a, b) => a + (b ?? 0), 0),
       doing: v.asleep ? "sleeping" : (v.task?.label ?? "idle"),

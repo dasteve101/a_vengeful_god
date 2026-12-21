@@ -45,7 +45,7 @@ function circumstances(w: World, v: Villager) {
   const o = observe(w, v);
   const doing = v.asleep
     ? v.bedId !== undefined ? "asleep in a house bed" : "asleep on the ground"
-    : v.task ? v.task.label.replace(/^pray$/, "praying").replace(/^sleep$/, "going to sleep")
+    : v.task ? v.task.label.replace(/^sleep$/, "going to sleep")
     : "standing idle";
   const near = [
     ...o.places.filter((p) => p.dist <= 5).map((p) => p.name),

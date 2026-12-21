@@ -66,7 +66,6 @@ export const CONFIG = {
     shelterPerHouse: 2,
     /** Health restored per game hour while being healed in a witch's hut (one person at a time). */
     witchHealPerHour: 20,
-    pietyDecayPerDay: 5,
     /** Hunger levels (rising) that trigger a decision. */
     hungerAlerts: [60, 80, 95],
     /** At this hunger a villager faints: drops their task (and may blame the Watcher). */
@@ -97,7 +96,6 @@ export const CONFIG = {
     eatMinutes: 5,
     plantMinutes: 30,
     harvestMinutes: 30,
-    prayMinutesPerPiety: 3,
     farmGrowDays: 2,
     farmYield: 14,
     nameRadius: 5,

@@ -44,10 +44,6 @@ export function scriptedDecide(o: Observation, role: string): Decision {
     return d("Time to rest.", { type: "sleep" });
   }
 
-  // Feeling far from the Watcher (their faith decides when): go and pray.
-  if (o.triggers.some((t) => t.startsWith("You feel far from the Watcher")) && s.doing !== "pray" && !o.night) {
-    return d("I feel far from the Watcher; I'll pray.", { type: "pray" });
-  }
 
   // The ritual: when the village can feed and house another, the builder and the farmer go
   // (or anyone, once someone is already waiting).
@@ -126,7 +122,6 @@ export function scriptedDecide(o: Observation, role: string): Decision {
       return d("Looking for game.", { type: "move_to", target: `dir:${["N", "E", "S", "W"][o.day % 4]}:12` });
     }
     default:
-      if (s.piety < 40) return d("I should pray.", { type: "pray" });
       if (carrying("berries") >= 6) return d("Storing berries.", { type: "deposit", item: "berries", qty: 0 });
       return d("Foraging.", { type: "gather", resource: "berries" });
   }
@@ -138,6 +133,5 @@ function remark(o: Observation): string | undefined {
   if (v.foodDays < 1.5) return `${near}, the granary is nearly empty. We need berries or a harvest soon!`;
   if (v.beds < v.population) return `There are ${v.population} of us and only ${v.beds} beds. Help build a house?`;
   if (o.self.hunger > 60) return "My stomach is growling. I should eat soon.";
-  if (o.self.piety < 15) return "I haven't prayed in a while. I hope the Watcher isn't angry.";
   return undefined;
 }
