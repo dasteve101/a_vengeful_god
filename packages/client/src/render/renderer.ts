@@ -544,13 +544,29 @@ export class Renderer {
         ctx.fillText("z".repeat(1 + (Math.floor(now / 500) % 3)), s.x + cam.zoom * 0.5, top - (showNames ? 10 : 0));
       }
     }
-    // Sleepers inside houses.
-    for (const b of w.buildings.values()) {
-      if (b.type !== "house" || b.sleepers.length === 0) continue;
+    // Who is inside each house or witch hut: names stacked above it (sleepers with "z").
+    const inside = new Map<number, Villager[]>();
+    for (const v of w.villagers) {
+      if (!v.alive || !isIndoors(v)) continue;
+      const id = v.asleep && v.bedId !== undefined ? v.bedId : v.task?.buildingId;
+      if (id === undefined) continue;
+      inside.set(id, [...(inside.get(id) ?? []), v]);
+    }
+    const zs = "z".repeat(1 + (Math.floor(now / 500) % 3));
+    ctx.font = "600 11px system-ui, sans-serif";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(0,0,0,0.75)";
+    for (const [id, people] of inside) {
+      const b = w.buildings.get(id);
+      if (!b) continue;
       const s = this.worldToScreen(cam, { x: b.pos.x + b.w / 2, y: b.pos.y });
-      ctx.font = "italic 11px system-ui";
-      ctx.fillStyle = "#cfe0ff";
-      ctx.fillText(`${"z".repeat(1 + (Math.floor(now / 500) % 3))} ${b.sleepers.length}`, s.x, s.y);
+      people.forEach((v, i) => {
+        const text = v.asleep ? `${v.name} ${zs}` : v.name;
+        const y = s.y - 2 - (people.length - 1 - i) * 12;
+        ctx.strokeText(text, s.x, y);
+        ctx.fillStyle = v.color;
+        ctx.fillText(text, s.x, y);
+      });
     }
   }
 
