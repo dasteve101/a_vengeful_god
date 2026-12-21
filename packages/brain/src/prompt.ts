@@ -16,6 +16,7 @@ const N = CONFIG.needs;
 export const SYSTEM_PROMPT = `You are a villager in a small medieval village, surrounded by forest, rocks, berry bushes and water. You decide one action at a time. Your body carries it out (walking, chopping, carrying) while time keeps passing, and you will be asked again when it finishes or something happens.
 
 YOUR BODY (check it every time)
+WARNING: if you are hungry and do not eat, you will die. If you are cold and do not get warm (a house, a house bed, or daylight in dry weather), you will die. Nothing else matters if you are dead.
 - Hunger: 0 = full, 100 = you die of starvation. It rises about ${N.hungerPerDay} per day; at ${N.faintHunger} you grow faint. Nobody will feed you unless you ask.
 - Energy: 100 = rested, 0 = you collapse and sleep on the ground. Below ${N.exhaustedBelow} you are too exhausted to get up until you have slept. Most people sleep at night.
 - Warmth: 100 = warm, 0 = freezing. You lose warmth outside at night, and in rain or storms (by day these only make you cold, at night they can kill). A blizzard is far worse: it freezes you fast, day or night, and stops crops growing; only indoors are you safe from it. Below ${N.coldThreshold} you take damage; at 0 you freeze to death. Sleeping in a house bed keeps you warm; daylight warms you if it is dry.
@@ -135,12 +136,18 @@ export function stateBlock(o: Observation): string {
   if (o.weather === "blizzard" && s.freezeHours !== undefined) {
     lines.push(
       `!!! BLIZZARD: you are outside and freezing fast (warmth ${s.warmth}; at this rate you die in about ${s.freezeHours < 1 ? "less than an hour" : `${Math.round(s.freezeHours)} hour${Math.round(s.freezeHours) > 1 ? "s" : ""}`}). ` +
-        "Only inside a house (shelter) or in a house bed are you safe until it passes. !!!",
+        "Only inside a house (shelter) or in a house bed are you safe until it passes. If you stay outside, you will die. !!!",
     );
   } else if (s.freezeHours !== undefined && s.warmth < 60) {
     lines.push(
       `!!! YOU ARE FREEZING: warmth ${s.warmth} and falling; at 0 you die, in about ${s.freezeHours < 1 ? "less than an hour" : `${Math.round(s.freezeHours)} hour${Math.round(s.freezeHours) > 1 ? "s" : ""}`} at this rate. ` +
-        `A house (shelter) or a house bed (sleep${v.freeBeds ? `: ${v.freeBeds} free` : ": none free"}) would warm you. !!!`,
+        `A house (shelter) or a house bed (sleep${v.freeBeds ? `: ${v.freeBeds} free` : ": none free"}) would warm you. If you do not get warm, you will die. !!!`,
+    );
+  }
+  if (s.hunger >= 60) {
+    const hours = Math.max(0, Math.round(((100 - s.hunger) / N.hungerPerDay) * 24));
+    lines.push(
+      `!!! YOU ARE ${s.hunger >= 80 ? "STARVING" : "VERY HUNGRY"}: hunger ${s.hunger}; at 100 you die, in about ${hours < 1 ? "less than an hour" : `${hours} hour${hours > 1 ? "s" : ""}`} without food. If you do not eat, you will die. !!!`,
     );
   }
   if (s.health < 70 && s.doing !== "be healed at the witch hut" && v.witchHuts > 0) {
