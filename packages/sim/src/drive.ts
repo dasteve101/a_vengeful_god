@@ -22,14 +22,13 @@ export const DRIVE: Record<Drive, DriveSpec> = {
   expansionist: {
     label: "Expansionist",
     icon: "🌱",
-    describe: "Expansionist: wants the village to grow; feels it can afford a new person sooner, and urges others to the shrine",
+    describe: "Expansionist: wants the village to grow; always thinks the village can take one more, and urges others to the shrine",
     prompt:
-      "Expansionist: more than anything you want the village to grow. Every new person is more hands and a stronger village; you think it can afford one as soon as there is a day's food in store. " +
+      "Expansionist: more than anything you want the village to grow. Every new person is more hands and a stronger village; you think it can always afford one more. " +
       "You go to the shrine for the ritual whenever you can (attend_ritual), talk others into coming with you, and at the ritual you would rather compromise than leave with nobody.",
   },
 };
 
-export const EXPANSIONIST_FOOD_DAYS = 1;
 /** How often an expansionist feels the urge to go to the shrine (daytime, game minutes). */
 const URGE_EVERY_MINUTES = 120;
 
@@ -46,11 +45,11 @@ export function rollFoundingDrives(rng: Rng, n: number): (Drive | undefined)[] {
 export const rollDrive = (rng: Rng): Drive | undefined => (rng.chance(0.15) ? "expansionist" : undefined);
 
 /**
- * An expansionist's urge: every couple of daytime hours, while the village has a day's food and a
+ * An expansionist's urge: every couple of daytime hours, while a
  * shrine is free with nobody waiting, they feel it is time to go and ask someone to come.
  */
-export function expansionistUrge(w: World, info: { shrinesFree: number; waiting: string[]; foodDays: number }) {
-  if (!info.shrinesFree || info.waiting.length || info.foodDays < EXPANSIONIST_FOOD_DAYS) return;
+export function expansionistUrge(w: World, info: { shrinesFree: number; waiting: string[] }) {
+  if (!info.shrinesFree || info.waiting.length) return;
   const m = minuteOfDay(w);
   if (m < 7 * 60 || m >= 19 * 60) return;
   const living = livingVillagers(w);
@@ -62,7 +61,7 @@ export function expansionistUrge(w: World, info: { shrinesFree: number; waiting:
     const partner = pickPartner(v, living);
     trigger(
       v,
-      `You long for the village to grow: there is food in store and a shrine is free. Two people at the shrine (attend_ritual) could ask the Watcher for a new person${partner ? `; ${partner.name} might come with you` : ""}.`,
+      `You long for the village to grow: a shrine is free. Two people at the shrine (attend_ritual) could ask the Watcher for a new person${partner ? `; ${partner.name} might come with you` : ""}.`,
     );
   }
 }

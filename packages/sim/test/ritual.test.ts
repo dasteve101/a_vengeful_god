@@ -171,23 +171,19 @@ describe("faith", () => {
 });
 
 describe("expansionist", () => {
-  it("one founder is an expansionist, who feels the urge to go to the shrine with only a day's food", () => {
+  it("one founder is an expansionist, who feels the urge to go to the shrine even with no food in store", () => {
     const w = calm(61);
     const exp = w.villagers.filter((v) => v.drive === "expansionist");
     expect(exp.length).toBe(1);
-    // Food for between 1 and 2 days: not ready for most, but enough for the expansionist.
+    // No food at all: nothing stops anyone choosing a ritual.
     for (const b of w.buildings.values()) if (b.type === "granary") b.stock = {};
     for (const v of w.villagers) v.inventory = {};
-    const granary = [...w.buildings.values()].find((b) => b.type === "granary")!;
-    const days = () => observe(w, w.villagers[0]!).village.foodDays;
-    while (days() < 1.2) granary.stock.grain = (granary.stock.grain ?? 0) + 1;
-    expect(ritualInfo(w).ready).toBe(false);
+    expect(observe(w, w.villagers[0]!).village.foodDays).toBe(0);
     w.tick = 100; // 08:00
     for (const v of w.villagers) (v.triggers = []), (v.hunger = 0), (v.energy = 90);
     run(w, 20);
     expect(exp[0]!.triggers.some((t) => /long for the village to grow/.test(t))).toBe(true);
-    const others = w.villagers.filter((v) => v !== exp[0]);
-    expect(others.some((v) => v.triggers.some((t) => /long for the village to grow|ready for a new person/.test(t)))).toBe(false);
+    expect(w.villagers.some((v) => v.triggers.some((t) => /shrine is free today/.test(t)))).toBe(true);
     expect(observe(w, exp[0]!).drive).toMatch(/Expansionist/);
   });
 });

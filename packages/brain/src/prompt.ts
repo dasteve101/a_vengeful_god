@@ -4,7 +4,7 @@
 //   3. state: changes every decision
 import type { ForgetInput, ReflectionInput } from "@avg/sim";
 import type { Inventory } from "@avg/shared";
-import { EXPANSIONIST_FOOD_DAYS, notReadyReason, readyToGrow, BUILDINGS, CONFIG, MINUTES_PER_DAY, MINUTES_PER_TICK, type Observation } from "@avg/sim";
+import { BUILDINGS, CONFIG, MINUTES_PER_DAY, MINUTES_PER_TICK, type Observation } from "@avg/sim";
 
 const cost = (inv: Inventory) =>
   Object.entries(inv)
@@ -38,7 +38,7 @@ WHAT MATTERS, most first
 1. Staying alive: food, sleep, warmth, and getting away from danger (fire, attacking animals) or fighting it.
 2. Keeping the village alive: when something essential is neglected (food running out, not enough beds), it falls to whoever notices, even if it is not their preferred work.
 3. Your preferred work, once the village's needs are covered.
-4. Growing the village: more people means more hands to build, farm and gather, and a better chance of getting through hard times. A village with food to spare (${CONFIG.ritual.readyFoodDays}+ days stored, or ${CONFIG.ritual.smallVillageFoodDays}+ if only ${CONFIG.ritual.smallVillage} or fewer are left) can afford a new person; they can help build their own bed.
+4. Growing the village: more people means more hands to build, farm and gather, and a better chance of getting through hard times. A new person is also another mouth to feed; they can help build their own bed.
 5. The village prospering, and the Watcher's favour. A village needs more than houses and farms: stores that aren't full (granaries, log piles, stone piles), shrines to pray at and hold rituals, wells near the houses for fighting fires. VILLAGE NEEDS shows what is missing.
 
 GOD
@@ -246,7 +246,7 @@ export function villageLines(o: Observation): string[] {
         ? `RITUAL: every shrine has held its ritual today (one per shrine per day)${o.village.population < CONFIG.ritual.maxPopulation ? "; another shrine would allow another ritual each day" : ""}.`
         : `RITUAL: ${r.shrinesFree > 1 ? `${r.shrinesFree} shrines` : "the shrine"} can still hold a ritual today (one per shrine per day). ` +
             (r.waiting.length ? `Waiting at the shrine: ${r.waiting.join(", ")}${r.waiting.length === 1 ? " (one more person is needed)" : ""}.` : "Nobody is waiting at the shrine yet.") +
-            (r.ready ? " The village can afford another person: two people at the shrine (attend_ritual) can ask the Watcher for one." : ""),
+            " Two people at the shrine (attend_ritual) can ask the Watcher for a new person.",
     );
   }
   return lines;
@@ -291,12 +291,6 @@ export function villageNeeds(v: Observation["village"], expansionist = false): s
     );
   if (v.population >= 5 && v.witchHuts === 0 && !v.blueprints.some((b) => b.type === "witch_hut"))
     parts.push("no witch_hut (not essential: it heals the hurt quickly, one at a time)");
-  const ready = readyToGrow(v) || (expansionist && v.foodDays >= EXPANSIONIST_FOOD_DAYS);
-  parts.push(
-    ready
-      ? "ready to welcome a new person: two villagers can ask the Watcher for one at the shrine ritual (attend_ritual)"
-      : `not yet ready for a new person (needs ${notReadyReason(v)})`,
-  );
   return `VILLAGE NEEDS: ${parts.join("; ")}.`;
 }
 

@@ -104,7 +104,7 @@ while (performance.now() - t0 - paused < seconds * 1000) {
     if (w.tick % 1200 === 0) {
       const s = villageSummary(w);
       const ri = ritualInfo(w);
-      console.log(`[${clock(w)}] == DAY ${dayNumber(w) + 1}: pop ${s.population}, beds ${s.beds}, farms ${s.farms.total} (${s.farms.ripe} ripe), food ${s.foodDays} days, stores {${invString(s.stores)}}, ready ${ri.ready}`);
+      console.log(`[${clock(w)}] == DAY ${dayNumber(w) + 1}: pop ${s.population}, beds ${s.beds}, farms ${s.farms.total} (${s.farms.ripe} ripe), food ${s.foodDays} days, stores {${invString(s.stores)}}, shrines free ${ri.shrinesFree}`);
       for (const v of livingVillagers(w)) console.log(`      ${v.name.padEnd(9)} hp ${Math.round(v.health)} hun ${Math.round(v.hunger)} en ${Math.round(v.energy)} warm ${Math.round(v.warmth)} piety ${Math.round(v.piety)} ${v.asleep ? (v.bedId !== undefined ? "in bed" : "asleep on ground") : (v.task?.label ?? "idle")}`);
     }
   }

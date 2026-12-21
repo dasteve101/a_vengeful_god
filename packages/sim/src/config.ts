@@ -194,11 +194,8 @@ export const CONFIG = {
     /** Whole proposal (name + personality), in words. */
     maxProposalWords: 250,
     maxPopulation: 50,
-    /** What the village should have before it asks for another mouth. */
-    readyFoodDays: 2,
-    /** A village this small (or smaller) needs hands most: ready with less food. */
+    /** A village this small (or smaller) is reminded how few are left. */
     smallVillage: 3,
-    smallVillageFoodDays: 1,
   },
 
   startingStock: {

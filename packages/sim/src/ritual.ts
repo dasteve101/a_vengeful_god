@@ -53,18 +53,6 @@ export interface RitualInfo {
   waiting: string[];
   /** Why the village can't hold one at all (no shrine, too many people), if so. */
   blocked?: string;
-  /** The village has food to spare and a spare bed: it can afford another person. */
-  ready: boolean;
-}
-
-/** Can the village afford another person? Enough food; a small village needs less. Beds can come later. */
-export function readyToGrow(s: { population: number; foodDays: number }): boolean {
-  return s.foodDays >= (s.population <= R().smallVillage ? R().smallVillageFoodDays : R().readyFoodDays);
-}
-
-/** Why not yet, in plain words (for the prompt). */
-export function notReadyReason(s: { population: number; foodDays: number }): string {
-  return `${s.population <= R().smallVillage ? R().smallVillageFoodDays : R().readyFoodDays}+ days of food stored`;
 }
 
 export const isShrine = (b: Building) => (b.type === "shrine" || b.type === "temple") && b.complete;
@@ -78,10 +66,8 @@ export function ritualInfo(w: World): RitualInfo {
     : livingVillagers(w).length >= R().maxPopulation
       ? "The village is as large as it can be."
       : undefined;
-  const s = villageSummary(w);
   const free = [...w.buildings.values()].filter((b) => shrineAvailable(w, b)).length;
   return {
-    ready: readyToGrow(s),
     held: free === 0,
     shrinesFree: free,
     waiting: attendees(w).map((v) => v.name),
@@ -161,7 +147,7 @@ export function waitAtRitual(w: World, v: Villager): "running" | "move" | { done
 
 /**
  * Each tick: start a ritual when two villagers are waiting at the same shrine. Also, once a day,
- * tell everyone awake when the village becomes able to afford another person.
+ * now and then, while a shrine is free, remind two villagers that they could hold one.
  */
 export function updateRitual(w: World) {
   if (w.ritual) return;
@@ -170,7 +156,7 @@ export function updateRitual(w: World) {
     const r = ritualInfo(w);
     if (!r.held && !r.blocked) {
       nudgePair(w, r);
-      expansionistUrge(w, { shrinesFree: r.shrinesFree, waiting: r.waiting, foodDays: villageSummary(w).foodDays });
+      expansionistUrge(w, { shrinesFree: r.shrinesFree, waiting: r.waiting });
     }
   }
   const byShrine = new Map<number, Villager[]>();
@@ -216,12 +202,12 @@ export function scriptedProposal(w: World): Proposal {
 }
 
 /**
- * While the village can afford another person and nobody is waiting at a shrine, every few daytime
+ * While a shrine is free and nobody is waiting at it, every few daytime
  * hours two villagers (the most devout of those free to go) each feel it is time, and are named to
  * each other. Just a thought in their heads: they may still say no.
  */
 function nudgePair(w: World, r: RitualInfo) {
-  if (!r.ready || r.waiting.length) return;
+  if (r.blocked || r.held || r.waiting.length) return;
   const m = minuteOfDay(w);
   if (m < 7 * 60 || m >= 19 * 60) return;
   if (w.ritualNudgeTick !== undefined && (w.tick - w.ritualNudgeTick) * MINUTES_PER_TICK < R().nudgeEveryMinutes) return;
@@ -241,7 +227,7 @@ function nudgePair(w: World, r: RitualInfo) {
   for (const [v, other] of [[a, b], [b, a]] as const) {
     trigger(
       v,
-      `You feel the village is ready for a new person: there is food to spare${livingVillagers(w).length <= R().smallVillage ? ", and so few of you are left" : ""}. You could go to the shrine with ${other.name} and ask the Watcher for one (attend_ritual).`,
+      `The shrine is free today${livingVillagers(w).length <= R().smallVillage ? ", and so few of you are left" : ""}. With ${other.name} you could ask the Watcher for a new person there (attend_ritual): another pair of hands, and another mouth to feed.`,
     );
   }
 }

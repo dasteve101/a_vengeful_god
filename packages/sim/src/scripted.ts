@@ -1,5 +1,4 @@
 import type { Action, Decision, FoodItem } from "@avg/shared";
-import { readyToGrow } from "./ritual.ts";
 import { invCount } from "./world.ts";
 import type { Observation } from "./observe.ts";
 
@@ -52,7 +51,7 @@ export function scriptedDecide(o: Observation, role: string): Decision {
 
   // The ritual: when the village can feed and house another, the builder and the farmer go
   // (or anyone, once someone is already waiting).
-  const ready = readyToGrow(v);
+  const ready = v.foodDays >= 2; // the scripted villagers keep their own rule of thumb
   if (o.ritual && !o.ritual.held && ready && s.doing !== "attend the ritual" && (role === "builder" || role === "farmer" || o.ritual.waiting.length === 1)) {
     return d("The village can feed another; going to the ritual.", { type: "attend_ritual" });
   }
