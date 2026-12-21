@@ -240,6 +240,7 @@ export function die(w: World, v: Villager, cause: string) {
       trigger(o, `${v.name} just died nearby: ${v.name} ${how}.`);
     } else {
       remember(w, o, `News: ${v.name} ${how}.`);
+      if (!o.asleep) trigger(o, `News: ${v.name} ${how}.`);
     }
   }
   // What they carried falls to the ground and is lost (for now).
