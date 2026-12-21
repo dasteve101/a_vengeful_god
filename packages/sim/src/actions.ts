@@ -52,9 +52,17 @@ const FAIL_PAUSE_SECONDS = 1;
 /** A sleeping villager below this energy can't get up. */
 const EXHAUSTED = CONFIG.needs.exhaustedBelow;
 
+/** Full hands: what it rules out, and how to free them. */
+function handsFull(v: Villager): string {
+  return `Your hands are full (you are carrying ${invString(v.inventory)}, the most you can carry), so you can't gather, take or harvest. Depositing, giving or eating something frees them.`;
+}
+
+/** "Could not gather wood. Your hands are full …": one line, in their memory and as what prompts their next decision. */
 function failed(w: World, v: Villager, label: string, err: string) {
-  remember(w, v, `Could not ${label}: ${err}`);
-  trigger(v, `Your last action failed: ${err}`);
+  const why = err.trim().replace(/^./, (c) => c.toUpperCase());
+  const text = `Could not ${label}. ${/[.!?]$/.test(why) ? why : `${why}.`}`;
+  remember(w, v, text);
+  trigger(v, text);
   v.decisionNotBefore = w.tick + realSecondsToTicks(FAIL_PAUSE_SECONDS);
 }
 
@@ -269,7 +277,7 @@ function startTask(w: World, v: Villager, a: Action): Task | string {
     case "gather": {
       const kind = SOURCE_FOR[a.resource];
       if (!kind) return `You can't gather ${a.resource}. Gatherable: wood, stone, berries.`;
-      if (space(v) <= 0) return `Your hands are full (${invString(v.inventory)}): nothing more fits until you put something down.`;
+      if (space(v) <= 0) return handsFull(v);
       const r = routeToSource(w, v, kind);
       return r ? newTask(w, a, r) : `No reachable ${kind} with ${a.resource} left.`;
     }
@@ -279,7 +287,7 @@ function startTask(w: World, v: Villager, a: Action): Task | string {
       return typeof r === "string" ? r : newTask(w, a, r);
     }
     case "take": {
-      if (space(v) <= 0) return "Your hands are full.";
+      if (space(v) <= 0) return handsFull(v);
       const r = routeToStore(w, v, a.item, false, a.store);
       return typeof r === "string" ? r : newTask(w, a, r);
     }
@@ -296,6 +304,7 @@ function startTask(w: World, v: Villager, a: Action): Task | string {
     }
     case "plant":
     case "harvest": {
+      if (a.type === "harvest" && space(v) <= 0) return handsFull(v);
       const want = a.type === "plant" ? "empty" : "ripe";
       const ok = (b: Building) => b.type === "farm" && b.complete && b.crop?.stage === want;
       let r: Route | string | undefined;
@@ -621,6 +630,7 @@ function arrive(w: World, v: Villager, t: Task): Step {
     }
     case "take": {
       if (!b) return { fail: "the store is gone." };
+      if (space(v) <= 0) return { fail: handsFull(v) };
       const n = Math.min(a.qty > 0 ? a.qty : Infinity, invCount(b.stock, a.item), space(v));
       if (n <= 0) return { fail: `the ${nice(b.type)} has no ${a.item}.` };
       invAdd(b.stock, a.item, -n);
@@ -803,7 +813,7 @@ function work(w: World, v: Villager, t: Task, minutes: number): Step {
       t.progress += minutes * skill(v, "farming");
       if (t.progress < CONFIG.work.harvestMinutes) return "running";
       const n = Math.min(invCount(b.stock, "grain"), space(v));
-      if (n <= 0) return { fail: "your hands are full." };
+      if (n <= 0) return { fail: handsFull(v) };
       invAdd(b.stock, "grain", -n);
       invAdd(v.inventory, "grain", n);
       if (invCount(b.stock, "grain") <= 0) b.crop = { stage: "empty" };
