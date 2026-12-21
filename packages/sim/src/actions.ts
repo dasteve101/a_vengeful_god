@@ -415,6 +415,9 @@ function remainingWork(b: Building): number {
 
 function placeBlueprint(w: World, v: Villager, type: Building["type"], target: string): Task | string {
   if (!BUILDINGS[type]) return `Unknown building "${type}".`;
+  const max = CONFIG.work.maxUnfinishedPerType;
+  const open = [...w.buildings.values()].filter((b) => b.type === type && !b.complete).length;
+  if (open >= max) return `There are already ${open} unfinished buildings of this kind (${nice(type)}), the most there can be at once; another can be planned when one is finished.`;
   const p = resolvePoint(w, v, target || "here");
   if (typeof p === "string") return p;
   const spot = findSpot(w, type, p, 10);

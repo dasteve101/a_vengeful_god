@@ -322,6 +322,22 @@ describe("new stores and shrines", () => {
     expect(planned).toEqual(["granary", "log_pile", "shrine"]);
     expect([...w.buildings.values()].find((b) => b.type === "shrine" && !b.complete)!.needs).toEqual({ stone: 10, wood: 5 });
   });
+
+  it("at most two unfinished buildings of each kind at once", () => {
+    const w = generateWorld(13);
+    const v = first(w);
+    const plan = (b: "farm" | "house", dir: string) => act(w, v, { type: "place_blueprint", building: b, target: `dir:${dir}:6` });
+    expect(plan("farm", "S")).toBeNull();
+    run(w, 2);
+    expect(plan("farm", "E")).toBeNull();
+    run(w, 2);
+    expect(plan("farm", "W")).toMatch(/There are already 2 unfinished buildings of this kind \(farm\)/);
+    expect(v.recent.at(-1)?.text).toMatch(/^Could not plan a farm\. There are already 2/);
+    expect([...w.buildings.values()].filter((b) => b.type === "farm" && !b.complete)).toHaveLength(2);
+    expect(plan("house", "N")).toBeNull(); // other kinds are unaffected
+    run(w, 2);
+    expect([...w.buildings.values()].filter((b) => b.type === "house" && !b.complete)).toHaveLength(1);
+  });
 });
 
 describe("death and building logistics", () => {

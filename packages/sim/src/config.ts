@@ -91,6 +91,8 @@ export const CONFIG = {
   food: { berries: 12, grain: 18, meat: 35 } as Record<string, number>,
 
   work: {
+    /** At most this many unfinished buildings (blueprints) of each kind at once. */
+    maxUnfinishedPerType: 2,
     /** Minutes to gather 1 unit. */
     gatherMinutes: { wood: 6, stone: 9, berries: 3 } as Record<string, number>,
     eatMinutes: 5,

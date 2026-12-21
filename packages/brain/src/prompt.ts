@@ -60,7 +60,7 @@ Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>,
 - keep_bed / give_bed: when someone asks for your bed: keep_bed refuses and you sleep on; give_bed gets you up and lets them have it (you stay in the house, warm, but awake).
 - shelter: go inside the nearest house with room (${CONFIG.needs.shelterPerHouse} can shelter in each, besides the ${BUILDINGS.house.beds} in its beds) and stay there, warm, until the cold weather passes (no bed needed). It keeps you safe in a blizzard, and warms you whenever you are cold outside. If you grow too tired to stay up, you lie down inside: in a free bed if the house has one, otherwise on the floor.
 - plant / harvest: the nearest farm that is ready.
-- place_blueprint {building, target}: mark where a new building goes.
+- place_blueprint {building, target}: mark where a new building goes. At most ${CONFIG.work.maxUnfinishedPerType} of each kind can be unfinished at once.
 - build {building}: work on an unfinished building of that type ("any" = the nearest): deliver what you carry, fetch missing materials from the stores, then build it.
 - attend_ritual: go to a shrine for the ritual (any time of day). When two villagers are there, they ask the Watcher for a new person to join the village, and the Watcher decides. Each shrine can hold one ritual a day, so a village with more shrines can welcome more new people each day. Only attend_ritual counts: walking to the shrine (move_to) does not start a ritual.
 - give {villager, item, qty}: hand items to someone (walks to them).
