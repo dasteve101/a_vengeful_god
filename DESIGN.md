@@ -462,6 +462,9 @@ Typical with Qwen3-4B: 4–6 messages, 5–10 s. Founders usually ask for what t
 - **Inspect panel** (click a villager): stats, inventory, preference, personality, current action,
   last thought, beliefs, notes, recent events, and a text box to speak to them as the god.
 - **Event log:** deaths, births, god acts, rituals, fires, attacks.
+- **Population graph:** 📈 in the status bar (or click the counts) opens population at the end
+  of each day, with births and deaths on hover and a table view. Rebuilt from when each
+  villager appeared and died, so it covers old saves too.
 - **Watcher toolbar:** select a power, then click a target.
 - **Forecast strip:** the next 5 days, each with a weather icon and wind strength. Click a day to change it.
 - **Top-right metrics:**

@@ -2,6 +2,7 @@ import { WEATHER_KINDS, type WeatherKind } from "@avg/shared";
 import { CREATIONS, PERSONAL_BLESSINGS, SMITES, CONFIG, MINUTES_PER_TICK, clock, dayNumber, editForecast, villageSummary } from "@avg/sim";
 import type { App, Tool } from "../app.ts";
 import { el, fmt } from "./dom.ts";
+import { PopulationGraph } from "./popgraph.ts";
 
 const WEATHER_ICON: Record<WeatherKind, string> = { clear: "☀️", rain: "🌧️", storm: "⛈️", blizzard: "🌨️", drought: "🔥" };
 const TOOL_INFO: Record<Tool, { icon: string; label: string; key: string }> = {
@@ -34,8 +35,11 @@ export class StatusBar {
   private info = el("span");
   private pauseBtn: HTMLButtonElement;
   private app: App;
+  /** Population by day (opened from the status bar). */
+  graph: PopulationGraph;
   constructor(app: App) {
     this.app = app;
+    this.graph = new PopulationGraph(app);
     this.pauseBtn = el("button", { text: "⏸", title: "Pause (Space)", on: { click: () => app.setPaused(!app.paused) } });
     const newBtn = el("button", {
       text: "⟳",
@@ -47,7 +51,11 @@ export class StatusBar {
         },
       },
     });
-    this.root.append(this.pauseBtn, newBtn, this.clockEl, this.info);
+    const graphBtn = el("button", { text: "📈", title: "Population by day", on: { click: () => this.graph.toggle() } });
+    this.info.style.cursor = "pointer";
+    this.info.title = "Click for population by day";
+    this.info.addEventListener("click", () => this.graph.toggle());
+    this.root.append(this.pauseBtn, newBtn, this.clockEl, this.info, graphBtn);
   }
   update() {
     const w = this.app.world;
@@ -62,7 +70,9 @@ export class StatusBar {
     this.info.title = dead.length
       ? `Deaths: ${dead.length}\n${dead.map((v) => `${v.name}: ${v.causeOfDeath ?? "unknown"}, day ${Math.floor((CONFIG.time.startMinute + (v.diedTick ?? 0) * MINUTES_PER_TICK) / 1440) + 1}`).join("\n")}`
       : "No deaths yet";
+    this.info.title += "\nClick for population by day";
     this.pauseBtn.textContent = this.app.paused ? "▶" : "⏸";
+    this.graph.update();
   }
 }
 

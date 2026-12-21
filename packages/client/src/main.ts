@@ -147,7 +147,7 @@ ritual = new RitualModal(app, (born) => {
 const naming = el("div", { class: "panel", attrs: { id: "naming" } }, el("div", { text: "The villagers are waking up and wondering how they got here…" }));
 status.root.append(settingsBtn, helpBtn);
 document.body.append(
-  status.root, metrics.root, forecast.root, forecast.menu, toolbar.root, inspect.root,
+  status.root, status.graph.root, metrics.root, forecast.root, forecast.menu, toolbar.root, inspect.root,
   log.root, roster.root, pausedBadge, banner, help, settings.root, naming, ritual!.root,
 );
 

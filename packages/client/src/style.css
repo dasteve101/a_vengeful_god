@@ -154,3 +154,23 @@ button:disabled { opacity: 0.45; cursor: default; }
 #ritual .deny:not(:disabled) { border-color: #e0573f; color: #ff9a7a; }
 #log .ritual, #log .birth { color: #ffd9a0; }
 #inspect .faith { color: #e8d49a; font-size: 12px; margin-top: 4px; }
+
+/* Population graph */
+#popgraph { top: 52px; left: 8px; padding: 8px 10px 10px; display: none; z-index: 20; background: #15171d; }
+#popgraph.open { display: block; }
+#popgraph .head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+#popgraph .head .grow { flex: 1; }
+#popgraph .close { padding: 0 7px; }
+#popgraph svg { display: block; }
+#popgraph .grid { stroke: rgba(255, 255, 255, 0.08); stroke-width: 1; }
+#popgraph .cross { stroke: rgba(255, 255, 255, 0.35); stroke-width: 1; }
+#popgraph .axis { fill: var(--dim); font-size: 10px; font-variant-numeric: tabular-nums; }
+#popgraph .value { fill: var(--text); font-size: 11px; font-weight: 600; }
+#popgraph .tip { position: absolute; display: none; pointer-events: none; background: #1d2028; border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-size: 12px; white-space: nowrap; }
+#popgraph .tip.open { display: block; }
+#popgraph .tip .dim { color: var(--dim); }
+#popgraph .table { display: none; max-height: 180px; overflow: auto; margin-top: 6px; scrollbar-color: #3a3e48 transparent; scrollbar-width: thin; }
+#popgraph .table.open { display: block; }
+#popgraph table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+#popgraph th, #popgraph td { padding: 2px 8px; text-align: right; border-bottom: 1px solid var(--border); }
+#popgraph th { color: var(--dim); font-weight: 500; }

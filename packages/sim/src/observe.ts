@@ -4,7 +4,7 @@ import { describeFavourites, describeSkills } from "./skills.ts";
 import { faithOf } from "./faith.ts";
 import { driveOf } from "./drive.ts";
 import { coldPerMinute } from "./tick.ts";
-import { BUILDINGS, CONFIG, MINUTES_PER_DAY } from "./config.ts";
+import { BUILDINGS, CONFIG, MINUTES_PER_DAY, MINUTES_PER_TICK } from "./config.ts";
 import { helpersOn } from "./actions.ts";
 import { fireNear } from "./fire.ts";
 import { realSecondsToTicks } from "./config.ts";
@@ -398,3 +398,34 @@ export function takeObservation(w: World, v: Villager): Observation {
 }
 
 export const minutesToDays = (m: number) => m / MINUTES_PER_DAY;
+
+export interface DayPopulation {
+  /** Day number (0 = the first day). */
+  day: number;
+  /** Living villagers at the end of the day (now, for today). */
+  population: number;
+  births: number;
+  deaths: number;
+}
+
+/**
+ * Population at the end of each day so far, rebuilt from when each villager appeared and died
+ * (so it works for any save). Founders (there from the start) are not counted as births.
+ */
+export function populationHistory(w: World): DayPopulation[] {
+  const tickOfMinute = (m: number) => (m - CONFIG.time.startMinute) / MINUTES_PER_TICK;
+  const today = dayNumber(w);
+  const out: DayPopulation[] = [];
+  for (let d = 0; d <= today; d++) {
+    const start = tickOfMinute(d * MINUTES_PER_DAY), end = Math.min(w.tick, tickOfMinute((d + 1) * MINUTES_PER_DAY));
+    let population = 0, births = 0, deaths = 0;
+    for (const v of w.villagers) {
+      const died = v.alive ? undefined : v.diedTick;
+      if (v.bornTick <= end && (died === undefined || died > end)) population++;
+      if (v.bornTick > 0 && v.bornTick > start && v.bornTick <= end) births++;
+      if (died !== undefined && died > start && died <= end) deaths++;
+    }
+    out.push({ day: d, population, births, deaths });
+  }
+  return out;
+}

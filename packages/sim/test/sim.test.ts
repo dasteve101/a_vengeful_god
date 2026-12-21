@@ -25,6 +25,7 @@ import {
   type World,
   observe,
   favouriteSpeed,
+  populationHistory,
   FAVOURITE_SPEED,
 } from "@avg/sim";
 
@@ -429,5 +430,24 @@ describe("build picks the site nearest to finished", () => {
     for (let i = 0; i < 400 && !far.complete; i++) stepWorld(w);
     expect(far.complete).toBe(true);
     expect(near.complete).toBe(false);
+  });
+});
+
+describe("population history", () => {
+  it("rebuilds population, births and deaths per day from when villagers appeared and died", () => {
+    const w = generateWorld(11);
+    const perDay = TICKS_PER_DAY;
+    w.tick = Math.round(3.5 * perDay); // day 3 (0-based) or so
+    const [a, b] = w.villagers as [Villager, Villager];
+    a.bornTick = Math.round(1.2 * perDay); // appeared during day 1
+    b.alive = false;
+    b.diedTick = Math.round(2.4 * perDay); // died during day 2
+    const h = populationHistory(w);
+    const n = w.villagers.length;
+    expect(h.length).toBe(dayNumber(w) + 1);
+    expect(h[0]).toMatchObject({ day: 0, population: n - 1, births: 0, deaths: 0 });
+    expect(h.some((d) => d.births === 1)).toBe(true);
+    expect(h.some((d) => d.deaths === 1)).toBe(true);
+    expect(h.at(-1)!.population).toBe(n - 1);
   });
 });
