@@ -81,6 +81,9 @@ export interface VillageSummary {
   houses: number;
   /** Completed shrines and temples. */
   shrines: number;
+  /** Completed witch huts, and how many have nobody being healed in them. */
+  witchHuts: number;
+  witchHutsFree: number;
   /** Each kind of store: how many, how full. */
   storage: Record<"granary" | "log_pile" | "stone_pile", { count: number; stored: number; capacity: number }>;
   farms: { total: number; empty: number; growing: number; ripe: number };
@@ -174,6 +177,8 @@ export function jobOf(v: Villager): string {
       return "fleeing";
     case "shelter":
       return "sheltering";
+    case "heal":
+      return "healing";
     default:
       return "other";
   }
@@ -182,7 +187,7 @@ export function jobOf(v: Villager): string {
 export function villageSummary(w: World): VillageSummary {
   const living = livingVillagers(w);
   const stores: Inventory = {};
-  let beds = 0, houses = 0, freeBedCount = 0, shrines = 0;
+  let beds = 0, houses = 0, freeBedCount = 0, shrines = 0, witchHuts = 0, witchHutsFree = 0;
   const storage: VillageSummary["storage"] = {
     granary: { count: 0, stored: 0, capacity: 0 },
     log_pile: { count: 0, stored: 0, capacity: 0 },
@@ -202,6 +207,10 @@ export function villageSummary(w: World): VillageSummary {
       freeBedCount += freeBeds(b);
     }
     if (b.type === "shrine" || b.type === "temple") shrines++;
+    if (b.type === "witch_hut") {
+      witchHuts++;
+      if (!living.some((o) => o.task?.action.type === "heal" && o.task.buildingId === b.id && o.task.phase === "work")) witchHutsFree++;
+    }
     if (b.type === "granary" || b.type === "log_pile" || b.type === "stone_pile") {
       const s = storage[b.type];
       s.count++;
@@ -229,6 +238,8 @@ export function villageSummary(w: World): VillageSummary {
     freeBeds: freeBedCount,
     houses,
     shrines,
+    witchHuts,
+    witchHutsFree,
     storage,
     farms,
     stores,

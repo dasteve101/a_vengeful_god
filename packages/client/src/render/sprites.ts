@@ -168,6 +168,20 @@ const DRAW: Record<BuildingType, (c: Ctx, W: number, H: number, b?: Building) =>
     c.fillRect(W / 2 - 3, H - 7, 6, 4);
   },
   temple: (c, W, H) => drawTemple(c, W, H, true),
+  witch_hut: (c, W, H) => {
+    // Dark, mossy thatch with a crooked chimney puffing green smoke.
+    roof(c, W, H, "#4a3d5c", "#3b3049");
+    c.fillStyle = "rgba(96, 140, 70, 0.55)";
+    for (const [x, y] of [[4, 5], [W - 10, 9], [7, H - 9], [W - 8, H - 8]] as const) c.fillRect(x, y, 3, 2);
+    c.fillStyle = "#2a2230";
+    c.fillRect(W - 10, 2, 4, 6);
+    c.fillStyle = "rgba(120, 230, 120, 0.45)";
+    c.beginPath();
+    c.arc(W - 7, 1.5, 2.5, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "#9cff8a";
+    c.fillRect(W / 2 - 2, H - 7, 4, 3);
+  },
   shrine: (c, W, H) => drawShrine(c, W, H, true),
   log_pile: (c) => {
     for (let i = 0; i < 3; i++) {

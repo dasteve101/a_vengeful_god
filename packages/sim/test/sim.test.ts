@@ -467,3 +467,33 @@ describe("move_to an unfinished building", () => {
     expect(v.recent.at(-1)!.text).toMatch(/Arrived at the house \(unfinished: it still needs .*\)\. .*use build/);
   });
 });
+
+describe("witch hut", () => {
+  it("heals one person fast, keeps them warm, but they don't rest; a second must wait", () => {
+    const w = generateWorld(13);
+    w.animals = [];
+    w.weather.current = "clear";
+    expect([...w.buildings.values()].some((b) => b.type === "witch_hut")).toBe(false); // none at the start
+    const [a, b] = w.villagers as [Villager, Villager];
+    for (const o of w.villagers.slice(2)) o.alive = false;
+    expect(applyDecision(w, a, { thought: "", action: { type: "heal" } })).toMatch(/not hurt/);
+    a.health = 30;
+    expect(applyDecision(w, a, { thought: "", action: { type: "heal" } })).toMatch(/no witch hut/);
+    const spot = findSpot(w, "witch_hut", { x: Math.floor(a.pos.x) + 3, y: Math.floor(a.pos.y) }, 10)!;
+    addBuilding(w, "witch_hut", spot.x, spot.y, true);
+    for (const v of [a, b]) (v.hunger = 0), (v.energy = 90), (v.warmth = 50);
+    b.health = 40;
+    applyDecision(w, a, { thought: "", action: { type: "heal" } });
+    for (let i = 0; i < 200 && a.task?.phase !== "work"; i++) stepWorld(w);
+    expect(a.task?.phase).toBe("work");
+    const e0 = a.energy, h0 = a.health;
+    for (let i = 0; i < 100; i++) stepWorld(w); // 2 game hours
+    expect(a.health - h0).toBeGreaterThan(30);
+    expect(a.energy).toBeLessThan(e0);
+    expect(a.warmth).toBeGreaterThan(50);
+    expect(applyDecision(w, b, { thought: "", action: { type: "heal" } })).toMatch(/already being healed/);
+    for (let i = 0; i < 400 && a.task; i++) stepWorld(w);
+    expect(a.health).toBe(100);
+    expect(a.recent.some((m) => /fully healed/.test(m.text))).toBe(true);
+  });
+});

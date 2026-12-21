@@ -28,7 +28,8 @@ THE VILLAGE
 - Stores anyone can use: log_pile (wood), stone_pile (stone), granary (food). You can eat straight from the granary. Stores fill up; build more where they are needed (e.g. a log pile near the forest).
 - Farms grow grain in about ${CONFIG.work.farmGrowDays} days after planting; then harvest them. Wild berries regrow slowly, so a growing village needs farms.
 - To build: place a blueprint, then use build: you bring what you carry, fetch the rest from the stores yourself, then work on it. Several people building together finish faster. Finish unfinished buildings before planning new ones.
-  Costs: ${(["house", "farm", "granary", "log_pile", "stone_pile", "shrine", "well", "palisade", "temple"] as const).map((b) => `${b} ${cost(BUILDINGS[b].cost)}`).join("; ")}.
+  Costs: ${(["house", "farm", "granary", "log_pile", "stone_pile", "shrine", "well", "palisade", "temple", "witch_hut"] as const).map((b) => `${b} ${cost(BUILDINGS[b].cost)}`).join("; ")}.
+- A witch_hut heals the hurt quickly (about ${N.witchHealPerHour} health an hour, far faster than a bed) and keeps you warm, but it is no rest: you stay awake and your energy keeps falling. Only one person fits inside at a time.
 - Wild animals: deer and rabbits run from people; hunt them for meat (deer ${CONFIG.animals.meat.deer}, rabbit ${CONFIG.animals.meat.rabbit}). Meat is the best food but rots after ${CONFIG.animals.meatSpoilDays} days unless stored in the granary. Boars charge anyone who comes close and hit hard. Wolves come at night and attack people who are alone outside; they leave you alone in a house bed or among other people. Wolves and boars give up when badly hurt.
 - Fire spreads through trees, bushes, grass and buildings, faster with wind and in drought; rain puts it out. Standing in fire burns you. A building that burns down loses everything stored in it. Fight it with douse (water from a lake or well), or keep away.
 - You hear speech within ${CONFIG.villager.hearingRadius} tiles and see about ${CONFIG.villager.viewRadius} tiles.
@@ -54,6 +55,7 @@ Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>,
 - take {item, qty}: from the nearest store that has it.
 - eat {item}: from your hands, or walks to the granary and eats there. Eats until full.
 - sleep: in the nearest free house bed if there is one, otherwise on the ground. In a blizzard you sleep on until it passes.
+- heal: go into a witch_hut and stay until your health is full (or you are too tired to stay awake). One person at a time.
 - shelter: go inside the nearest house and stay there, warm, until the cold weather passes (no bed needed). Do this in a blizzard, or whenever you are cold outside.
 - plant / harvest: the nearest farm that is ready.
 - place_blueprint {building, target}: mark where a new building goes.
@@ -136,6 +138,13 @@ export function stateBlock(o: Observation): string {
     lines.push(
       `!!! YOU ARE FREEZING: warmth ${s.warmth} and falling; at 0 you die, in about ${s.freezeHours < 1 ? "less than an hour" : `${Math.round(s.freezeHours)} hour${Math.round(s.freezeHours) > 1 ? "s" : ""}`} at this rate. ` +
         `Go inside a house now (shelter) or into a house bed (sleep${v.freeBeds ? `: ${v.freeBeds} free` : ""}) to warm up. !!!`,
+    );
+  }
+  if (s.health < 70 && s.doing !== "be healed at the witch hut" && v.witchHuts > 0) {
+    lines.push(
+      v.witchHutsFree > 0
+        ? `You are hurt (health ${s.health}): the witch hut can heal you quickly (heal).`
+        : `You are hurt (health ${s.health}); someone is in the witch hut now, so you would have to wait for it.`,
     );
   }
   if (s.doing === "attend the ritual") {
@@ -272,6 +281,8 @@ export function villageNeeds(v: Observation["village"], expansionist = false): s
         ? "NO SHRINE: nowhere to pray or hold the ritual for a new person; build one"
         : `shrines ${v.shrines} for ${v.population} people (each shrine holds one ritual a day: another would let the village welcome ${v.shrines + 1} new people a day, and gives more room to pray)`,
     );
+  if (v.population >= 5 && v.witchHuts === 0 && !v.blueprints.some((b) => b.type === "witch_hut"))
+    parts.push("no witch_hut (not essential: it heals the hurt quickly, one at a time)");
   const ready = readyToGrow(v) || (expansionist && v.foodDays >= EXPANSIONIST_FOOD_DAYS);
   parts.push(
     ready

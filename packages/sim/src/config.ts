@@ -54,6 +54,8 @@ export const CONFIG = {
     bedRecoveryMultiplier: 2,
     /** Being in a house heals this many times faster than outside. */
     houseHealMultiplier: 4,
+    /** Health restored per game hour while being healed in a witch's hut (one person at a time). */
+    witchHealPerHour: 20,
     pietyDecayPerDay: 5,
     /** Hunger levels (rising) that trigger a decision. */
     hungerAlerts: [60, 80, 95],
@@ -212,4 +214,5 @@ export const BUILDINGS: Record<BuildingType, BuildingSpec> = {
   palisade: { w: 1, h: 1, cost: { wood: 4 }, work: 15 },
   shrine: { w: 2, h: 2, cost: { stone: 10, wood: 5 }, work: 90 },
   temple: { w: 3, h: 3, cost: { stone: 30, wood: 20 }, work: 360 },
+  witch_hut: { w: 2, h: 2, cost: { wood: 15, stone: 8 }, work: 150 },
 };

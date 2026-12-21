@@ -44,6 +44,7 @@ export const ACTION_SCHEMAS: JsonSchema[] = [
   act("flee"),
   act("douse"),
   act("shelter"),
+  act("heal"),
   act("wait", { seconds: int(1, 30) }),
   act("continue"),
 ];

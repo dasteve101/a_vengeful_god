@@ -83,7 +83,10 @@ export function stepWorld(w: World) {
 
 /** In a house bed, or sheltering inside a house. */
 export function isIndoors(v: Villager): boolean {
-  return (v.asleep && v.bedId !== undefined) || (v.task?.action.type === "shelter" && v.task.phase === "work");
+  return (
+    (v.asleep && v.bedId !== undefined) ||
+    ((v.task?.action.type === "shelter" || v.task?.action.type === "heal") && v.task.phase === "work")
+  );
 }
 
 /** Warmth a villager is losing per game minute where they are now (0 if not losing any). */
@@ -141,8 +144,10 @@ function updateNeeds(w: World, v: Villager, m: number) {
     if (v.energy <= 0) collapse(w, v);
   }
 
-  // Slow healing when fed and warm.
-  if (v.hunger < n.hungerHealsBelow && !cold && (v.energy > 10 || v.asleep)) {
+  // In a witch's hut: heal fast (but no rest: energy keeps falling).
+  if (v.task?.action.type === "heal" && v.task.phase === "work") {
+    v.health = Math.min(100, v.health + (n.witchHealPerHour / 60) * m);
+  } else if (v.hunger < n.hungerHealsBelow && !cold && (v.energy > 10 || v.asleep)) {
     const rest = indoors ? n.houseHealMultiplier : 1;
     v.health = Math.min(100, v.health + n.healthRegenPerDay * rest * perDay);
   }

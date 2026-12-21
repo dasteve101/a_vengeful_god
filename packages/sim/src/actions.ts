@@ -88,6 +88,7 @@ export function actionLabel(a: Action): string {
     case "flee": return "flee";
     case "douse": return "fight the fire";
     case "shelter": return "shelter in a house";
+    case "heal": return "be healed at the witch hut";
     case "attend_ritual": return "attend the ritual";
     default: return a.type;
   }
@@ -156,6 +157,11 @@ export function applyDecision(w: World, v: Villager, d: Decision): string | null
   }
   v.task = t;
   return null;
+}
+
+/** Who else is inside (being healed in) this witch hut, if anyone. */
+function witchHutTaken(w: World, b: Building, v: Villager): Villager | undefined {
+  return w.villagers.find((o) => o.alive && o.id !== v.id && o.task?.action.type === "heal" && o.task.buildingId === b.id && o.task.phase === "work");
 }
 
 function newTask(w: World, a: Action, route?: Route): Task {
@@ -278,6 +284,13 @@ function startTask(w: World, v: Villager, a: Action): Task | string {
     case "shelter": {
       const r = routeToBuilding(w, v, (b) => b.type === "house" && b.complete);
       return r ? newTask(w, a, r) : "There is no house to shelter in.";
+    }
+    case "heal": {
+      if (v.health >= 100) return "You are not hurt.";
+      const huts = [...w.buildings.values()].filter((b) => b.type === "witch_hut" && b.complete);
+      if (!huts.length) return "There is no witch hut. One can be built (place_blueprint witch_hut).";
+      const r = routeToBuilding(w, v, (b) => b.type === "witch_hut" && b.complete && !witchHutTaken(w, b, v));
+      return r ? newTask(w, a, r) : "Someone is already being healed in the witch hut; only one person fits. Try again later.";
     }
     case "offer": {
       if (invCount(v.inventory, a.item) <= 0) return `You aren't carrying any ${a.item} to offer.`;
@@ -519,6 +532,9 @@ function arrive(w: World, v: Villager, t: Task): Step {
           : "This shrine has held its ritual today; to pray here, use pray.";
         return { done: `Arrived at the ${nice(b.type)}. Just standing here does nothing. ${how}` };
       }
+      if (b && b.type === "witch_hut" && b.complete) {
+        return { done: "Arrived at the witch hut. Standing outside does nothing: to go in and be healed, use heal." };
+      }
       // Walking to a house means going inside: they shelter there, warm, until the cold passes.
       if (b && b.type === "house" && b.complete) {
         t.action = { type: "shelter" };
@@ -750,6 +766,14 @@ function work(w: World, v: Villager, t: Task, minutes: number): Step {
         // Other helpers see b.complete on their next update and finish too.
         return { done: `Finished building the ${nice(b.type)}.` };
       }
+      return "running";
+    }
+    case "heal": {
+      if (!b) return { fail: "the witch hut is gone." };
+      const other = witchHutTaken(w, b, v);
+      if (other) return { fail: `${other.name} is already being healed in the witch hut; only one person fits.` };
+      if (v.health >= 100) return { done: "You are fully healed (health 100)." };
+      if (v.energy < 10) return { done: `You are exhausted: healing is no rest. Go and sleep (health ${Math.round(v.health)}).` };
       return "running";
     }
     case "shelter": {

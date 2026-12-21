@@ -39,6 +39,7 @@ export const BUILDING_TYPES = [
   "palisade",
   "shrine",
   "temple",
+  "witch_hut",
 ] as const;
 export type BuildingType = (typeof BUILDING_TYPES)[number];
 
@@ -160,6 +161,7 @@ export type Action =
   | { type: "flee" }
   /** Go inside the nearest house and stay there, warm, until the cold weather passes. */
   | { type: "shelter" }
+  | { type: "heal" }
   /** Fetch water (lake or well) and throw it on the nearest fire, until no fire is near. */
   | { type: "douse" }
   /** Keep doing the current task (e.g. after being spoken to). */
