@@ -52,10 +52,18 @@ export function stepWorld(w: World) {
     } else if (nightHour && !v.asleep && v.task?.action.type !== "sleep") {
       trigger(v, `It is ${clock(w)} at night and you are still up (energy ${Math.round(v.energy)}, warmth ${Math.round(v.warmth)}). Go to sleep in a house bed.`);
     }
-    // Every couple of hours asleep, they stir and decide whether to sleep on (unless too exhausted to rise).
-    if (v.asleep && v.task?.action.type === "sleep" && v.energy >= 15) {
+    // Every couple of hours asleep (every hour if freezing outside), they stir and decide whether to
+    // sleep on, unless too exhausted to rise. Someone who collapsed comes to once they can get up.
+    const low = CONFIG.needs.exhaustedBelow;
+    if (v.asleep && v.task?.action.type === "sleep" && v.energy >= low && v.lastEnergy !== undefined && v.lastEnergy < low) {
+      trigger(
+        v,
+        `You come to, able to get up again (energy ${Math.round(v.energy)}, warmth ${Math.round(v.warmth)}, hunger ${Math.round(v.hunger)}; it is ${clock(w)}${isNight(w) ? ", night" : ""}, ${w.weather.current}${isIndoors(v) ? "" : ", outside"}). Keep sleeping (continue), or get up?`,
+      );
+    } else if (v.asleep && v.task?.action.type === "sleep" && v.energy >= low) {
       const slept = (w.tick - v.task.startedTick) * m;
-      const every = CONFIG.needs.sleepCheckMinutes;
+      const freezing = !isIndoors(v) && coldPerMinute(w, v) > 0;
+      const every = freezing ? CONFIG.needs.sleepCheckColdMinutes : CONFIG.needs.sleepCheckMinutes;
       if (slept >= every && Math.floor(slept / every) !== Math.floor((slept - m) / every)) {
         const hours = Math.round(slept / 60);
         trigger(
@@ -65,6 +73,7 @@ export function stepWorld(w: World) {
       }
     }
     if (nightfall && !v.asleep) trigger(v, `Night has fallen (21:00). It gets cold outside${w.weather.current === "storm" || w.weather.current === "rain" || w.weather.current === "blizzard" ? `, and in this ${w.weather.current} dangerously so` : ""}; wolves may come.`);
+    v.lastEnergy = v.energy;
     updateNeeds(w, v, m);
     if (!v.alive) continue;
     updateTask(w, v, m);

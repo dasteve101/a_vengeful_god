@@ -393,7 +393,10 @@ export function observe(w: World, v: Villager): Observation {
 
 /** Villagers waiting for a decision. */
 export function wantingDecision(w: World): Villager[] {
-  return w.villagers.filter((v) => v.alive && v.wantsDecision && w.tick >= v.decisionNotBefore);
+  // Too exhausted to get up: they aren't asked anything until they can (their triggers wait).
+  return w.villagers.filter(
+    (v) => v.alive && v.wantsDecision && w.tick >= v.decisionNotBefore && !(v.asleep && v.energy < CONFIG.needs.exhaustedBelow),
+  );
 }
 
 /**

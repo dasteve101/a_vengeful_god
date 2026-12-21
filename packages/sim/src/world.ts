@@ -88,6 +88,8 @@ export interface Villager {
   lastUrgeTick?: number;
   /** Fainted from hunger already (until they eat). */
   fainted?: boolean;
+  /** Energy before this tick's update (to notice crossing a threshold). */
+  lastEnergy?: number;
   /** Already told they long to pray (until they do). */
   longing?: boolean;
   /** When they last prayed or made an offering. */

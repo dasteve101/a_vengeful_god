@@ -53,7 +53,7 @@ const MAX_OPEN_OF_A_KIND = 2;
 /** Pause after a failed action before the next decision (real seconds). */
 const FAIL_PAUSE_SECONDS = 1;
 /** A sleeping villager below this energy can't get up. */
-const EXHAUSTED = 15;
+const EXHAUSTED = CONFIG.needs.exhaustedBelow;
 
 function failed(w: World, v: Villager, label: string, err: string) {
   remember(w, v, `Could not ${label}: ${err}`);

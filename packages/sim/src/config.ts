@@ -53,6 +53,10 @@ export const CONFIG = {
     sleepOutsidePerMinute: 100 / (16 * 60),
     /** Sleepers stir this often and choose whether to keep sleeping. */
     sleepCheckMinutes: 120,
+    /** ...every hour while they are asleep outside and losing warmth. */
+    sleepCheckColdMinutes: 60,
+    /** Asleep below this energy you can't get up, and aren't asked to decide anything, until you reach it. */
+    exhaustedBelow: 10,
     healthRegenPerDay: 15,
     /** Resting in a house bed restores energy this many times faster than outside. */
     bedRecoveryMultiplier: 2,

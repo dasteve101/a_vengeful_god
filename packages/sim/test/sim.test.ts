@@ -24,6 +24,7 @@ import {
   invCount,
   stepWorld,
   takeObservation,
+  trigger,
   tileOf,
   wantingDecision,
   type Villager,
@@ -546,5 +547,40 @@ describe("shelter limit", () => {
     for (let i = 0; i < 300 && people.slice(0, 4).some((v) => v.task?.phase !== "work"); i++) stepWorld(w);
     expect(people.slice(0, 4).every((v) => v.task?.action.type === "shelter" && v.task.phase === "work")).toBe(true);
     expect(applyDecision(w, people[4]!, { thought: "", action: { type: "shelter" } })).toMatch(/Every house is full/);
+  });
+});
+
+describe("collapsed and freezing sleepers", () => {
+  it("aren't asked anything below energy 10, come to at 10, and stir every hour while freezing outside", () => {
+    const w = generateWorld(16);
+    w.animals = [];
+    w.tick = Math.round((22 * 60 - 360) / 1.2); // 22:00, night
+    w.weather.current = "clear";
+    const v = w.villagers[0]!;
+    for (const o of w.villagers.slice(1)) o.alive = false;
+    v.hunger = 0;
+    v.warmth = 100;
+    v.energy = 0.01;
+    stepWorld(w); // collapses on the ground
+    expect(v.asleep).toBe(true);
+    trigger(v, "You are getting cold.");
+    expect(wantingDecision(w)).not.toContain(v);
+    let cameTo = -1;
+    for (let i = 0; i < 4000 && cameTo < 0; i++) {
+      stepWorld(w);
+      if (v.triggers.some((t) => t.startsWith("You come to"))) cameTo = w.tick;
+    }
+    expect(cameTo).toBeGreaterThan(0);
+    expect(v.energy).toBeGreaterThanOrEqual(10);
+    expect(v.energy).toBeLessThan(11);
+    expect(wantingDecision(w)).toContain(v);
+    // Keeps sleeping: stirs again within the hour (not two), since it's cold outside.
+    takeObservation(w, v);
+    v.wantsDecision = false;
+    v.triggers = [];
+    const start = w.tick;
+    for (let i = 0; i < 200 && !v.triggers.some((t) => t.startsWith("You stir")); i++) stepWorld(w);
+    expect(v.triggers.some((t) => t.startsWith("You stir"))).toBe(true);
+    expect((w.tick - start) * 1.2).toBeLessThanOrEqual(61);
   });
 });
