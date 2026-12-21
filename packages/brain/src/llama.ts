@@ -11,6 +11,8 @@ export interface ServerInfo {
   ctxPerSlot: number;
   /** The model can take images (llama-server started with a vision projector). */
   vision: boolean;
+  /** The model has a thinking mode (its chat template can open a <think> block). */
+  thinking: boolean;
 }
 
 interface ChatResponse {
@@ -36,7 +38,32 @@ export async function probeServer(url: string, timeoutMs = 2000): Promise<Server
     slots: props.total_slots ?? 1,
     ctxPerSlot: props.default_generation_settings?.n_ctx ?? 0,
     vision: props.modalities?.vision ?? false,
+    thinking: await hasThinkingMode(base, timeoutMs),
   };
+}
+
+/**
+ * Whether the model has a thinking mode: its chat template starts a reply differently with
+ * thinking switched on, or always opens a <think> block. (Searching the template for "<think>"
+ * is not enough: some templates without thinking mention it to tidy up old messages.)
+ */
+async function hasThinkingMode(base: string, timeoutMs: number): Promise<boolean> {
+  const render = async (on: boolean) => {
+    const res = await fetch(`${base}/apply-template`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(timeoutMs),
+      body: JSON.stringify({ messages: [{ role: "user", content: "Hello" }], chat_template_kwargs: { enable_thinking: on } }),
+    });
+    if (!res.ok) throw new Error(`apply-template ${res.status}`);
+    return ((await res.json()) as { prompt?: string }).prompt ?? "";
+  };
+  try {
+    const [on, off] = await Promise.all([render(true), render(false)]);
+    return on !== off || /<think>\s*$/.test(on);
+  } catch {
+    return false; // an older server without /apply-template: no thinking
+  }
 }
 
 /**
@@ -146,20 +173,23 @@ export class LlamaBrain implements Brain {
   view?: (name: string) => string | undefined;
   /** The model can take images. */
   readonly vision: boolean;
+  /** The model has a thinking mode: decisions think before the JSON. Otherwise they reply with JSON straight away. */
+  readonly thinking: boolean;
   private url: string;
 
   constructor(url: string, info: ServerInfo) {
     this.url = url;
-    this.name = `${info.model} (${info.slots} slots${info.vision ? ", sees" : ""})`;
+    this.name = `${info.model} (${info.slots} slots${info.thinking ? ", thinks" : ""}${info.vision ? ", sees" : ""})`;
     this.concurrency = info.slots;
     this.vision = info.vision;
+    this.thinking = info.thinking;
   }
 
   async decide(obs: Observation, v: { name: string }): Promise<BrainResult> {
     const t0 = performance.now();
     const image = this.vision ? this.view?.(v.name) : undefined;
     const user = userMessage(obs) + (image ? `\n\n${PICTURE_NOTE}` : "");
-    const r = await chatJson(this.url, SYSTEM_PROMPT, user, DECISION_SCHEMA, { maxTokens: 600, who: v.name, kind: "decision", think: true, ...(image ? { image } : {}) });
+    const r = await chatJson(this.url, SYSTEM_PROMPT, user, DECISION_SCHEMA, { maxTokens: 600, who: v.name, kind: "decision", think: this.thinking, ...(image ? { image } : {}) });
     this.lastExchange.set(v.name, { prompt: user, reply: r.content });
     const decision = parseDecision(r.value);
     const stats = statsOf(r.timings, t0);
