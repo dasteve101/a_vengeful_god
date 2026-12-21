@@ -112,7 +112,7 @@ export interface Villager {
   bedId?: number;
   task: Task | null;
   thought: string;
-  /** What they were thinking after their last decision (their own words), and when. */
+  /** Their thought at their last decision (their own words), and when: shown in their next prompt. */
   thinking?: { text: string; tick: number };
   lastSayTick: number;
   /** Decision bookkeeping. */

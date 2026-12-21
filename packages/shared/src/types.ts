@@ -176,8 +176,6 @@ export interface Decision {
   /** Spoken aloud alongside the action ("" = silence). Subject to the speech cooldown. */
   say?: string;
   action: Action;
-  /** What they are thinking now, after choosing: carried into their next prompt. */
-  thinking?: string;
 }
 
 // ---------- Villagers ----------
