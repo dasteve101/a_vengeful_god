@@ -2,11 +2,12 @@
 // Debug log of every prompt sent to the villagers' model and every reply, one file per villager.
 // A small proxy: point the game's model URL at it, and it forwards to llama-server,
 // appending each exchange to <dir>/<villager>.log (the game tags each request with who asked).
+// A new village (the request that invents its founders) clears the logs of the previous one.
 //
 // Usage: node tools/promptlog.mjs [listenPort=8081] [target=http://127.0.0.1:8080] [dir=prompt-logs]
 // Then in the game's model settings, set the URL to http://127.0.0.1:8081
 import http from "node:http";
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const port = Number(process.argv[2] ?? 8081);
@@ -20,6 +21,12 @@ const cors = {
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "*",
 };
+
+/** Start afresh: remove every log from the previous village. */
+function clearLogs() {
+  for (const f of readdirSync(dir)) if (f.endsWith(".log")) rmSync(join(dir, f));
+  console.log(`${new Date().toISOString()} New village: cleared ${dir}/`);
+}
 
 function log(who, text) {
   const safe = (who || "_unknown").replace(/[^A-Za-z0-9_-]/g, "_");
@@ -69,6 +76,7 @@ http
     const parts = [`\n===== #${id} ${started.toISOString()} ${kind} (${ms} ms, HTTP ${out.status}) =====\n`];
     for (const m of messages) parts.push(`--- ${m.role.toUpperCase()} ---\n${m.content}\n`);
     parts.push(`--- REPLY ---\n${content}\n`);
+    if (who === "_founders") clearLogs();
     log(who, parts.join(""));
   })
   .listen(port, "127.0.0.1", () => console.log(`Logging prompts to ${dir}/<villager>.log: game URL http://127.0.0.1:${port} -> ${target}`));
