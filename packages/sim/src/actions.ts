@@ -159,6 +159,11 @@ export function applyDecision(w: World, v: Villager, d: Decision): string | null
   return null;
 }
 
+/** How many others are sheltering inside this house. */
+function shelterersIn(w: World, b: Building, v: Villager): number {
+  return w.villagers.filter((o) => o.alive && o.id !== v.id && o.task?.action.type === "shelter" && o.task.buildingId === b.id && o.task.phase === "work").length;
+}
+
 /** Who else is inside (being healed in) this witch hut, if anyone. */
 function witchHutTaken(w: World, b: Building, v: Villager): Villager | undefined {
   return w.villagers.find((o) => o.alive && o.id !== v.id && o.task?.action.type === "heal" && o.task.buildingId === b.id && o.task.phase === "work");
@@ -282,8 +287,10 @@ function startTask(w: World, v: Villager, a: Action): Task | string {
       return r ? newTask(w, a, r) : "There is no shrine to pray at.";
     }
     case "shelter": {
-      const r = routeToBuilding(w, v, (b) => b.type === "house" && b.complete);
-      return r ? newTask(w, a, r) : "There is no house to shelter in.";
+      const houses = [...w.buildings.values()].filter((b) => b.type === "house" && b.complete);
+      if (!houses.length) return "There is no house to shelter in.";
+      const r = routeToBuilding(w, v, (b) => b.type === "house" && b.complete && shelterersIn(w, b, v) < CONFIG.needs.shelterPerHouse);
+      return r ? newTask(w, a, r) : `Every house is full (${CONFIG.needs.shelterPerHouse} can shelter in each). Sleep in a free bed, or build another house.`;
     }
     case "heal": {
       if (v.health >= 100) return "You are not hurt.";
@@ -407,7 +414,8 @@ function doInstant(w: World, v: Villager, a: Action): string | null {
       const text = a.text.trim().slice(0, CONFIG.villager.rememberMaxChars);
       if (!text) return "Nothing to remember.";
       v.notes.push(text);
-      if (v.notes.length > CONFIG.villager.maxNotes) v.notes.shift();
+      // Over the limit they are asked to choose one to forget; only if they don't does the oldest go.
+      if (v.notes.length > CONFIG.villager.maxNotes + CONFIG.villager.forgetGrace) v.notes.shift();
       return null;
     }
     case "name_place": {
@@ -537,6 +545,9 @@ function arrive(w: World, v: Villager, t: Task): Step {
       }
       // Walking to a house means going inside: they shelter there, warm, until the cold passes.
       if (b && b.type === "house" && b.complete) {
+        if (shelterersIn(w, b, v) >= CONFIG.needs.shelterPerHouse) {
+          return { done: `Arrived at the house, but it is full: ${CONFIG.needs.shelterPerHouse} people are already sheltering inside.` };
+        }
         t.action = { type: "shelter" };
         t.label = actionLabel(t.action);
         remember(w, v, "You went inside the house to shelter (you stay in until the cold passes).");
@@ -778,6 +789,11 @@ function work(w: World, v: Villager, t: Task, minutes: number): Step {
     }
     case "shelter": {
       if (!b) return { fail: "the house is gone." };
+      if (t.arrivedTick === undefined) {
+        t.arrivedTick = w.tick;
+        if (shelterersIn(w, b, v) >= CONFIG.needs.shelterPerHouse)
+          return { fail: `the house is full: ${CONFIG.needs.shelterPerHouse} people are already sheltering in it. Try another house (shelter), or a free bed.` };
+      }
       if (v.energy < 10) return { done: "You are exhausted: lie down in a bed (sleep)." };
       // Stay in until it is safe out: no cold weather (and day), and warm again.
       const cold = isNight(w) || ["rain", "storm", "blizzard"].includes(w.weather.current);

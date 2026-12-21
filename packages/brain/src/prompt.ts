@@ -2,7 +2,7 @@
 //   1. SYSTEM_PROMPT: identical for every villager and every decision
 //   2. identity: stable per villager (name, personality, preference, beliefs, notes, god's words)
 //   3. state: changes every decision
-import type { ReflectionInput } from "@avg/sim";
+import type { ForgetInput, ReflectionInput } from "@avg/sim";
 import type { Inventory } from "@avg/shared";
 import { EXPANSIONIST_FOOD_DAYS, notReadyReason, readyToGrow, BUILDINGS, CONFIG, MINUTES_PER_DAY, MINUTES_PER_TICK, type Observation } from "@avg/sim";
 
@@ -111,10 +111,10 @@ export function identityBlock(o: Observation): string {
       ? `Your beliefs about the Watcher:\n${o.beliefs.map((b) => `- ${b.text}${b.place ? ` (at ${b.place})` : ""} (${Math.round(b.confidence)}% sure)`).join("\n")}`
       : "Your beliefs about the Watcher: none yet.",
   );
-  if (o.notes.length) lines.push(`Your notes:\n${o.notes.map((n) => `- ${n}`).join("\n")}`);
+  if (o.notes.length) lines.push(`Your notes:\n${o.notes.map((n, i) => `${i + 1}. ${n}`).join("\n")}`);
   if (o.places.length) lines.push(`Places you know: ${o.places.map((p) => `${p.name} (${p.dist} ${p.dir})`).join(", ")}`);
   if (o.divineWords.length) {
-    lines.push(`GOD HAS SPOKEN TO YOU (only you heard):\n${o.divineWords.map((m) => `- [${clockOf(m.tick)}] "${m.text}"`).join("\n")}`);
+    lines.push(`GOD HAS SPOKEN TO YOU (only you heard):\n${o.divineWords.map((m, i) => `${i + 1}. [${clockOf(m.tick)}] "${m.text}"`).join("\n")}`);
   }
   return lines.join("\n");
 }
@@ -332,8 +332,28 @@ export function reflectionMessage(r: ReflectionInput): string {
       "What were you (or they) doing, where, and at what time? What might the Watcher be rewarding or punishing? " +
       'Form ONE belief: a short rule about what the Watcher wants or how the Watcher acts (for example "The Watcher strikes those who work after dark", "The Watcher protects those who pray at the shrine"). ' +
       "If this confirms or contradicts one of your beliefs, revise that one: give its number in replaces and your new confidence. Otherwise replaces is 0. " +
+      (o.beliefs.length >= CONFIG.villager.maxBeliefs
+        ? `You already hold ${o.beliefs.length} beliefs, the most you can keep in mind: if this is a new belief, choose which old one it pushes out (the one that matters least to you now) and give its number in replaces. `
+        : "") +
       'Only name a place if it is one you know; otherwise place is "".',
   );
   lines.push('Reply with only JSON: {"interpretation": "<what you think it meant, under 25 words>", "belief": {"text": "<the belief, under 20 words>", "place": "", "confidence": <0-100>}, "replaces": <0 or belief number>}.');
   return lines.join("\n");
+}
+
+// ---------- Forgetting ----------
+
+/** The user message asking a villager which note or saying of the Watcher's to let go of. */
+export function forgetMessage(f: ForgetInput): string {
+  const what = f.list === "notes" ? "of your notes to yourself" : "of the Watcher's words to you";
+  return [
+    `YOU ARE ${f.name}.`,
+    `Personality: ${f.personality}`,
+    `Faith: ${f.faith}`,
+    "",
+    `You can only keep ${f.keep} ${what} in mind, and you now have ${f.items.length}:`,
+    ...f.items.map((t, i) => `${i + 1}. ${f.list === "watcher" ? `"${t}"` : t}`),
+    "",
+    `One must go. Which matters least to you now, as the person you are? Reply with only JSON: {"forget": <its number>}.`,
+  ].join("\n");
 }

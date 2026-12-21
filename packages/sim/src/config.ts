@@ -30,7 +30,11 @@ export const CONFIG = {
     /** Real seconds between `say`s. */
     sayCooldownSeconds: 30,
     rememberMaxChars: 100,
+    /** Notes and the Watcher's words: past this the villager is asked to choose one to forget. */
     maxNotes: 6,
+    maxDivineWords: 5,
+    /** If they don't choose, the oldest goes once a list is this far over. */
+    forgetGrace: 2,
     recentMemory: 12,
     maxBeliefs: 8,
     /** Real seconds without a decision before one is requested anyway. */
@@ -54,6 +58,8 @@ export const CONFIG = {
     bedRecoveryMultiplier: 2,
     /** Being in a house heals this many times faster than outside. */
     houseHealMultiplier: 4,
+    /** People who can shelter in one house at once (besides those asleep in its beds). */
+    shelterPerHouse: 4,
     /** Health restored per game hour while being healed in a witch's hut (one person at a time). */
     witchHealPerHour: 20,
     pietyDecayPerDay: 5,

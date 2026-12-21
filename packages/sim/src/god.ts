@@ -50,7 +50,6 @@ export function bless(w: World, v: Villager, kind: PersonalBlessing): boolean {
 }
 
 export const GOD_MESSAGE_MAX_CHARS = 200;
-const DIVINE_WORDS_KEPT = 5;
 
 /**
  * The Watcher speaks privately to one villager. It doesn't interrupt their task: it asks for a
@@ -60,7 +59,8 @@ export function godSpeak(w: World, v: Villager, text: string): boolean {
   const t = text.replace(/\s+/g, " ").trim().slice(0, GOD_MESSAGE_MAX_CHARS);
   if (!v.alive || !t) return false;
   v.divineWords.push({ tick: w.tick, text: t });
-  if (v.divineWords.length > DIVINE_WORDS_KEPT) v.divineWords.shift();
+  // Over the limit they are asked to choose one to forget; only if they don't does the oldest go.
+  if (v.divineWords.length > CONFIG.villager.maxDivineWords + CONFIG.villager.forgetGrace) v.divineWords.shift();
   remember(w, v, "The Watcher spoke to you.");
   trigger(v, `The Watcher spoke to you: "${t}"`);
   logEvent(w, "god", `The Watcher spoke to ${v.name}: "${t}"`, { villagerId: v.id, pos: { ...v.pos } });

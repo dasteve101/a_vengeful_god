@@ -6,6 +6,11 @@ import {
   applyDecision,
   bless,
   godSpeak,
+  CONFIG,
+  wantingForget,
+  forgetInput,
+  applyForget,
+  overfull,
   create,
   featureAt,
   amountAt,
@@ -231,8 +236,9 @@ describe("god speech", () => {
     expect(b!.divineWords).toHaveLength(0);
     expect(b!.recent.some((m) => m.text.includes("trees"))).toBe(false);
     for (let i = 1; i <= 6; i++) godSpeak(w, a!, `message ${i} ${"!".repeat(300)}`);
-    expect(a!.divineWords.map((m) => m.text.split(" ")[1])).toEqual(["2", "3", "4", "5", "6"]);
-    expect(a!.divineWords.every((m) => m.text.length === 200)).toBe(true);
+    // Over the limit (the first message plus 6): the oldest only goes once they are 2 over without choosing.
+    expect(a!.divineWords.map((m) => m.text.split(" ")[1])).toEqual(["not", "1", "2", "3", "4", "5", "6"]);
+    expect(a!.divineWords.slice(1).every((m) => m.text.length === 200)).toBe(true);
     act(w, a!, { type: "continue" });
     expect(a!.task?.action.type).toBe("gather");
   });
@@ -495,5 +501,50 @@ describe("witch hut", () => {
     for (let i = 0; i < 400 && a.task; i++) stepWorld(w);
     expect(a.health).toBe(100);
     expect(a.recent.some((m) => /fully healed/.test(m.text))).toBe(true);
+  });
+});
+
+describe("choosing what to forget", () => {
+  it("notes and the Watcher's words go over the limit until the villager chooses one to forget; the oldest only goes as a backstop", () => {
+    const w = generateWorld(14);
+    const v = w.villagers[0]!;
+    const { maxNotes, maxDivineWords, forgetGrace } = CONFIG.villager;
+    for (let i = 1; i <= maxNotes + 1; i++) applyDecision(w, v, { thought: "", action: { type: "remember", text: `note ${i}` } });
+    expect(v.notes.length).toBe(maxNotes + 1);
+    expect(wantingForget(w).map((o) => o.id)).toEqual([v.id]);
+    const f = forgetInput(v)!;
+    expect(f).toMatchObject({ list: "notes", keep: maxNotes });
+    applyForget(v, f, 3);
+    expect(v.notes).not.toContain("note 3");
+    expect(v.notes).toContain("note 1");
+    expect(overfull(v)).toBeUndefined();
+    // Never choosing: the oldest goes once far enough over.
+    for (let i = 0; i < 10; i++) applyDecision(w, v, { thought: "", action: { type: "remember", text: `more ${i}` } });
+    expect(v.notes.length).toBe(maxNotes + forgetGrace);
+    v.notes = [];
+    for (let i = 1; i <= maxDivineWords + 1; i++) godSpeak(w, v, `word ${i}`);
+    const g = forgetInput(v)!;
+    expect(g.list).toBe("watcher");
+    applyForget(v, g, 2);
+    expect(v.divineWords.map((m) => m.text)).toEqual(["word 1", "word 3", "word 4", "word 5", "word 6"]);
+  });
+});
+
+describe("shelter limit", () => {
+  it("only 4 can shelter in a house at once", () => {
+    const w = generateWorld(15);
+    w.animals = [];
+    w.weather.current = "blizzard";
+    for (const b of [...w.buildings.values()]) if (b.type === "house") w.buildings.delete(b.id);
+    const v0 = w.villagers[0]!;
+    const spot = findSpot(w, "house", { x: Math.floor(v0.pos.x) + 3, y: Math.floor(v0.pos.y) }, 10)!;
+    addBuilding(w, "house", spot.x, spot.y, true);
+    const people = w.villagers.slice(0, 5);
+    expect(people.length).toBe(5);
+    for (const v of people) (v.energy = 90), (v.hunger = 0), (v.warmth = 80);
+    for (const v of people.slice(0, 4)) applyDecision(w, v, { thought: "", action: { type: "shelter" } });
+    for (let i = 0; i < 300 && people.slice(0, 4).some((v) => v.task?.phase !== "work"); i++) stepWorld(w);
+    expect(people.slice(0, 4).every((v) => v.task?.action.type === "shelter" && v.task.phase === "work")).toBe(true);
+    expect(applyDecision(w, people[4]!, { thought: "", action: { type: "shelter" } })).toMatch(/Every house is full/);
   });
 });

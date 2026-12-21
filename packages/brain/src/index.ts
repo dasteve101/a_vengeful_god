@@ -4,6 +4,10 @@ import {
   observe,
   applyDecision,
   applyReflection,
+  applyForget,
+  forgetInput,
+  wantingForget,
+  type ForgetInput,
   takeReflection,
   wantingReflection,
   type ReflectionInput,
@@ -29,6 +33,12 @@ export interface BrainResult {
   stats?: RequestStats;
 }
 
+export interface ForgetResult {
+  /** Which item (from 1) to let go of. */
+  forget: number;
+  stats?: RequestStats;
+}
+
 export interface ReflectResult {
   reflection: Reflection;
   stats?: RequestStats;
@@ -44,6 +54,8 @@ export interface Brain {
   reflect(input: ReflectionInput, villager: { name: string; role: string }): Promise<ReflectResult>;
   /** One founder's turn in the shrine ritual conversation. */
   ritualTurn(input: RitualTurnInput, villager: { name: string; role: string }): Promise<RitualTurnResult>;
+  /** Too much to keep in mind: which note or saying of the Watcher's to let go of. */
+  chooseForget(input: ForgetInput, villager: { name: string; role: string }): Promise<ForgetResult>;
 }
 
 /** A simple belief from the kind of act and what the villager was doing (no model). */
@@ -73,6 +85,9 @@ export class ScriptedBrain implements Brain {
   }
   async ritualTurn(input: RitualTurnInput): Promise<RitualTurnResult> {
     return { turn: scriptedRitualTurn(input) };
+  }
+  async chooseForget(): Promise<ForgetResult> {
+    return { forget: 1 }; // the oldest
   }
 }
 
@@ -112,6 +127,7 @@ export class Scheduler {
   private inFlight = new Set<number>();
   private queue: { id: number; since: number; reflect?: boolean }[] = [];
   private reflecting = new Set<number>();
+  private forgetting = new Set<number>();
   private done: Done[] = [];
   private errors = 0;
   /** Bumped when the world is replaced, so late results from the old world are dropped. */
@@ -129,6 +145,7 @@ export class Scheduler {
     this.epoch++;
     this.inFlight.clear();
     this.reflecting.clear();
+    this.forgetting.clear();
     this.queue = [];
     this.done = [];
   }
@@ -143,7 +160,7 @@ export class Scheduler {
     for (const v of wantingReflection(w)) {
       if (!this.reflecting.has(v.id) && !this.queue.some((q) => q.id === v.id && q.reflect)) this.queue.push({ id: v.id, since: t, reflect: true });
     }
-    const busy = () => this.inFlight.size + this.reflecting.size;
+    const busy = () => this.inFlight.size + this.reflecting.size + this.forgetting.size;
     for (let i = 0; i < this.queue.length && busy() < this.brain.concurrency; ) {
       const q = this.queue[i]!;
       const v = w.villagers.find((x) => x.id === q.id);
@@ -166,6 +183,34 @@ export class Scheduler {
       }
       this.queue.splice(i, 1);
       this.send(w, v, q.since);
+    }
+    if (this.queue.length === 0) this.sendForgets(w, busy);
+  }
+
+  /** Choosing what to forget: only with a slot to spare after decisions and reflections. */
+  private sendForgets(w: World, busy: () => number) {
+    for (const v of wantingForget(w)) {
+      if (busy() >= this.brain.concurrency) return;
+      if (this.forgetting.has(v.id)) continue;
+      const input = forgetInput(v);
+      if (!input) continue;
+      const epoch = this.epoch;
+      this.forgetting.add(v.id);
+      this.brain
+        .chooseForget(input, { name: v.name, role: v.role })
+        .catch((e: unknown) => {
+          console.warn(`forget error for ${v.name}:`, e);
+          this.errors++;
+          return { forget: 1, stats: undefined } as ForgetResult;
+        })
+        .then((r) => {
+          if (epoch !== this.epoch) return;
+          applyForget(v, input, r.forget);
+          this.done.push({ at: this.now(), waitMs: 0, stats: r.stats, other: true });
+        })
+        .finally(() => {
+          if (epoch === this.epoch) this.forgetting.delete(v.id);
+        });
     }
   }
 

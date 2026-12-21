@@ -106,3 +106,10 @@ export function parseReflection(raw: unknown, beliefCount: number): Reflection {
     replaces,
   };
 }
+
+export const FORGET_SCHEMA: JsonSchema = {
+  type: "object",
+  properties: { forget: int(1, 20) },
+  required: ["forget"],
+  additionalProperties: false,
+};

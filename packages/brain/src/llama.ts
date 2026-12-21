@@ -1,8 +1,8 @@
-import type { Observation, ReflectionInput } from "@avg/sim";
-import type { Brain, BrainResult, ReflectResult } from "./index.ts";
+import type { ForgetInput, Observation, ReflectionInput } from "@avg/sim";
+import type { Brain, BrainResult, ForgetResult, ReflectResult } from "./index.ts";
 import { RITUAL_SCHEMA, parseRitualTurn, ritualMessage, type RitualTurnInput, type RitualTurnResult } from "./ritual.ts";
-import { SYSTEM_PROMPT, reflectionMessage, userMessage } from "./prompt.ts";
-import { DECISION_SCHEMA, REFLECTION_SCHEMA, parseDecision, parseReflection, type JsonSchema } from "./schema.ts";
+import { SYSTEM_PROMPT, forgetMessage, reflectionMessage, userMessage } from "./prompt.ts";
+import { DECISION_SCHEMA, FORGET_SCHEMA, REFLECTION_SCHEMA, parseDecision, parseReflection, type JsonSchema } from "./schema.ts";
 
 export interface ServerInfo {
   model: string;
@@ -102,6 +102,13 @@ export class LlamaBrain implements Brain {
     const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, user, REFLECTION_SCHEMA, { maxTokens: 160, temperature: 0.8 });
     this.lastReflection.set(v.name, { prompt: user, reply: JSON.stringify(value) });
     return { reflection: parseReflection(value, input.obs.beliefs.length), stats: statsOf(timings, t0) };
+  }
+
+  async chooseForget(input: ForgetInput): Promise<ForgetResult> {
+    const t0 = performance.now();
+    const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, forgetMessage(input), FORGET_SCHEMA, { maxTokens: 12, temperature: 0.7 });
+    const n = Number((value as { forget?: unknown }).forget);
+    return { forget: Number.isFinite(n) && n >= 1 && n <= input.items.length ? n : 1, stats: statsOf(timings, t0) };
   }
 
   async ritualTurn(input: RitualTurnInput): Promise<RitualTurnResult> {
