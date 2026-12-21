@@ -206,6 +206,14 @@ export function passable(w: World, x: number, y: number): boolean {
   return true;
 }
 
+/** Where an animal can go: wolves slip through trees and over rocks; water and buildings still stop them. */
+export function animalPassable(w: World, kind: string, x: number, y: number): boolean {
+  if (kind !== "wolf") return passable(w, x, y);
+  if (!inBounds(w, x, y) || terrainAt(w, x, y) === "water") return false;
+  const b = buildingAtTile(w, x, y);
+  return !b || WALKABLE_BUILDINGS.has(b.type);
+}
+
 export const tileOf = (p: Vec): Vec => ({ x: Math.floor(p.x), y: Math.floor(p.y) });
 export const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 

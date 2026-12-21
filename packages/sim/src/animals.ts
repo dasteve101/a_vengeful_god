@@ -11,6 +11,7 @@ import {
   livingVillagers,
   logEvent,
   passable,
+  animalPassable,
   remember,
   tileOf,
   trigger,
@@ -148,7 +149,7 @@ function stepToward(w: World, a: Animal, to: Vec, budget: number): boolean {
   for (const off of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
     const ang = base + off;
     const nx = a.pos.x + Math.cos(ang) * step, ny = a.pos.y + Math.sin(ang) * step;
-    if (!inBounds(w, Math.floor(nx), Math.floor(ny)) || !passable(w, Math.floor(nx), Math.floor(ny))) continue;
+    if (!animalPassable(w, a.kind, Math.floor(nx), Math.floor(ny))) continue;
     a.facing = Math.cos(ang) >= 0 ? 1 : -1;
     a.pos.x = nx;
     a.pos.y = ny;
@@ -163,7 +164,7 @@ function chase(w: World, a: Animal, to: Vec, budget: number) {
     a.repathTick = w.tick;
     const t = tileOf(to);
     // Far goals (like the map edge) may be out of search range: then just head straight for them.
-    a.path = findPath(w, tileOf(a.pos), (x, y) => Math.max(Math.abs(x - t.x), Math.abs(y - t.y)) <= 1, { toward: t, maxNodes: 1500 }) ?? undefined;
+    a.path = findPath(w, tileOf(a.pos), (x, y) => Math.max(Math.abs(x - t.x), Math.abs(y - t.y)) <= 1, { toward: t, maxNodes: 1500, passable: (w, x, y) => animalPassable(w, a.kind, x, y) }) ?? undefined;
   }
   const next = a.path?.[0];
   if (!next || dist(a.pos, to) < 1.5) {

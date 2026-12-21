@@ -1,5 +1,5 @@
 import type { Vec } from "@avg/shared";
-import { passable, type World } from "./world.ts";
+import { passable as walkable, type World } from "./world.ts";
 
 // Reused scratch buffers (one search at a time; the sim is single-threaded).
 let size = 0;
@@ -35,6 +35,8 @@ export interface PathOptions {
   toward?: Vec;
   /** Give up after expanding this many tiles. */
   maxNodes?: number;
+  /** Which tiles can be walked on (default: what villagers can walk on). */
+  passable?: (w: World, x: number, y: number) => boolean;
 }
 
 /**
@@ -58,6 +60,7 @@ export function findPath(
     gen = 1;
   }
   const maxNodes = opts.maxNodes ?? 12000;
+  const passable = opts.passable ?? walkable;
   const t = opts.toward;
   const h = t
     ? (x: number, y: number) => {

@@ -103,6 +103,26 @@ describe("animals", () => {
     expect(w.events.some((e) => e.kind === "danger" && e.text.includes(out!.name))).toBe(true);
   });
 
+  it("wolves go straight through trees and rocks to reach someone", () => {
+    const w = quiet(36);
+    const v = solo(w);
+    runWith(w, Math.round((16 * 60) / 1.2)); // 22:00
+    w.animals = [];
+    v.task = null;
+    v.asleep = false;
+    v.energy = 80;
+    const t = tileOf(v.pos);
+    // A solid ring of trees and rocks around the villager: no way in on foot.
+    for (let dy = -3; dy <= 3; dy++)
+      for (let dx = -3; dx <= 3; dx++)
+        if (Math.max(Math.abs(dx), Math.abs(dy)) === 3) setFeature(w, t.x + dx, t.y + dy, (dx + dy) % 2 ? "rock" : "tree", 5);
+    expect(passable(w, t.x + 3, t.y)).toBe(false);
+    w.animals.push({ id: 960, kind: "wolf", pos: { x: t.x + 6.5, y: t.y + 0.5 }, health: 40, state: "wander", repathTick: 0 });
+    const h0 = v.health;
+    runWith(w, 200, [v], () => v.health < h0);
+    expect(v.health).toBeLessThan(h0);
+  });
+
   it("a bite wakes even an exhausted sleeper, who can then fight back", () => {
     const w = quiet(35);
     const v = solo(w);
