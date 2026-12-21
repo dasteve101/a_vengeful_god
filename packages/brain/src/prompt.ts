@@ -62,7 +62,7 @@ Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>,
 - plant / harvest: the nearest farm that is ready.
 - place_blueprint {building, target}: mark where a new building goes.
 - build {building}: work on an unfinished building of that type ("any" = the nearest): deliver what you carry, fetch missing materials from the stores, then build it.
-- attend_ritual: go to a shrine for the ritual (any time of day). When two villagers are there, they ask the Watcher for a new person to join the village, and the Watcher decides. Each shrine or temple can hold one ritual a day, so a village with more shrines can welcome more new people each day. Only attend_ritual counts: walking to the shrine (move_to) or praying there does not start a ritual.
+- attend_ritual: go to a shrine for the ritual (any time of day). When two villagers are there, they ask the Watcher for a new person to join the village, and the Watcher decides. Each shrine or temple can hold one ritual a day, so a village with more shrines can welcome more new people each day. Only attend_ritual counts: walking to the shrine (move_to) does not start a ritual.
 - give {villager, item, qty}: hand items to someone (walks to them).
 - name_place {name}: name the place where you stand.
 - remember {text}: write a short note to yourself.
