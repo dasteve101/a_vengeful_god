@@ -532,7 +532,7 @@ describe("choosing what to forget", () => {
 });
 
 describe("shelter limit", () => {
-  it("only 4 can shelter in a house at once", () => {
+  it("only shelterPerHouse can shelter in a house at once (besides its beds)", () => {
     const w = generateWorld(15);
     w.animals = [];
     w.weather.current = "blizzard";
@@ -543,10 +543,11 @@ describe("shelter limit", () => {
     const people = w.villagers.slice(0, 5);
     expect(people.length).toBe(5);
     for (const v of people) (v.energy = 90), (v.hunger = 0), (v.warmth = 80);
-    for (const v of people.slice(0, 4)) applyDecision(w, v, { thought: "", action: { type: "shelter" } });
-    for (let i = 0; i < 300 && people.slice(0, 4).some((v) => v.task?.phase !== "work"); i++) stepWorld(w);
-    expect(people.slice(0, 4).every((v) => v.task?.action.type === "shelter" && v.task.phase === "work")).toBe(true);
-    expect(applyDecision(w, people[4]!, { thought: "", action: { type: "shelter" } })).toMatch(/Every house is full/);
+    const n = CONFIG.needs.shelterPerHouse;
+    for (const v of people.slice(0, n)) applyDecision(w, v, { thought: "", action: { type: "shelter" } });
+    for (let i = 0; i < 300 && people.slice(0, n).some((v) => v.task?.phase !== "work"); i++) stepWorld(w);
+    expect(people.slice(0, n).every((v) => v.task?.action.type === "shelter" && v.task.phase === "work")).toBe(true);
+    expect(applyDecision(w, people[n]!, { thought: "", action: { type: "shelter" } })).toMatch(/Every house is full/);
   });
 });
 

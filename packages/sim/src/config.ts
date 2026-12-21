@@ -63,7 +63,7 @@ export const CONFIG = {
     /** Being in a house heals this many times faster than outside. */
     houseHealMultiplier: 4,
     /** People who can shelter in one house at once (besides those asleep in its beds). */
-    shelterPerHouse: 4,
+    shelterPerHouse: 2,
     /** Health restored per game hour while being healed in a witch's hut (one person at a time). */
     witchHealPerHour: 20,
     pietyDecayPerDay: 5,
