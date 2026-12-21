@@ -16,6 +16,7 @@ import {
   livingVillagers,
   logEvent,
   minuteOfDay,
+  restingInBed,
   remember,
   setFeature,
   terrainAt,
@@ -51,8 +52,11 @@ export function stepWorld(w: World) {
     }
     // Every couple of hours asleep (every hour if freezing outside), they stir and decide whether to
     // sleep on, unless too exhausted to rise. Someone who collapsed comes to once they can get up.
+    // In a house bed they sleep on undisturbed until fully rested.
     const low = CONFIG.needs.exhaustedBelow;
-    if (v.asleep && v.task?.action.type === "sleep" && v.energy >= low && v.lastEnergy !== undefined && v.lastEnergy < low) {
+    if (restingInBed(v)) {
+      // left to sleep
+    } else if (v.asleep && v.task?.action.type === "sleep" && v.energy >= low && v.lastEnergy !== undefined && v.lastEnergy < low) {
       trigger(
         v,
         `You come to, able to get up again (energy ${Math.round(v.energy)}, warmth ${Math.round(v.warmth)}, hunger ${Math.round(v.hunger)}; it is ${clock(w)}${isNight(w) ? ", night" : ""}, ${w.weather.current}${isIndoors(v) ? "" : ", outside"}). Keep sleeping (continue), or get up?`,
@@ -73,6 +77,10 @@ export function stepWorld(w: World) {
     v.lastEnergy = v.energy;
     updateNeeds(w, v, m);
     if (!v.alive) continue;
+    // Fully rested in bed at night (by day they get up by themselves): they may sleep on or get up.
+    if (v.asleep && v.bedId !== undefined && v.lastEnergy < 100 && v.energy >= 100 && isNight(w)) {
+      trigger(v, `You wake fully rested in your bed (energy 100; it is ${clock(w)}, night, ${w.weather.current}, warmth ${Math.round(v.warmth)}, hunger ${Math.round(v.hunger)}). Keep sleeping (continue), or get up?`);
+    }
     updateTask(w, v, m);
     checkDecisionGap(w, v);
   }

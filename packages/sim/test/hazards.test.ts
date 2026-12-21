@@ -287,6 +287,44 @@ describe("too tired while sheltering", () => {
   }
 });
 
+describe("asleep in a bed", () => {
+  it("is left to sleep until fully rested, unless someone asks for the bed or they are starving", () => {
+    const w = quiet(53);
+    const v = solo(w);
+    v.hunger = 10;
+    v.energy = 30;
+    w.tick = (16 * 60) / 1.2; // 22:00
+    act(w, v, { type: "sleep" });
+    for (let i = 0; i < 600 && !(v.asleep && v.bedId !== undefined); i++) stepWorld(w);
+    expect(v.bedId).toBeDefined();
+    takeObservation(w, v);
+    // Two hours: no "you stir" prompt, and news waits.
+    run(w, 100);
+    v.triggers.push("News: something happened.");
+    v.wantsDecision = true;
+    run(w, 100);
+    expect(v.energy).toBeLessThan(100);
+    expect(v.triggers.some((t) => /You stir/.test(t))).toBe(false);
+    expect(wantingDecision(w)).not.toContain(v);
+    // Someone asking for the bed is put through.
+    v.bedRequest = { fromId: 999, tick: w.tick };
+    expect(wantingDecision(w)).toContain(v);
+    v.bedRequest = undefined;
+    // So is starving.
+    v.hunger = 85;
+    expect(wantingDecision(w)).toContain(v);
+    v.hunger = 10;
+    expect(wantingDecision(w)).not.toContain(v);
+    // Fully rested at night: they are asked whether to sleep on.
+    takeObservation(w, v);
+    for (let i = 0; i < 400 && v.energy < 100; i++) stepWorld(w);
+    expect(v.energy).toBeGreaterThanOrEqual(100);
+    expect(v.asleep).toBe(true);
+    expect(v.triggers.some((t) => /You wake fully rested in your bed/.test(t))).toBe(true);
+    expect(wantingDecision(w)).toContain(v);
+  });
+});
+
 describe("move_to a house", () => {
   it("going to a house means going inside: they shelter there", () => {
     const w = quiet(53);

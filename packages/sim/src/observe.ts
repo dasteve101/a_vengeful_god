@@ -6,6 +6,7 @@ import { driveOf } from "./drive.ts";
 import { coldPerMinute } from "./tick.ts";
 import { BUILDINGS, CONFIG, MINUTES_PER_DAY, MINUTES_PER_TICK } from "./config.ts";
 import { helpersOn } from "./actions.ts";
+import { restingInBed } from "./world.ts";
 import { fireNear } from "./fire.ts";
 import { realSecondsToTicks } from "./config.ts";
 import {
@@ -393,9 +394,13 @@ export function observe(w: World, v: Villager): Observation {
 
 /** Villagers waiting for a decision. */
 export function wantingDecision(w: World): Villager[] {
-  // Too exhausted to get up: they aren't asked anything until they can (their triggers wait).
+  // Too exhausted to get up, or asleep in a bed and not yet fully rested: they aren't asked
+  // anything until then (their triggers wait), unless someone asks for their bed.
   return w.villagers.filter(
-    (v) => v.alive && v.wantsDecision && w.tick >= v.decisionNotBefore && !(v.asleep && v.energy < CONFIG.needs.exhaustedBelow),
+    (v) =>
+      v.alive && v.wantsDecision && w.tick >= v.decisionNotBefore &&
+      !(v.asleep && v.energy < CONFIG.needs.exhaustedBelow) &&
+      !(restingInBed(v) && !v.bedRequest),
   );
 }
 

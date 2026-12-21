@@ -280,6 +280,14 @@ export function storesItem(b: Building, item: Item): boolean {
 export function storeSpace(b: Building): number {
   return Math.max(0, (BUILDINGS[b.type].capacity ?? 0) - invTotal(b.stock));
 }
+/**
+ * Asleep in a house bed, not yet fully rested and not starving: left to sleep (not asked
+ * anything unless someone asks for the bed).
+ */
+export function restingInBed(v: Villager): boolean {
+  return v.asleep && v.bedId !== undefined && v.energy < 100 && v.hunger < CONFIG.needs.hungerAlerts[1]!; // 80: starving
+}
+
 export function freeBeds(b: Building): number {
   if (!b.complete) return 0;
   return (BUILDINGS[b.type].beds ?? 0) - b.sleepers.length;

@@ -400,11 +400,13 @@ describe("arriving with no steps to walk", () => {
 });
 
 describe("sleep check", () => {
-  it("sleepers stir every 2 hours and may sleep on", () => {
+  it("sleepers on the ground stir every 2 hours and may sleep on", () => {
     const w = generateWorld(8);
     w.animals = [];
     const v = w.villagers[0]!;
     for (const o of w.villagers.slice(1)) o.alive = false;
+    // Every bed taken: they sleep on the ground (in a bed they would sleep on undisturbed).
+    for (const b of w.buildings.values()) if (b.type === "house") b.sleepers = [998, 999];
     v.energy = 30;
     v.hunger = 0;
     applyDecision(w, v, { thought: "", action: { type: "sleep" } });
