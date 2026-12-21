@@ -212,7 +212,11 @@ function applyDecisionInner(w: World, v: Villager, d: Decision): string | null {
 
 /** How many others are sheltering inside this house. */
 function shelterersIn(w: World, b: Building, v: Villager): number {
-  return w.villagers.filter((o) => o.alive && o.id !== v.id && o.task?.action.type === "shelter" && o.task.buildingId === b.id && o.task.phase === "work").length;
+  return w.villagers.filter(
+    (o) =>
+      o.alive && o.id !== v.id && o.task?.buildingId === b.id && o.task.phase === "work" &&
+      (o.task.action.type === "shelter" || (o.task.action.type === "sleep" && o.task.onFloor)),
+  ).length;
 }
 
 /** Who else is inside (being healed in) this witch hut, if anyone. */
@@ -780,7 +784,7 @@ function work(w: World, v: Villager, t: Task, minutes: number): Step {
     }
     case "sleep":
       // Needs code handles energy. Night sleep lasts until dawn; naps end when rested. In a bed, a blizzard is slept through.
-      if (v.energy >= 100 && !isNight(w) && !(v.bedId !== undefined && w.weather.current === "blizzard")) {
+      if (v.energy >= 100 && !isNight(w) && !((v.bedId !== undefined || t.onFloor) && w.weather.current === "blizzard")) {
         wake(w, v);
         return { done: "Woke up fully rested." };
       }
@@ -835,7 +839,18 @@ function work(w: World, v: Villager, t: Task, minutes: number): Step {
         if (shelterersIn(w, b, v) >= CONFIG.needs.shelterPerHouse)
           return { fail: `the house is full: ${CONFIG.needs.shelterPerHouse} people are already sheltering in it.` };
       }
-      if (v.energy < 10) return { done: `You are too exhausted to stay up any longer (energy ${Math.round(v.energy)}).` };
+      if (v.energy < 10) {
+        // Too tired to stay up: they lie down where they are, indoors: in a free bed if the house has one, else on the floor.
+        const bed = freeBeds(b) > 0;
+        v.task = { ...newTask(w, { type: "sleep" }, { path: [], building: b, describe: "the house" }), phase: "work", ...(bed ? {} : { onFloor: true }) };
+        if (bed) {
+          b.sleepers.push(v.id);
+          v.bedId = b.id;
+        }
+        v.asleep = true;
+        remember(w, v, `Too exhausted to stay up any longer (energy ${Math.round(v.energy)}), you lay down ${bed ? "in a free bed in the house" : "on the floor of the house: no bed, but out of the cold"}.`);
+        return "running";
+      }
       // Stay in until it is safe out: no cold weather (and day), and warm again.
       const cold = isNight(w) || ["rain", "storm", "blizzard"].includes(w.weather.current);
       if (!cold && v.warmth >= 90) return { done: `The cold has passed; you are warm again (warmth ${Math.round(v.warmth)}).` };

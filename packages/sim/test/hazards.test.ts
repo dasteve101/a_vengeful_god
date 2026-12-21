@@ -10,6 +10,7 @@ import {
   generateWorld,
   ignite,
   invCount,
+  isIndoors,
   isBurning,
   passable,
   setFeature,
@@ -256,6 +257,34 @@ describe("shelter", () => {
     expect(v.task?.action.type).toBe("shelter");
     expect(v.warmth).toBeGreaterThan(90);
   });
+});
+
+describe("too tired while sheltering", () => {
+  for (const bedsFull of [false, true]) {
+    it(`they lie down inside the house (${bedsFull ? "on the floor: the beds are taken" : "in a free bed"}), not back out in the blizzard`, () => {
+      const w = quiet(52);
+      const [v] = w.villagers as [Villager];
+      for (const o of w.villagers.slice(1)) o.alive = false;
+      const spot = findSpot(w, "house", tileOf(v.pos), 20)!;
+      const house = addBuilding(w, "house", spot.x, spot.y, true);
+      if (bedsFull) house.sleepers = [998, 999];
+      w.weather.pending = { weather: "blizzard", atTick: w.tick + 1, divine: false };
+      for (const f of w.weather.forecast) f.weather = "blizzard";
+      v.hunger = 0;
+      run(w, 3);
+      act(w, v, { type: "shelter" });
+      runWith(w, 600, [v], () => v.task?.phase === "work");
+      expect(v.task?.action.type).toBe("shelter");
+      v.energy = 10.5;
+      runWith(w, (4 * 60) / 1.2, [v]);
+      expect(v.asleep).toBe(true);
+      expect(v.task?.action.type).toBe("sleep");
+      expect(isIndoors(v)).toBe(true);
+      expect(v.bedId).toBe(bedsFull ? undefined : house.id);
+      expect(v.warmth).toBeGreaterThan(90);
+      expect(v.recent.some((m) => /you lay down (in a free bed|on the floor)/.test(m.text))).toBe(true);
+    });
+  }
 });
 
 describe("move_to a house", () => {

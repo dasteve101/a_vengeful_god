@@ -58,7 +58,7 @@ Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>,
 - heal: go into a witch_hut and stay until your health is full (or you are too tired to stay awake). One person at a time.
 - ask_for_bed {villager}: while sheltering in a house whose beds are all taken, wake someone asleep in one of them and ask for their bed. They may refuse.
 - keep_bed / give_bed: when someone asks for your bed: keep_bed refuses and you sleep on; give_bed gets you up and lets them have it (you stay in the house, warm, but awake).
-- shelter: go inside the nearest house with room (${CONFIG.needs.shelterPerHouse} can shelter in each, besides the ${BUILDINGS.house.beds} in its beds) and stay there, warm, until the cold weather passes (no bed needed). It keeps you safe in a blizzard, and warms you whenever you are cold outside.
+- shelter: go inside the nearest house with room (${CONFIG.needs.shelterPerHouse} can shelter in each, besides the ${BUILDINGS.house.beds} in its beds) and stay there, warm, until the cold weather passes (no bed needed). It keeps you safe in a blizzard, and warms you whenever you are cold outside. If you grow too tired to stay up, you lie down inside: in a free bed if the house has one, otherwise on the floor.
 - plant / harvest: the nearest farm that is ready.
 - place_blueprint {building, target}: mark where a new building goes.
 - build {building}: work on an unfinished building of that type ("any" = the nearest): deliver what you carry, fetch missing materials from the stores, then build it.

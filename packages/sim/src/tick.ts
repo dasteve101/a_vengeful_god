@@ -91,6 +91,7 @@ export function stepWorld(w: World) {
 export function isIndoors(v: Villager): boolean {
   return (
     (v.asleep && v.bedId !== undefined) ||
+    (v.asleep && v.task?.action.type === "sleep" && v.task.onFloor === true) ||
     ((v.task?.action.type === "shelter" || v.task?.action.type === "heal") && v.task.phase === "work")
   );
 }
@@ -143,7 +144,7 @@ function updateNeeds(w: World, v: Villager, m: number) {
 
   // Energy
   if (v.asleep) {
-    const rate = indoors ? n.sleepBedPerMinute : n.sleepOutsidePerMinute;
+    const rate = v.bedId !== undefined ? n.sleepBedPerMinute : n.sleepOutsidePerMinute; // a house floor is warm, but no bed
     v.energy = Math.min(100, v.energy + rate * (cold ? 0.5 : 1) * m);
   } else {
     v.energy = Math.max(0, v.energy - n.energyPerMinute * m);
