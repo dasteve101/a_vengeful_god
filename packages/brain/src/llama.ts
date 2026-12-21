@@ -136,50 +136,41 @@ export interface Identity {
   personality: string;
 }
 
-const IDENTITY_SCHEMA: JsonSchema = {
+/** One villager; the name must start with the given letter, so villagers invented in parallel never share a name. */
+const identitySchema = (letter: string): JsonSchema => ({
   type: "object",
   properties: {
-    villagers: {
-      type: "array",
-      minItems: 1,
-      maxItems: 12,
-      items: {
-        type: "object",
-        properties: {
-          name: { type: "string", pattern: "^[A-Z][a-z]{2,9}$" },
-          personality: { type: "string", minLength: 120, maxLength: 700 },
-        },
-        required: ["name", "personality"],
-        additionalProperties: false,
-      },
-    },
+    name: { type: "string", pattern: `^${letter}[a-z]{2,9}$` },
+    personality: { type: "string", minLength: 120, maxLength: 700 },
   },
-  required: ["villagers"],
+  required: ["name", "personality"],
   additionalProperties: false,
-};
+});
 
 /**
  * Ask the model to invent names and personalities for villagers with the given
- * preferred work. Returns one identity per preference, with unique names.
+ * preferred work. One request per villager, all at once (each on its own server slot);
+ * each name starts with a different letter, so they are all different.
  */
 export async function inventVillagers(url: string, preferences: string[]): Promise<Identity[]> {
-  const user =
-    `Invent ${preferences.length} villagers for a small, poor medieval village. Give each a short, ` +
-    `old-fashioned first name (all different) and a personality: a short portrait of 3 to 4 full sentences (40 to 90 words) in plain words: where they come from, their temperament, habits, what they care about and fear, how they treat others, and one particular thing that makes them a real person. Don't list weaknesses. Make each villager clearly different. ` +
-    `Their preferred work and their faith in the Watcher, in order (let the personality fit both):\n${preferences.map((p, i) => `${i + 1}. ${p}`).join("\n")}\n` +
-    `Reply with JSON: {"villagers": [{"name": "...", "personality": "..."}]}, in the same order.`;
-  const { value } = await chatJson(url, "You write characters for a medieval village game.", user, IDENTITY_SCHEMA, {
-    maxTokens: 220 * preferences.length,
-    temperature: 1.0,
-    who: "_founders",
-    kind: "invent villagers",
-  });
-  const list = (value as { villagers: Identity[] }).villagers;
-  const seen = new Set<string>();
-  return preferences.map((_, i) => {
-    const id = list[i];
-    if (!id || seen.has(id.name)) throw new Error("model returned too few or duplicate names");
-    seen.add(id.name);
-    return id;
-  });
+  const letters = "ABCDEFGHIJKLMNOPRSTVW".split("").sort(() => Math.random() - 0.5);
+  return Promise.all(
+    preferences.map(async (pref, i) => {
+      const letter = letters[i % letters.length]!;
+      const others = preferences.filter((_, j) => j !== i);
+      const user =
+        `Invent one villager for a small, poor medieval village. Give them a short, old-fashioned first name beginning with "${letter}", ` +
+        `and a personality: a short portrait of 3 to 4 full sentences (40 to 90 words) in plain words: where they come from, their temperament, habits, what they care about and fear, how they treat others, and one particular thing that makes them a real person. Don't list weaknesses. ` +
+        `Their preferred work and their faith in the Watcher (let the personality fit both): ${pref}\n` +
+        (others.length ? `The other villagers are quite different people: ${others.map((o) => o.split(".")[0]).join("; ")}.\n` : "") +
+        `Reply with JSON: {"name": "...", "personality": "..."}.`;
+      const { value } = await chatJson(url, "You write characters for a medieval village game.", user, identitySchema(letter), {
+        maxTokens: 260,
+        temperature: 1.0,
+        who: "_founders",
+        kind: `invent villager ${i + 1}`,
+      });
+      return value as Identity;
+    }),
+  );
 }

@@ -15,6 +15,8 @@ const target = (process.argv[3] ?? "http://127.0.0.1:8080").replace(/\/$/, "");
 const dir = process.argv[4] ?? "prompt-logs";
 mkdirSync(dir, { recursive: true });
 let n = 0;
+/** Who the last logged request was from: a run of founder requests is one new village. */
+let lastWho = "";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -76,7 +78,8 @@ http
     const parts = [`\n===== #${id} ${started.toISOString()} ${kind} (${ms} ms, HTTP ${out.status}) =====\n`];
     for (const m of messages) parts.push(`--- ${m.role.toUpperCase()} ---\n${m.content}\n`);
     parts.push(`--- REPLY ---\n${content}\n`);
-    if (who === "_founders") clearLogs();
+    if (who === "_founders" && lastWho !== "_founders") clearLogs();
+    lastWho = who;
     log(who, parts.join(""));
   })
   .listen(port, "127.0.0.1", () => console.log(`Logging prompts to ${dir}/<villager>.log: game URL http://127.0.0.1:${port} -> ${target}`));
