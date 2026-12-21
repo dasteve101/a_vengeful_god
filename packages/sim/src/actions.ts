@@ -174,6 +174,7 @@ function giveBed(w: World, v: Villager, req: { fromId: number }): string | null 
 
 function applyDecisionInner(w: World, v: Villager, d: Decision): string | null {
   v.thought = (d.thought ?? "").slice(0, 120);
+  if (d.thinking?.trim()) v.thinking = { text: d.thinking.trim().slice(0, 240), tick: w.tick };
   v.lastDecisionTick = w.tick;
   const a = d.action;
   // Speech that comes with the decision. Too soon after the last time: it stays unsaid.

@@ -84,7 +84,7 @@ export class LlamaBrain implements Brain {
   async decide(obs: Observation, v: { name: string }): Promise<BrainResult> {
     const t0 = performance.now();
     const user = userMessage(obs);
-    const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, user, DECISION_SCHEMA, { maxTokens: 160, who: v.name, kind: "decision" });
+    const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, user, DECISION_SCHEMA, { maxTokens: 240, who: v.name, kind: "decision" });
     this.lastExchange.set(v.name, { prompt: user, reply: JSON.stringify(value) });
     return {
       decision: parseDecision(value),

@@ -6,6 +6,7 @@ import { ANIMAL_KINDS, BUILDING_TYPES, FOOD_ITEMS, GATHERABLE, ITEMS, type Actio
 export type JsonSchema = Record<string, unknown>;
 
 export const THOUGHT_MAX = 120;
+export const THINKING_MAX = 240;
 const BUILDABLE = [...BUILDING_TYPES];
 const TARGET_KINDS = ["tree", "rock", "bush", "water", "villager", ...BUILDABLE];
 
@@ -55,15 +56,15 @@ export const ACTION_TYPES: string[] = ACTION_SCHEMAS.map((s) => (s.properties as
 
 export const DECISION_SCHEMA: JsonSchema = {
   type: "object",
-  properties: { thought: str(THOUGHT_MAX), say: { type: "string", maxLength: 140 }, action: { oneOf: ACTION_SCHEMAS } },
-  required: ["thought", "say", "action"],
+  properties: { thought: str(THOUGHT_MAX), say: { type: "string", maxLength: 140 }, action: { oneOf: ACTION_SCHEMAS }, thinking: str(THINKING_MAX) },
+  required: ["thought", "say", "action", "thinking"],
   additionalProperties: false,
 };
 
 /** Check and normalise a parsed decision. Throws on anything unusable. */
 export function parseDecision(raw: unknown): Decision {
   if (!raw || typeof raw !== "object") throw new Error("decision is not an object");
-  const r = raw as { thought?: unknown; say?: unknown; action?: unknown };
+  const r = raw as { thought?: unknown; say?: unknown; action?: unknown; thinking?: unknown };
   const a = r.action as Record<string, unknown> | undefined;
   if (!a || typeof a.type !== "string") throw new Error("decision has no action type");
   const known = ACTION_TYPES.includes(a.type);
@@ -72,6 +73,7 @@ export function parseDecision(raw: unknown): Decision {
     thought: typeof r.thought === "string" ? r.thought.slice(0, THOUGHT_MAX) : "",
     say: typeof r.say === "string" ? r.say.slice(0, 140) : "",
     action: a as unknown as Action,
+    thinking: typeof r.thinking === "string" ? r.thinking.slice(0, THINKING_MAX) : "",
   };
 }
 

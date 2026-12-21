@@ -145,6 +145,8 @@ export interface Observation {
   /** The shrine ritual (once a day), unless the village can't hold one at all. */
   ritual?: RitualInfo;
   triggers: string[];
+  /** What they were thinking after their last decision. */
+  thinking?: { text: string; tick: number };
 }
 
 const r = Math.round;
@@ -392,6 +394,7 @@ export function observe(w: World, v: Villager): Observation {
       return ri.blocked ? undefined : ri;
     })(),
     triggers: [...v.triggers],
+    ...(v.thinking ? { thinking: { ...v.thinking } } : {}),
   };
 }
 

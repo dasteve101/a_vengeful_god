@@ -73,7 +73,8 @@ Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>,
 - wait {seconds}, continue: keep doing what you are doing (if you are asleep: keep sleeping).
 Impossible actions fail and you will be asked again.
 
-Reply with only JSON: {"thought": "<under 15 words>", "say": "<words spoken aloud, or empty>", "action": {"type": "...", ...}}.
+Reply with only JSON: {"thought": "<under 15 words>", "say": "<words spoken aloud, or empty>", "action": {"type": "...", ...}, "thinking": "<what you are thinking now, under 40 words>"}.
+"thinking" is what is on your mind now that you have chosen: your plans, hopes and worries. You will see it again the next time you decide.
 "say" is spoken to the people near you while you do the action: answers, requests, warnings, plans. It is "" when there is nothing worth saying or you can't speak yet. Use plain, simple words and stay in character.`;
 
 // ---------- Identity and state ----------
@@ -215,6 +216,7 @@ export function stateBlock(o: Observation): string {
 
   lines.push(...villageLines(o));
   if (o.recent.length) lines.push(`RECENT:\n${o.recent.slice(-8).map((m) => `- [${clockOf(m.tick)}] ${m.text}`).join("\n")}`);
+  if (o.thinking) lines.push(`WHAT YOU WERE THINKING (at ${clockOf(o.thinking.tick)}): ${o.thinking.text}`);
   lines.push(`WHY YOU ARE THINKING NOW:\n${(o.triggers.length ? o.triggers : ["Time to decide."]).map((t) => `- ${t}`).join("\n")}`);
   lines.push("Choose your next action.");
   return lines.join("\n");
