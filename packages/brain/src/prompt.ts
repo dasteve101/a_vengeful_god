@@ -266,12 +266,14 @@ export function villageLines(o: Observation): string[] {
 /** What the village has built: counts, and how full the stores are. Facts only, no judgement. */
 export function villageBuildings(v: Observation["village"]): string {
   const ORDER = ["house", "farm", "granary", "log_pile", "stone_pile", "shrine", "temple", "well", "witch_hut", "palisade"] as const;
-  const parts = ORDER.filter((t) => (v.built[t] ?? 0) > 0).map((t) => {
-    const n = v.built[t]!;
-    const store = t === "granary" || t === "log_pile" || t === "stone_pile" ? v.storage[t] : undefined;
-    return `${t} ${n}${store ? ` (${store.stored}/${store.capacity} stored)` : ""}`;
+  const parts = ORDER.map((t) => {
+    const done = v.built[t] ?? 0;
+    const open = v.blueprints.filter((b) => b.type === t).length;
+    const store = done && (t === "granary" || t === "log_pile" || t === "stone_pile") ? v.storage[t] : undefined;
+    if (!done && !open) return `${t} none`;
+    return `${t} ${done} finished${store ? ` (${store.stored}/${store.capacity} stored)` : ""}, ${open} unfinished`;
   });
-  return `BUILT: ${parts.join(", ") || "nothing yet"}.`;
+  return `BUILDINGS: ${parts.join("; ")}.`;
 }
 
 export function userMessage(o: Observation): string {
