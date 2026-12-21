@@ -40,7 +40,7 @@ export async function chatJson(
   system: string,
   user: string,
   schema: JsonSchema,
-  opts: { maxTokens?: number; temperature?: number; timeoutMs?: number } = {},
+  opts: { maxTokens?: number; temperature?: number; timeoutMs?: number; who?: string; kind?: string } = {},
 ): Promise<{ value: unknown; timings: ChatResponse["timings"] }> {
   const res = await fetch(`${trimSlash(url)}/v1/chat/completions`, {
     method: "POST",
@@ -56,6 +56,8 @@ export async function chatJson(
       cache_prompt: true,
       response_format: { type: "json_schema", json_schema: { name: "reply", strict: true, schema } },
       chat_template_kwargs: { enable_thinking: false },
+      // Who is asking and why: ignored by llama-server, used by tools/promptlog.mjs.
+      ...(opts.who ? { user: opts.kind ? `${opts.who}|${opts.kind}` : opts.who } : {}),
     }),
   });
   if (!res.ok) throw new Error(`llama-server ${res.status}: ${(await res.text()).slice(0, 200)}`);
@@ -82,7 +84,7 @@ export class LlamaBrain implements Brain {
   async decide(obs: Observation, v: { name: string }): Promise<BrainResult> {
     const t0 = performance.now();
     const user = userMessage(obs);
-    const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, user, DECISION_SCHEMA, { maxTokens: 160 });
+    const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, user, DECISION_SCHEMA, { maxTokens: 160, who: v.name, kind: "decision" });
     this.lastExchange.set(v.name, { prompt: user, reply: JSON.stringify(value) });
     return {
       decision: parseDecision(value),
@@ -99,21 +101,21 @@ export class LlamaBrain implements Brain {
   async reflect(input: ReflectionInput, v: { name: string }): Promise<ReflectResult> {
     const t0 = performance.now();
     const user = reflectionMessage(input);
-    const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, user, REFLECTION_SCHEMA, { maxTokens: 160, temperature: 0.8 });
+    const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, user, REFLECTION_SCHEMA, { maxTokens: 160, temperature: 0.8, who: v.name, kind: "reflection" });
     this.lastReflection.set(v.name, { prompt: user, reply: JSON.stringify(value) });
     return { reflection: parseReflection(value, input.obs.beliefs.length), stats: statsOf(timings, t0) };
   }
 
   async chooseForget(input: ForgetInput): Promise<ForgetResult> {
     const t0 = performance.now();
-    const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, forgetMessage(input), FORGET_SCHEMA, { maxTokens: 12, temperature: 0.7 });
+    const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, forgetMessage(input), FORGET_SCHEMA, { maxTokens: 12, temperature: 0.7, who: input.name, kind: `forget ${input.list}` });
     const n = Number((value as { forget?: unknown }).forget);
     return { forget: Number.isFinite(n) && n >= 1 && n <= input.items.length ? n : 1, stats: statsOf(timings, t0) };
   }
 
   async ritualTurn(input: RitualTurnInput): Promise<RitualTurnResult> {
     const t0 = performance.now();
-    const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, ritualMessage(input), RITUAL_SCHEMA, { maxTokens: 800, temperature: 0.9 });
+    const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, ritualMessage(input), RITUAL_SCHEMA, { maxTokens: 800, temperature: 0.9, who: input.obs.name, kind: `ritual with ${input.partner.name}` });
     return { turn: parseRitualTurn(value), stats: statsOf(timings, t0) };
   }
 }
@@ -169,6 +171,8 @@ export async function inventVillagers(url: string, preferences: string[]): Promi
   const { value } = await chatJson(url, "You write characters for a medieval village game.", user, IDENTITY_SCHEMA, {
     maxTokens: 220 * preferences.length,
     temperature: 1.0,
+    who: "_founders",
+    kind: "invent villagers",
   });
   const list = (value as { villagers: Identity[] }).villagers;
   const seen = new Set<string>();

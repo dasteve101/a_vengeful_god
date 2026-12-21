@@ -4,3 +4,4 @@ vendor/
 models/
 *.log
 tools/bench/results/
+prompt-logs/
