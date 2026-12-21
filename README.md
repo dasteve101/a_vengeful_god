@@ -6,6 +6,20 @@ watching them: you. See [DESIGN.md](DESIGN.md) for the full design.
 
 **Play (early preview):** https://dasteve101.github.io/a_vengeful_god/
 
+## In action
+
+Real play: every villager here is run by a small local model (Qwen3-4B) and decides for itself.
+Clips play at about twice the speed of the game.
+
+| | |
+|:-:|:-:|
+| ![Lightning strikes a villager](docs/clips/1-smite.gif) | ![A blizzard sweeps in](docs/clips/2-blizzard.gif) |
+| **Smite.** Lightning strikes Eldrin and sets the shrine alight. The villagers shout for water, fight the fire, and each comes to their own belief about why the Watcher did it. | **Blizzard.** The Watcher turns the weather. Everyone crowds into the house (names over it); Ranulph, exhausted and caught out in the cold, freezes to death. |
+| ![The shrine ritual](docs/clips/3-ritual.gif) | ![A forest fire](docs/clips/4-fire.gif) |
+| **Ritual.** Fenris and Orin go to the shrine and argue out who the village needs, then ask the Watcher for him. Approved, Dael steps out at the shrine. | **Fire.** A spark from the Watcher in the forest by the village. It races through the trees while the villagers douse it. |
+| ![A meteor hits the village](docs/clips/5-meteor.gif) | ![Wolves at night](docs/clips/6-wolves.gif) |
+| **Meteor.** A falling star smashes the middle of the village. The shrine, a farm and the stone pile burn, and Thorne doesn't get out. | **Wolves.** Night, and a pack comes out of the woods for whoever is alone outside. Eldred and Mirelle are killed; Thorne fights back and kills one. |
+
 The game runs entirely in the browser. The villagers' minds will come from a language model
 served by [llama.cpp](https://github.com/ggml-org/llama.cpp) running on your own machine.
 
