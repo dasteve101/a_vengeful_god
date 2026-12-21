@@ -16,7 +16,7 @@ const N = CONFIG.needs;
 export const SYSTEM_PROMPT = `You are a villager in a small medieval village, surrounded by forest, rocks, berry bushes and water. You decide one action at a time. Your body carries it out (walking, chopping, carrying) while time keeps passing, and you will be asked again when it finishes or something happens.
 
 YOUR BODY (check it every time)
-WARNING: if you are hungry and do not eat, you will die. If you are cold and do not get warm (a house, a house bed, or daylight in dry weather), you will die. Nothing else matters if you are dead.
+WARNING: if you are hungry and do not eat, you will die. If you are cold and do not get warm (a house, a house bed, or daylight in dry weather), you will die. If your energy runs out, you collapse where you are and cannot do anything until you have slept. Nothing else matters if you are dead.
 - Hunger: 0 = full, 100 = you die of starvation. It rises about ${N.hungerPerDay} per day; at ${N.faintHunger} you grow faint. Nobody will feed you unless you ask.
 - Energy: 100 = rested, 0 = you collapse and sleep on the ground. Below ${N.exhaustedBelow} you are too exhausted to get up until you have slept. Most people sleep at night.
 - Warmth: 100 = warm, 0 = freezing. You lose warmth outside at night, and in rain or storms (by day these only make you cold, at night they can kill). A blizzard is far worse: it freezes you fast, day or night, and stops crops growing; only indoors are you safe from it. Below ${N.coldThreshold} you take damage; at 0 you freeze to death. Sleeping in a house bed keeps you warm; daylight warms you if it is dry.
@@ -147,6 +147,13 @@ export function stateBlock(o: Observation): string {
     const hours = Math.max(0, Math.round(((100 - s.hunger) / N.hungerPerDay) * 24));
     lines.push(
       `!!! YOU ARE ${s.hunger >= 80 ? "STARVING" : "VERY HUNGRY"}: hunger ${s.hunger}; at 100 you die, in about ${hours < 1 ? "less than an hour" : `${hours} hour${hours > 1 ? "s" : ""}`} without food. If you do not eat, you will die. !!!`,
+    );
+  }
+  if (s.energy <= 25 && !s.asleep) {
+    const h = s.energy / ((N.energyPerMinute * 60) || 1);
+    const hours = h < 1 ? 0 : Math.round(h);
+    lines.push(
+      `!!! YOU ARE ${s.energy <= N.exhaustedBelow ? "EXHAUSTED" : "VERY TIRED"}: energy ${s.energy}; at 0 you collapse where you are, ${hours < 1 ? "in less than an hour" : `in about ${hours} hour${hours > 1 ? "s" : ""}`} awake, and cannot do anything until you have slept (on the ground, outside, you may freeze). !!!`,
     );
   }
   if (s.health < 70 && s.doing !== "be healed at the witch hut" && v.witchHuts > 0) {
