@@ -79,7 +79,8 @@ export function ritualMessage(r: RitualTurnInput): string {
       `their STRENGTH (one thing they will do at ${RITUAL_STRENGTH}x speed) and their WEAKNESS (one other thing they will do at only ${RITUAL_WEAKNESS}x speed). ` +
       "Think about what the village needs most: pick a strength that fills a gap, and a weakness the village can live with. The Watcher hears everything you say, and then decides whether to grant it. " +
       `This person will live with you for the rest of your life, so do not settle for the first idea. Speak for what YOU think the village needs, from your own work and character; ${r.partner.name} may see it differently. ` +
-      "Question the other's ideas and suggest changes before you agree; but a good compromise is better than nobody at all. Talk about real people, not types: put forward a whole person with \"propose\", and improve on each other's proposals.",
+      "Question the other's ideas and suggest changes before you agree; but a good compromise is better than nobody at all. Talk about real people, not types: put forward a whole person with \"propose\", and improve on each other's proposals. " +
+      "When you propose someone, say their name in your message. If you like the current person but want something changed, keep their name and change only that part: don't rename the same person.",
   );
   lines.push(`Kinds of work: ${WORKS.map((k) => WORK_WORDS[k]).join("; ")}.`);
   lines.push(`Strengths and weaknesses: ${SKILLS.map((s) => `${s} (${SKILL_WORDS[s]})`).join(", ")}.`);
@@ -274,7 +275,9 @@ export async function runRitual(w: World, turn: TurnFn, cb: RitualCallbacks = {}
       if (r.stats) cb.onStats?.(r.stats);
     } catch (e) {
       if ((e as Error).message === "timeout") return { agreed: false, transcript, reason: "time ran out" };
-      t = scriptedRitualTurn(input);
+      // No stand-in answer: if a founder's reply fails, they could not agree.
+      console.warn(`ritual turn failed for ${v.name}:`, e);
+      return { agreed: false, transcript, reason: "they could not agree" };
     }
     const wait = (opts.minTurnMs ?? 0) - (performance.now() - t0);
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
@@ -295,6 +298,7 @@ export async function runRitual(w: World, turn: TurnFn, cb: RitualCallbacks = {}
       } else {
         current = { proposal: t.proposal, by: v.name, supporters: [v.name] };
         cb.onProposal?.({ ...current, supporters: [...current.supporters] });
+        say({ speaker: "", text: `${v.name} proposes ${t.proposal.name} (${t.proposal.work}).` });
       }
     } else if (action === "agree" && current && !current.supporters.includes(v.name)) {
       current.supporters.push(v.name);

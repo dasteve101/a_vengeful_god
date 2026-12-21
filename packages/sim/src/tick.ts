@@ -47,10 +47,10 @@ export function stepWorld(w: World) {
     if (w.weather.current === "blizzard" && !v.asleep && !isIndoors(v) && (blizzardStarts || newHour)) {
       trigger(
         v,
-        `${blizzardStarts ? "A BLIZZARD has begun" : "The blizzard rages on"}: you are outside and freezing fast (warmth ${Math.round(v.warmth)}). Go inside a house now (shelter), or sleep in a house bed, until it passes.`,
+        `${blizzardStarts ? "A BLIZZARD has begun" : "The blizzard rages on"}: you are outside and freezing fast (warmth ${Math.round(v.warmth)}). Only inside a house or in a house bed are you safe until it passes.`,
       );
     } else if (nightHour && !v.asleep && v.task?.action.type !== "sleep") {
-      trigger(v, `It is ${clock(w)} at night and you are still up (energy ${Math.round(v.energy)}, warmth ${Math.round(v.warmth)}). Go to sleep in a house bed.`);
+      trigger(v, `It is ${clock(w)} at night and you are still up (energy ${Math.round(v.energy)}, warmth ${Math.round(v.warmth)}). Outside, the night keeps getting colder.`);
     }
     // Every couple of hours asleep (every hour if freezing outside), they stir and decide whether to
     // sleep on, unless too exhausted to rise. Someone who collapsed comes to once they can get up.
@@ -267,7 +267,7 @@ function checkDecisionGap(w: World, v: Villager) {
   if (v.task?.action.type === "attend_ritual" && v.task.arrivedTick !== undefined) return;
   const gap = realSecondsToTicks(CONFIG.villager.maxDecisionGapSeconds);
   if (w.tick - v.lastDecisionTick >= gap) {
-    trigger(v, v.task ? `You have been busy (${v.task.label}) for a while; continue or change plans.` : "You are idle.");
+    trigger(v, v.task ? `You have been busy (${v.task.label}) for a while. Carry on, or change plans?` : "You are idle.");
   }
 }
 

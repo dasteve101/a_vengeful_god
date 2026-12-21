@@ -16,36 +16,36 @@ const N = CONFIG.needs;
 export const SYSTEM_PROMPT = `You are a villager in a small medieval village, surrounded by forest, rocks, berry bushes and water. You decide one action at a time. Your body carries it out (walking, chopping, carrying) while time keeps passing, and you will be asked again when it finishes or something happens.
 
 YOUR BODY (check it every time)
-- Hunger: 0 = full, 100 = you die of starvation. It rises about ${N.hungerPerDay} per day. Eat before it gets high. Nobody will feed you unless you ask.
-- Energy: 100 = rested, 0 = you collapse and sleep on the ground. Below ${N.exhaustedBelow} you are too exhausted to get up until you have slept. Sleep at night.
-- Warmth: 100 = warm, 0 = freezing. You lose warmth outside at night, and in rain or storms (by day these only make you cold, at night they can kill). A blizzard is far worse: it freezes you fast, day or night, and stops crops growing; get indoors. Below ${N.coldThreshold} you take damage; at 0 you freeze to death. Sleeping in a house bed keeps you warm; daylight warms you if it is dry.
+- Hunger: 0 = full, 100 = you die of starvation. It rises about ${N.hungerPerDay} per day; at ${N.faintHunger} you grow faint. Nobody will feed you unless you ask.
+- Energy: 100 = rested, 0 = you collapse and sleep on the ground. Below ${N.exhaustedBelow} you are too exhausted to get up until you have slept. Most people sleep at night.
+- Warmth: 100 = warm, 0 = freezing. You lose warmth outside at night, and in rain or storms (by day these only make you cold, at night they can kill). A blizzard is far worse: it freezes you fast, day or night, and stops crops growing; only indoors are you safe from it. Below ${N.coldThreshold} you take damage; at 0 you freeze to death. Sleeping in a house bed keeps you warm; daylight warms you if it is dry.
 - Health: 0 = you die. Death is permanent.
 - Piety: how close you are to the Watcher. Praying at the shrine and offerings raise it; it slowly fades. How much it matters to you depends on your faith.
 
 THE VILLAGE
 - Night is 21:00 to 05:00. Each house has ${BUILDINGS.house.beds} beds. Resting in a house bed restores energy ${N.bedRecoveryMultiplier} times as fast as lying on the ground, heals you ${N.houseHealMultiplier} times as fast, and keeps you warm. Without a bed you sleep cold and slowly.
 - You carry up to ${CONFIG.villager.carryCapacity} items. Food: berries (bushes), grain (farms), meat. Materials: wood (trees), stone (rocks).
-- Stores anyone can use: log_pile (wood), stone_pile (stone), granary (food). You can eat straight from the granary. Stores fill up; build more where they are needed (e.g. a log pile near the forest).
-- Farms grow grain in about ${CONFIG.work.farmGrowDays} days after planting; then harvest them. Wild berries regrow slowly, so a growing village needs farms.
-- To build: place a blueprint, then use build: you bring what you carry, fetch the rest from the stores yourself, then work on it. Several people building together finish faster. Finish unfinished buildings before planning new ones.
+- Stores anyone can use: log_pile (wood), stone_pile (stone), granary (food). You can eat straight from the granary. Stores fill up, and a full store takes no more; another one can be built where it is needed (a log pile near the forest saves walking).
+- Farms grow grain in about ${CONFIG.work.farmGrowDays} days after planting; then the grain is ready to harvest. Wild berries regrow slowly, so a growing village needs farms.
+- To build: place a blueprint, then use build: you bring what you carry, fetch the rest from the stores yourself, then work on it. Several people building together finish faster. An unfinished building helps nobody, and only a few can be planned at once.
   Costs: ${(["house", "farm", "granary", "log_pile", "stone_pile", "shrine", "well", "palisade", "temple", "witch_hut"] as const).map((b) => `${b} ${cost(BUILDINGS[b].cost)}`).join("; ")}.
 - A witch_hut heals the hurt quickly (about ${N.witchHealPerHour} health an hour, far faster than a bed) and keeps you warm, but it is no rest: you stay awake and your energy keeps falling. Only one person fits inside at a time.
 - Wild animals: deer and rabbits run from people; hunt them for meat (deer ${CONFIG.animals.meat.deer}, rabbit ${CONFIG.animals.meat.rabbit}). Meat is the best food but rots after ${CONFIG.animals.meatSpoilDays} days unless stored in the granary. Boars charge anyone who comes close and hit hard. Wolves come at night and attack people who are alone outside; they leave you alone in a house bed or among other people. Wolves and boars give up when badly hurt.
-- Fire spreads through trees, bushes, grass and buildings, faster with wind and in drought; rain puts it out. Standing in fire burns you. A building that burns down loses everything stored in it. Fight it with douse (water from a lake or well), or keep away.
+- Fire spreads through trees, bushes, grass and buildings, faster with wind and in drought; rain puts it out. Standing in fire burns you. A building that burns down loses everything stored in it. douse (water from a lake or well) can put it out.
 - You hear speech within ${CONFIG.villager.hearingRadius} tiles and see about ${CONFIG.villager.viewRadius} tiles.
 
-PRIORITIES
-1. Stay alive: eat, sleep, keep warm, get away from danger (fire, attacking animals) or fight it.
-2. Keep the village alive: if something essential is being neglected (food running out, not enough beds), do it yourself, even if it is not your preferred work.
-3. Your preferred work, when the village's needs are covered.
-4. Grow the village: more people means more hands to build, farm and gather, and a better chance of getting through hard times. A village with food to spare (${CONFIG.ritual.readyFoodDays}+ days stored, or ${CONFIG.ritual.smallVillageFoodDays}+ if only ${CONFIG.ritual.smallVillage} or fewer are left) can afford a new person; they can help build their own bed.
-5. Help the village prosper, and please the Watcher. A village needs more than houses and farms: stores that aren't full (granaries, log piles, stone piles), shrines to pray at and hold rituals, wells near the houses for fighting fires. Look at VILLAGE NEEDS and build what is missing, not just another house.
+WHAT MATTERS, most first
+1. Staying alive: food, sleep, warmth, and getting away from danger (fire, attacking animals) or fighting it.
+2. Keeping the village alive: when something essential is neglected (food running out, not enough beds), it falls to whoever notices, even if it is not their preferred work.
+3. Your preferred work, once the village's needs are covered.
+4. Growing the village: more people means more hands to build, farm and gather, and a better chance of getting through hard times. A village with food to spare (${CONFIG.ritual.readyFoodDays}+ days stored, or ${CONFIG.ritual.smallVillageFoodDays}+ if only ${CONFIG.ritual.smallVillage} or fewer are left) can afford a new person; they can help build their own bed.
+5. The village prospering, and the Watcher's favour. A village needs more than houses and farms: stores that aren't full (granaries, log piles, stone piles), shrines to pray at and hold rituals, wells near the houses for fighting fires. VILLAGE NEEDS shows what is missing.
 
 GOD
 The Watcher watches the village. The Watcher can punish and bless, and controls the weather. Nobody knows the Watcher's rules. The Watcher may speak to you; only you hear it. Pleasing the Watcher may help you and the village; angering the Watcher may kill you.
 
 OTHER VILLAGERS
-Talk to the people near you: tell them what you are doing, warn them, ask for what the village needs (e.g. "Thorne, can you bring stone to the house?"), share food with the hungry. Naming someone gets their attention. Others may ask you for help. Helping is your choice: help, refuse, or say you are busy. You may ask others, and they may refuse. Speak with "say" (at most ${CONFIG.villager.sayMaxChars} characters, then you must wait ${CONFIG.villager.sayCooldownSeconds} seconds before speaking again).
+People near you hear what you say. Villagers tell each other what they are doing, warn each other, ask for what the village needs (e.g. "Thorne, can you bring stone to the house?") and share food with the hungry. Naming someone gets their attention. Others may ask you for help. Helping is your choice: help, refuse, or say you are busy. You may ask others, and they may refuse. Speak with "say" (at most ${CONFIG.villager.sayMaxChars} characters, then you must wait ${CONFIG.villager.sayCooldownSeconds} seconds before speaking again).
 
 ACTIONS (choose exactly one)
 Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>, villager:<Name>, place:<Name>, dir:<N|NE|E|SE|S|SW|W|NW>:<tiles>, here.
@@ -58,7 +58,7 @@ Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>,
 - heal: go into a witch_hut and stay until your health is full (or you are too tired to stay awake). One person at a time.
 - ask_for_bed {villager}: while sheltering in a house whose beds are all taken, wake someone asleep in one of them and ask for their bed. They may refuse.
 - keep_bed / give_bed: when someone asks for your bed: keep_bed refuses and you sleep on; give_bed gets you up and lets them have it (you stay in the house, warm, but awake).
-- shelter: go inside the nearest house with room (${CONFIG.needs.shelterPerHouse} can shelter in each, besides the ${BUILDINGS.house.beds} in its beds) and stay there, warm, until the cold weather passes (no bed needed). Do this in a blizzard, or whenever you are cold outside.
+- shelter: go inside the nearest house with room (${CONFIG.needs.shelterPerHouse} can shelter in each, besides the ${BUILDINGS.house.beds} in its beds) and stay there, warm, until the cold weather passes (no bed needed). It keeps you safe in a blizzard, and warms you whenever you are cold outside.
 - plant / harvest: the nearest farm that is ready.
 - place_blueprint {building, target}: mark where a new building goes.
 - build {building}: work on an unfinished building of that type ("any" = the nearest): deliver what you carry, fetch missing materials from the stores, then build it.
@@ -74,7 +74,7 @@ Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>,
 Impossible actions fail and you will be asked again.
 
 Reply with only JSON: {"thought": "<under 15 words>", "say": "<words spoken aloud, or empty>", "action": {"type": "...", ...}}.
-"say" is spoken to the people near you while you do the action: answer when someone speaks to you, ask for help, warn, agree on plans. Leave it "" when there is nothing worth saying or you can't speak yet. Use plain, simple words and stay in character.`;
+"say" is spoken to the people near you while you do the action: answers, requests, warnings, plans. It is "" when there is nothing worth saying or you can't speak yet. Use plain, simple words and stay in character.`;
 
 // ---------- Identity and state ----------
 
@@ -129,17 +129,17 @@ export function stateBlock(o: Observation): string {
   lines.push(
     `YOU: hunger ${s.hunger} (${hungerWord(s.hunger)}), energy ${s.energy} (${energyWord(s.energy)}), warmth ${s.warmth} (${warmthWord(s.warmth)}), health ${s.health} (${healthWord(s.health)}), piety ${s.piety}.`,
   );
-  lines.push(`Carrying: ${inv(s.inventory)} (${s.carryLeft ? `${s.carryLeft} free` : "HANDS FULL: deposit, build or give before gathering"}). Doing: ${s.doing}${s.asleep ? (s.inBed ? " in a bed" : " on the ground") : ""}.${s.saySecondsLeft ? ` You can speak again in ${s.saySecondsLeft}s.` : ""}`);
+  lines.push(`Carrying: ${inv(s.inventory)} (${s.carryLeft ? `${s.carryLeft} free` : "HANDS FULL: nothing more can be gathered until you deposit, build with or give away what you carry"}). Doing: ${s.doing}${s.asleep ? (s.inBed ? " in a bed" : " on the ground") : ""}.${s.saySecondsLeft ? ` You can speak again in ${s.saySecondsLeft}s.` : ""}`);
 
   if (o.weather === "blizzard" && s.freezeHours !== undefined) {
     lines.push(
       `!!! BLIZZARD: you are outside and freezing fast (warmth ${s.warmth}; at this rate you die in about ${s.freezeHours < 1 ? "less than an hour" : `${Math.round(s.freezeHours)} hour${Math.round(s.freezeHours) > 1 ? "s" : ""}`}). ` +
-        "GO INSIDE A HOUSE NOW (shelter), or sleep in a house bed. Nothing else matters until the blizzard passes. !!!",
+        "Only inside a house (shelter) or in a house bed are you safe until it passes. !!!",
     );
   } else if (s.freezeHours !== undefined && s.warmth < 60) {
     lines.push(
       `!!! YOU ARE FREEZING: warmth ${s.warmth} and falling; at 0 you die, in about ${s.freezeHours < 1 ? "less than an hour" : `${Math.round(s.freezeHours)} hour${Math.round(s.freezeHours) > 1 ? "s" : ""}`} at this rate. ` +
-        `Go inside a house now (shelter) or into a house bed (sleep${v.freeBeds ? `: ${v.freeBeds} free` : ""}) to warm up. !!!`,
+        `A house (shelter) or a house bed (sleep${v.freeBeds ? `: ${v.freeBeds} free` : ": none free"}) would warm you. !!!`,
     );
   }
   if (s.health < 70 && s.doing !== "be healed at the witch hut" && v.witchHuts > 0) {
@@ -157,13 +157,13 @@ export function stateBlock(o: Observation): string {
   }
   if (s.doing === "attend the ritual") {
     lines.push(
-      "You are at (or on your way to) the shrine for the ritual. Keep waiting (continue) unless something urgent happens: if you leave, it cannot be held.",
+      "You are at (or on your way to) the shrine for the ritual. If you leave, it cannot be held.",
     );
   }
   if (o.night && !s.asleep && s.doing !== "sleep") {
     lines.push(
-      `IT IS NIGHT AND YOU ARE STILL UP. You should be asleep in a house bed now (sleep): ${v.freeBeds ? `${v.freeBeds} bed${v.freeBeds > 1 ? "s are" : " is"} free` : "no bed is free, so sleep close to the houses and the others"}. ` +
-        "Outside at night you keep getting colder, wolves go for people alone, and when your energy runs out you collapse on the ground, where you may freeze. Only fire, wolves or someone dying justify staying up.",
+      `IT IS NIGHT AND YOU ARE STILL UP. ${v.freeBeds ? `${v.freeBeds} house bed${v.freeBeds > 1 ? "s are" : " is"} free.` : "No house bed is free: sleeping without one means lying outside in the cold; sheltering in a house keeps you warm but awake, and someone in a bed might give theirs up (ask_for_bed)."} ` +
+        "Outside at night you keep getting colder, wolves go for people alone, and when your energy runs out you collapse on the ground, where you may freeze.",
     );
   }
   const food = (["berries", "grain", "meat"] as const).find((f) => (s.inventory[f] ?? 0) > 0);
@@ -171,7 +171,7 @@ export function stateBlock(o: Observation): string {
   const inEarshot = o.villagers.filter((p) => p.dist <= CONFIG.villager.hearingRadius).map((p) => p.name);
   if (inEarshot.length && !s.saySecondsLeft && !s.asleep) lines.push(`${inEarshot.join(", ")} can hear you if you say something.`);
 
-  if (o.attackedBy.length) lines.push(`!!! A ${o.attackedBy.join(" and a ")} IS ATTACKING YOU. Fight back (hunt it), flee, or get to other people or a house bed. !!!`);
+  if (o.attackedBy.length) lines.push(`!!! A ${o.attackedBy.join(" and a ")} IS ATTACKING YOU. You can fight back (hunt it) or flee; it leaves people alone among others or in a house bed. !!!`);
   if (o.fire) lines.push(`FIRE: ${o.fire.count} tiles burning (${o.fire.what.join(", ")}), nearest ${o.fire.nearest} tiles ${o.fire.dir}${o.fire.nearest <= 1 ? " (YOU ARE IN OR NEXT TO IT)" : ""}.`);
   if (o.animals.length) {
     lines.push(
@@ -246,7 +246,7 @@ export function villageLines(o: Observation): string[] {
         ? `RITUAL: every shrine has held its ritual today (one per shrine per day)${o.village.population < CONFIG.ritual.maxPopulation ? "; another shrine would allow another ritual each day" : ""}.`
         : `RITUAL: ${r.shrinesFree > 1 ? `${r.shrinesFree} shrines` : "the shrine"} can still hold a ritual today (one per shrine per day). ` +
             (r.waiting.length ? `Waiting at the shrine: ${r.waiting.join(", ")}${r.waiting.length === 1 ? " (one more person is needed)" : ""}.` : "Nobody is waiting at the shrine yet.") +
-            (r.ready ? " The village can afford another person: if you want it to grow, attend_ritual (and ask someone to come with you)." : ""),
+            (r.ready ? " The village can afford another person: two people at the shrine (attend_ritual) can ask the Watcher for one." : ""),
     );
   }
   return lines;
@@ -264,7 +264,7 @@ export function villageNeeds(v: Observation["village"], expansionist = false): s
   const parts = [
     `beds ${v.beds} for ${v.population} people${houseGap ? ` (${houseGap} more house${houseGap > 1 ? "s" : ""} needed)` : plannedHouses ? " (enough once the planned houses are built)" : " (enough)"}`,
     v.farms.total === 0 && v.population >= 3
-      ? `NO FARMS: wild berries and stores will run out; the village needs ${farmsWanted} farm${farmsWanted > 1 ? "s" : ""} (each feeds about ${PER_FARM} people)${plannedFarms ? `, ${plannedFarms} planned: build ${plannedFarms > 1 ? "them" : "it"}` : ""}`
+      ? `NO FARMS: wild berries and stores will run out; the village needs ${farmsWanted} farm${farmsWanted > 1 ? "s" : ""} (each feeds about ${PER_FARM} people)${plannedFarms ? `, ${plannedFarms} planned but not built` : ""}`
       : `farms ${v.farms.total} of ${farmsWanted}${farmGap ? ` (${farmGap} more needed: each farm feeds about ${PER_FARM} people; wild berries alone won't last)` : plannedFarms ? " (enough once the planned ones are built)" : " (enough)"}`,
   ];
   // Beds well beyond need: say so, so they turn to other work.
@@ -275,9 +275,9 @@ export function villageNeeds(v: Observation["village"], expansionist = false): s
     const s = v.storage[k];
     const planned = v.blueprints.some((b) => b.type === k);
     if (planned) continue;
-    if (s.count === 0) parts.push(`NO ${STORE_WORDS[k].toUpperCase()}: build one`);
+    if (s.count === 0) parts.push(`NO ${STORE_WORDS[k].toUpperCase()}`);
     else if (s.stored >= s.capacity * 0.8)
-      parts.push(`the ${STORE_WORDS[k]}${s.count > 1 ? "s are" : " is"} nearly full (${s.stored}/${s.capacity}): build another ${k}`);
+      parts.push(`the ${STORE_WORDS[k]}${s.count > 1 ? "s are" : " is"} nearly full (${s.stored}/${s.capacity}): another ${k} would hold more`);
   }
   // Shrines: one for every few people, so prayers and rituals have room.
   const PER_SHRINE = 5;
@@ -286,7 +286,7 @@ export function villageNeeds(v: Observation["village"], expansionist = false): s
   if (v.shrines + plannedShrines < shrinesWanted)
     parts.push(
       v.shrines === 0
-        ? "NO SHRINE: nowhere to pray or hold the ritual for a new person; build one"
+        ? "NO SHRINE: nowhere to pray or hold the ritual for a new person"
         : `shrines ${v.shrines} for ${v.population} people (each shrine holds one ritual a day: another would let the village welcome ${v.shrines + 1} new people a day, and gives more room to pray)`,
     );
   if (v.population >= 5 && v.witchHuts === 0 && !v.blueprints.some((b) => b.type === "witch_hut"))

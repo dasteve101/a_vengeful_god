@@ -190,7 +190,7 @@ describe("actions", () => {
     const heard = b!.recent.at(-1)!.text;
     expect(heard).toContain(a!.name);
     expect(heard.match(/x+/)![0].length).toBe(140);
-    expect(act(w, a!, { type: "say", text: "again" })).toMatch(/wait/);
+    expect(act(w, a!, { type: "say", text: "again" })).toMatch(/speak again in/);
     run(w, 300);
     expect(act(w, a!, { type: "say", text: "again" })).toBeNull();
   });
@@ -471,7 +471,7 @@ describe("move_to an unfinished building", () => {
     addBuilding(w, "house", spot.x, spot.y, false);
     applyDecision(w, v, { thought: "", action: { type: "move_to", target: "building:house" } });
     for (let i = 0; i < 300 && v.task; i++) stepWorld(w);
-    expect(v.recent.at(-1)!.text).toMatch(/Arrived at the house \(unfinished: it still needs .*\)\. .*use build/);
+    expect(v.recent.at(-1)!.text).toMatch(/Arrived at the house \(unfinished: it still needs .*\)\. .*only build delivers/);
   });
 });
 

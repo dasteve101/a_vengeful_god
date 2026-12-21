@@ -118,7 +118,7 @@ export function ritualShrineFor(w: World, v: Villager): Building | undefined {
 export function cannotAttend(w: World): string | null {
   const r = ritualInfo(w);
   if (r.blocked) return r.blocked;
-  if (r.held) return "Every shrine has held its ritual today (each can hold one a day); try again tomorrow.";
+  if (r.held) return "Every shrine has held its ritual today (each can hold one a day, so the next can be tomorrow).";
   return null;
 }
 

@@ -192,7 +192,7 @@ function applyDecisionInner(w: World, v: Villager, d: Decision): string | null {
   }
 
   if (a.type === "continue") {
-    if (!v.task) trigger(v, "You have nothing to continue; choose something to do.");
+    if (!v.task) trigger(v, "You have nothing to continue.");
     return null;
   }
   if (v.asleep && a.type !== "sleep" && v.energy < EXHAUSTED) {
@@ -267,7 +267,7 @@ function startTask(w: World, v: Villager, a: Action): Task | string {
     case "gather": {
       const kind = SOURCE_FOR[a.resource];
       if (!kind) return `You can't gather ${a.resource}. Gatherable: wood, stone, berries.`;
-      if (space(v) <= 0) return `Your hands are full (${invString(v.inventory)}). Deposit something first.`;
+      if (space(v) <= 0) return `Your hands are full (${invString(v.inventory)}): nothing more fits until you put something down.`;
       const r = routeToSource(w, v, kind);
       return r ? newTask(w, a, r) : `No reachable ${kind} with ${a.resource} left.`;
     }
@@ -343,14 +343,14 @@ function startTask(w: World, v: Villager, a: Action): Task | string {
       const houses = [...w.buildings.values()].filter((b) => b.type === "house" && b.complete);
       if (!houses.length) return "There is no house to shelter in.";
       const r = routeToBuilding(w, v, (b) => b.type === "house" && b.complete && shelterersIn(w, b, v) < CONFIG.needs.shelterPerHouse);
-      return r ? newTask(w, a, r) : `Every house is full (${CONFIG.needs.shelterPerHouse} can shelter in each). Sleep in a free bed, or build another house.`;
+      return r ? newTask(w, a, r) : `Every house is full (${CONFIG.needs.shelterPerHouse} can shelter in each, besides its beds).`;
     }
     case "heal": {
       if (v.health >= 100) return "You are not hurt.";
       const huts = [...w.buildings.values()].filter((b) => b.type === "witch_hut" && b.complete);
-      if (!huts.length) return "There is no witch hut. One can be built (place_blueprint witch_hut).";
+      if (!huts.length) return "There is no witch hut (one could be built: place_blueprint witch_hut).";
       const r = routeToBuilding(w, v, (b) => b.type === "witch_hut" && b.complete && !witchHutTaken(w, b, v));
-      return r ? newTask(w, a, r) : "Someone is already being healed in the witch hut; only one person fits. Try again later.";
+      return r ? newTask(w, a, r) : "Someone is already being healed in the witch hut; only one person fits.";
     }
     case "offer": {
       if (invCount(v.inventory, a.item) <= 0) return `You aren't carrying any ${a.item} to offer.`;
@@ -414,9 +414,9 @@ function remainingWork(b: Building): number {
 function placeBlueprint(w: World, v: Villager, type: Building["type"], target: string): Task | string {
   if (!BUILDINGS[type]) return `Unknown building "${type}".`;
   const open = [...w.buildings.values()].filter((b) => !b.complete).length;
-  if (open >= MAX_OPEN_BLUEPRINTS) return `There are already ${open} unfinished buildings. Finish one first.`;
+  if (open >= MAX_OPEN_BLUEPRINTS) return `There are already ${open} unfinished buildings: no more can be planned until one is finished.`;
   const same = [...w.buildings.values()].filter((b) => !b.complete && b.type === type).length;
-  if (same >= MAX_OPEN_OF_A_KIND) return `There are already ${same} unfinished ${nice(type)}s. Finish one, or plan something else the village needs.`;
+  if (same >= MAX_OPEN_OF_A_KIND) return `There are already ${same} unfinished ${nice(type)}s: no more can be planned until one is finished.`;
   if (type === "shrine" || type === "temple") {
     const shrines = [...w.buildings.values()].filter((b) => b.type === "shrine" || b.type === "temple").length;
     const pop = livingVillagers(w).length;
@@ -444,7 +444,7 @@ function doInstant(w: World, v: Villager, a: Action): string | null {
   switch (a.type) {
     case "say": {
       const cd = realSecondsToTicks(CONFIG.villager.sayCooldownSeconds) - (w.tick - v.lastSayTick);
-      if (cd > 0) return `You must wait ${Math.ceil(cd / 10)}s before speaking again.`;
+      if (cd > 0) return `You can speak again in ${Math.ceil(cd / 10)}s.`;
       const text = a.text.replace(/\s+/g, " ").trim().slice(0, CONFIG.villager.sayMaxChars);
       if (!text) return "You said nothing.";
       v.lastSayTick = w.tick;
@@ -468,8 +468,8 @@ function doInstant(w: World, v: Villager, a: Action): string | null {
       if (!o) return `No living villager named "${a.villager}".`;
       if (o.id === v.id) return "That is you.";
       const house = v.task?.action.type === "shelter" && v.task.phase === "work" && v.task.buildingId !== undefined ? w.buildings.get(v.task.buildingId) : undefined;
-      if (!house) return "You can only ask for a bed from inside its house: shelter there first.";
-      if (freeBeds(house) > 0) return "A bed in this house is free: just sleep.";
+      if (!house) return "You can only ask for a bed from inside its house (sheltering in it).";
+      if (freeBeds(house) > 0) return "A bed in this house is free.";
       if (!(o.asleep && o.bedId === house.id)) return `${o.name} is not asleep in a bed in this house.`;
       if (o.energy < EXHAUSTED) return `${o.name} is too deeply asleep to wake.`;
       if (o.bedRequest && w.tick - o.bedRequest.tick < 300) return `${o.name} has already been asked.`;
@@ -480,7 +480,7 @@ function doInstant(w: World, v: Villager, a: Action): string | null {
         `${v.name}, sheltering here in the house, wakes you and asks for your bed. ${v.name}: energy ${Math.round(v.energy)}, warmth ${Math.round(v.warmth)}, health ${Math.round(v.health)}. ` +
           `You need sleep too (your energy ${Math.round(o.energy)}): giving it up means no more rest tonight, and you will be ${o.energy < 40 ? "exhausted" : "tired"} tomorrow. ` +
           "Most people keep their own bed unless the other is in real danger (freezing, badly hurt, or near collapse) and they themselves can spare the rest. " +
-          "Refuse and sleep on (keep_bed), or give it up (give_bed: you get up and stay in the house, warm but awake). Decide as the person you are.",
+          "keep_bed: you refuse and sleep on. give_bed: you get up and stay in the house, warm but awake. It is your choice.",
       );
       return null;
     }
@@ -599,23 +599,23 @@ function arrive(w: World, v: Villager, t: Task): Step {
       // Walking to someone who waits at the shrine doesn't join the ritual: say how.
       const o = t.villagerId !== undefined ? w.villagers.find((x) => x.id === t.villagerId) : undefined;
       if (o?.alive && o.task?.action.type === "attend_ritual" && o.task.arrivedTick !== undefined) {
-        return { done: `Arrived at ${o.name}, who is waiting at the shrine for the ritual. Standing beside them does nothing: to join the ritual you must use attend_ritual.` };
+        return { done: `Arrived at ${o.name}, who is waiting at the shrine for the ritual. Standing beside them does nothing: only attend_ritual joins the ritual.` };
       }
       // An unfinished building: say so, and how to help finish it.
       if (b && !b.complete) {
         const needs = invTotal(b.needs) ? `it still needs ${invString(b.needs)} and ${Math.ceil(b.workLeft)} min of work` : `it needs ${Math.ceil(b.workLeft)} min of work`;
-        return { done: `Arrived at the ${nice(b.type)} (unfinished: ${needs}). Standing here does nothing: to deliver materials and build it, use build.` };
+        return { done: `Arrived at the ${nice(b.type)} (unfinished: ${needs}). Standing here does nothing: only build delivers materials and builds it.` };
       }
       // Standing at a shrine does nothing by itself: say how to pray or ask for a new person.
       if (b && (b.type === "shrine" || b.type === "temple") && b.complete) {
         const waiting = livingVillagers(w).filter((o) => o.task?.action.type === "attend_ritual" && o.task.buildingId === b.id && o.task.arrivedTick !== undefined);
         const how = shrineAvailable(w, b)
-          ? `To ask the Watcher for a new person you must use attend_ritual${waiting.length ? ` (${waiting.map((o) => o.name).join(" and ")} ${waiting.length > 1 ? "are" : "is"} waiting here for the ritual)` : ""}; to pray, use pray.`
-          : "This shrine has held its ritual today; to pray here, use pray.";
+          ? `Only attend_ritual asks the Watcher for a new person${waiting.length ? ` (${waiting.map((o) => o.name).join(" and ")} ${waiting.length > 1 ? "are" : "is"} waiting here for the ritual)` : ""}; pray is how to pray.`
+          : "This shrine has held its ritual today; it is still a place to pray (pray).";
         return { done: `Arrived at the ${nice(b.type)}. Just standing here does nothing. ${how}` };
       }
       if (b && b.type === "witch_hut" && b.complete) {
-        return { done: "Arrived at the witch hut. Standing outside does nothing: to go in and be healed, use heal." };
+        return { done: "Arrived at the witch hut. Standing outside does nothing: only heal takes you in to be healed." };
       }
       // Walking to a house means going inside: they shelter there, warm, until the cold passes.
       if (b && b.type === "house" && b.complete) {
@@ -754,7 +754,7 @@ function arriveBuild(w: World, v: Villager, t: Task): Step {
   if (space(v) <= 0) return { done: `The ${nice(site.type)} still needs ${invString(site.needs)}, but your hands are full of other things.` };
   const store = routeToBuilding(w, v, (x) => x.complete && missing.some((i) => storesItem(x, i) && invCount(x.stock, i) > 0));
   if (!store) {
-    return { done: `The ${nice(site.type)} still needs ${invString(site.needs)}, and no store has any. Someone must gather it.` };
+    return { done: `The ${nice(site.type)} still needs ${invString(site.needs)}, and no store has any: it has to be gathered first.` };
   }
   return goTo(store.building!.id, "fetch");
 }
@@ -858,7 +858,7 @@ function work(w: World, v: Villager, t: Task, minutes: number): Step {
       const other = witchHutTaken(w, b, v);
       if (other) return { fail: `${other.name} is already being healed in the witch hut; only one person fits.` };
       if (v.health >= 100) return { done: "You are fully healed (health 100)." };
-      if (v.energy < 10) return { done: `You are exhausted: healing is no rest. Go and sleep (health ${Math.round(v.health)}).` };
+      if (v.energy < 10) return { done: `You are exhausted: healing is no rest, and you can't stay awake any longer (health ${Math.round(v.health)}).` };
       return "running";
     }
     case "shelter": {
@@ -866,9 +866,9 @@ function work(w: World, v: Villager, t: Task, minutes: number): Step {
       if (t.arrivedTick === undefined) {
         t.arrivedTick = w.tick;
         if (shelterersIn(w, b, v) >= CONFIG.needs.shelterPerHouse)
-          return { fail: `the house is full: ${CONFIG.needs.shelterPerHouse} people are already sheltering in it. Try another house (shelter), or a free bed.` };
+          return { fail: `the house is full: ${CONFIG.needs.shelterPerHouse} people are already sheltering in it.` };
       }
-      if (v.energy < 10) return { done: "You are exhausted: lie down in a bed (sleep)." };
+      if (v.energy < 10) return { done: `You are too exhausted to stay up any longer (energy ${Math.round(v.energy)}).` };
       // Stay in until it is safe out: no cold weather (and day), and warm again.
       const cold = isNight(w) || ["rain", "storm", "blizzard"].includes(w.weather.current);
       if (!cold && v.warmth >= 90) return { done: `The cold has passed; you are warm again (warmth ${Math.round(v.warmth)}).` };

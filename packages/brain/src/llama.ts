@@ -113,7 +113,7 @@ export class LlamaBrain implements Brain {
 
   async ritualTurn(input: RitualTurnInput): Promise<RitualTurnResult> {
     const t0 = performance.now();
-    const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, ritualMessage(input), RITUAL_SCHEMA, { maxTokens: 500, temperature: 0.9 });
+    const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, ritualMessage(input), RITUAL_SCHEMA, { maxTokens: 800, temperature: 0.9 });
     return { turn: parseRitualTurn(value), stats: statsOf(timings, t0) };
   }
 }

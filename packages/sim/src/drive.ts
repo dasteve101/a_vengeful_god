@@ -62,7 +62,7 @@ export function expansionistUrge(w: World, info: { shrinesFree: number; waiting:
     const partner = pickPartner(v, living);
     trigger(
       v,
-      `You long for the village to grow: there is food in store and a shrine is free. Go to the shrine (attend_ritual)${partner ? ` and ask ${partner.name} to come with you` : ""}?`,
+      `You long for the village to grow: there is food in store and a shrine is free. Two people at the shrine (attend_ritual) could ask the Watcher for a new person${partner ? `; ${partner.name} might come with you` : ""}.`,
     );
   }
 }
