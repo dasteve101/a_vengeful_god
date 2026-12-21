@@ -193,7 +193,9 @@ function updateNeeds(w: World, v: Villager, m: number) {
   v.hungerAlert = alert(v, 100 - v.hunger, v.hungerAlert, n.hungerAlerts.map((h) => 100 - h), (x) =>
     100 - x >= 95 ? `You are starving and about to die (hunger ${100 - x}).` : `You are hungry (hunger ${100 - x}).`,
   );
-  v.energyAlert = alert(v, v.energy, v.energyAlert, n.energyAlerts, (x) => `You are tired (energy ${x}).`);
+  v.energyAlert = alert(v, v.energy, v.energyAlert, n.energyAlerts, (x) =>
+    x <= n.exhaustedBelow ? `You are very tired and about to collapse (energy ${x}).` : `You are tired (energy ${x}).`,
+  );
   v.warmthAlert = alert(v, v.warmth, v.warmthAlert, n.warmthAlerts, (x) => `You are cold (warmth ${x}).`);
   updateFaith(w, v);
 }

@@ -620,3 +620,17 @@ describe("asking for a bed", () => {
     expect(applyDecision(w, d, { thought: "", action: { type: "ask_for_bed", villager: c.name } })).toMatch(/too deeply asleep/);
   });
 });
+
+describe("about to collapse", () => {
+  it("an awake villager dropping below energy 10 is told they are about to collapse", () => {
+    const w = generateWorld(18);
+    w.animals = [];
+    const v = w.villagers[0]!;
+    v.hunger = 0;
+    v.energy = 10.02;
+    v.energyAlert = 25;
+    v.triggers = [];
+    for (let i = 0; i < 20; i++) stepWorld(w);
+    expect(v.triggers).toContain(`You are very tired and about to collapse (energy ${Math.round(v.energy)}).`);
+  });
+});
