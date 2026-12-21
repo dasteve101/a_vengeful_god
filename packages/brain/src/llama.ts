@@ -43,9 +43,9 @@ export async function probeServer(url: string, timeoutMs = 2000): Promise<Server
  * How the model's thinking starts. Left to itself, a small model spends its thinking
  * reciting the state it was just given; starting it off past that gets it to the choice.
  */
-export const THINK_PREFILL = "<think>\nI already know where I stand. The choice: ";
-/** Most characters of thinking (the grammar caps it, so it works for models without a thinking mode). */
-export const THINK_MAX_CHARS = 500;
+export const THINK_PREFILL = "<think>\nI already know where I stand. What the village needs, and what I will do: ";
+/** Most characters of thinking (the grammar caps it, so it works for models without a thinking mode; the server's --reasoning-budget of 200 tokens usually ends it first). */
+export const THINK_MAX_CHARS = 1000;
 
 const thinkGrammars = new Map<JsonSchema, string>();
 /** A GBNF grammar for: free thinking (no "<", capped), then "</think>", then JSON matching the schema. */
