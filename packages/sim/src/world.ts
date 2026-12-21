@@ -269,7 +269,7 @@ export function storesItem(b: Building, item: Item): boolean {
   return b.complete && (BUILDINGS[b.type].stores?.includes(item) ?? false);
 }
 export function storeSpace(b: Building): number {
-  return (BUILDINGS[b.type].capacity ?? 0) - invTotal(b.stock);
+  return Math.max(0, (BUILDINGS[b.type].capacity ?? 0) - invTotal(b.stock));
 }
 export function freeBeds(b: Building): number {
   if (!b.complete) return 0;

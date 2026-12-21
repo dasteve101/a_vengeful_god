@@ -214,7 +214,7 @@ export const BUILDINGS: Record<BuildingType, BuildingSpec> = {
   house: { w: 2, h: 2, cost: { wood: 20, stone: 10 }, work: 180, beds: 2 },
   log_pile: { w: 1, h: 1, cost: { wood: 5 }, work: 30, stores: ["wood"], capacity: 100 },
   stone_pile: { w: 1, h: 1, cost: { wood: 5 }, work: 30, stores: ["stone"], capacity: 100 },
-  granary: { w: 2, h: 2, cost: { wood: 15, stone: 5 }, work: 120, stores: ["berries", "grain", "meat"], capacity: 120 },
+  granary: { w: 2, h: 2, cost: { wood: 15, stone: 5 }, work: 120, stores: ["berries", "grain", "meat"], capacity: 40 },
   farm: { w: 3, h: 3, cost: { wood: 8, stone: 4 }, work: 60 },
   well: { w: 1, h: 1, cost: { stone: 10 }, work: 60 },
   palisade: { w: 1, h: 1, cost: { wood: 4 }, work: 15 },
