@@ -35,7 +35,7 @@ export class InspectPanel {
   root = el("div", { class: "panel", attrs: { id: "inspect" } });
   private body = el("div", { class: "body" });
   private speak = el("div", { attrs: { id: "speak" } });
-  private text = el("textarea", { attrs: { maxlength: String(GOD_MESSAGE_MAX_CHARS), placeholder: "Speak to this villager as their god…" } });
+  private text = el("textarea", { attrs: { maxlength: String(GOD_MESSAGE_MAX_CHARS), placeholder: "Speak to this villager as the Watcher…" } });
   private count = el("span", { class: "count" });
   private sendBtn: HTMLButtonElement;
   private lastKey = "";

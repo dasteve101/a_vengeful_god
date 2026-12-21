@@ -65,9 +65,9 @@ export function ritualMessage(r: RitualTurnInput): string {
   if (o.abilities.length) lines.push(`Abilities: ${o.abilities.join("; ")}.`);
   lines.push(`Faith: ${o.faith}`);
   if (o.drive) lines.push(`Drive: ${o.drive}`);
-  if (o.beliefs.length) lines.push(`Your beliefs about God:\n${o.beliefs.map((b) => `- ${b.text} (${Math.round(b.confidence)}% sure)`).join("\n")}`);
+  if (o.beliefs.length) lines.push(`Your beliefs about the Watcher:\n${o.beliefs.map((b) => `- ${b.text} (${Math.round(b.confidence)}% sure)`).join("\n")}`);
   lines.push(
-    `\nIt is ${o.clock}. You and ${r.partner.name} are at the shrine for the ritual: together you will ask God for a new person to join the village. ` +
+    `\nIt is ${o.clock}. You and ${r.partner.name} are at the shrine for the ritual: together you will ask the Watcher for a new person to join the village. ` +
       `${r.partner.name}: ${r.partner.personality} ${r.partner.preference}${r.partner.abilities.length ? ` ${r.partner.abilities.join("; ")}.` : ""}`,
   );
   lines.push(
@@ -77,7 +77,7 @@ export function ritualMessage(r: RitualTurnInput): string {
       'e.g. "A fisherman\'s son from the river bend, he works from dawn to dusk and sings while he works. He is gentle with children and animals but sharp with anyone who wastes food, ' +
       "because he remembers the hungry winter that took his mother. He talks to the river as if it could hear him, and he never forgets a kindness.\"), " +
       `their STRENGTH (one thing they will do at ${RITUAL_STRENGTH}x speed) and their WEAKNESS (one other thing they will do at only ${RITUAL_WEAKNESS}x speed). ` +
-      "Think about what the village needs most: pick a strength that fills a gap, and a weakness the village can live with. God hears everything you say, and then decides whether to grant it. " +
+      "Think about what the village needs most: pick a strength that fills a gap, and a weakness the village can live with. The Watcher hears everything you say, and then decides whether to grant it. " +
       `This person will live with you for the rest of your life, so do not settle for the first idea. Speak for what YOU think the village needs, from your own work and character; ${r.partner.name} may see it differently. ` +
       "Question the other's ideas and suggest changes before you agree; but a good compromise is better than nobody at all. Talk about real people, not types: put forward a whole person with \"propose\", and improve on each other's proposals.",
   );
@@ -88,7 +88,7 @@ export function ritualMessage(r: RitualTurnInput): string {
   lines.push(
     r.transcript.length
       ? `\nTHE CONVERSATION SO FAR:\n${r.transcript.map((l) => (l.speakerId === undefined ? `(${l.text})` : `${l.speaker}: ${l.text}`)).join("\n")}`
-      : "\nNobody has spoken yet: you speak first. Open the ritual: say to God why you have come and what you think the village needs, and ask " +
+      : "\nNobody has spoken yet: you speak first. Open the ritual: say to the Watcher why you have come and what you think the village needs, and ask " +
           `${r.partner.name} what they think. Don't propose anyone yet (action "discuss").`,
   );
   if (r.current) {

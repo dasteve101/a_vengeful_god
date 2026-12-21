@@ -64,7 +64,7 @@ export function updateWeather(w: World): WeatherKind | undefined {
 }
 
 /**
- * God edits a forecast day. Editing today changes the sky within the hour, and the
+ * The Watcher edits a forecast day. Editing today changes the sky within the hour, and the
  * villagers may notice that as a divine act.
  */
 export function editForecast(

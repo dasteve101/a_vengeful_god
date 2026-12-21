@@ -99,7 +99,7 @@ export interface Observation {
   personality: string;
   /** "Builds at 0.9× speed"… */
   abilities: string[];
-  /** How they feel about God, as told to them. */
+  /** How they feel about the Watcher, as told to them. */
   faith: string;
   /** What they want for the village, as told to them (if anything). */
   drive?: string;

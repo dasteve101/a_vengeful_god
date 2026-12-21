@@ -57,7 +57,7 @@ export const CONFIG = {
     pietyDecayPerDay: 5,
     /** Hunger levels (rising) that trigger a decision. */
     hungerAlerts: [60, 80, 95],
-    /** At this hunger a villager faints: drops their task (and may blame God). */
+    /** At this hunger a villager faints: drops their task (and may blame the Watcher). */
     faintHunger: 90,
     energyAlerts: [25, 10],
     /** Warmth lost per game minute outside at night, by weather. */

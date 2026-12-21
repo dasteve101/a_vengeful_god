@@ -289,7 +289,7 @@ function attack(w: World, a: Animal, v: Villager, minutes: number, hurt: Hurt) {
   hurt(v, (A.attack[a.kind] ?? 0.5) * minutes, a.kind);
 }
 
-/** A villager (or God, with no villager) hurts an animal. Returns true if it died. */
+/** A villager (or the Watcher, with no villager) hurts an animal. Returns true if it died. */
 export function hurtAnimal(w: World, a: Animal, amount: number, by?: Villager): boolean {
   a.health -= amount;
   if (by) {

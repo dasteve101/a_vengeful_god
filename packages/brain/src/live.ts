@@ -90,7 +90,7 @@ while (performance.now() - t0 - paused < seconds * 1000) {
       onProposal: (c) => console.log(`        >> ${c.proposal.name} [${c.proposal.work}; strong: ${c.proposal.strength}; weak: ${c.proposal.weakness}] "${c.proposal.personality}" (agreed: ${c.supporters.join(", ")})`),
     });
     const outcome = !res.agreed ? "failed" : process.env.RITUAL === "deny" ? "denied" : "approved";
-    console.log(`        -> ${res.agreed ? "agreed" : `failed (${res.reason})`} in ${((performance.now() - r0) / 1000).toFixed(1)} s; God: ${outcome}`);
+    console.log(`        -> ${res.agreed ? "agreed" : `failed (${res.reason})`} in ${((performance.now() - r0) / 1000).toFixed(1)} s; the Watcher: ${outcome}`);
     resolveRitual(w, outcome, res.proposal);
     paused += performance.now() - r0;
   }

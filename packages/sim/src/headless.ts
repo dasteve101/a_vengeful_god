@@ -24,7 +24,7 @@ for (let i = 0; i < days * TICKS_PER_DAY; i++) {
     decisions++;
   }
   stepWorld(w);
-  // God approves every ritual (no model here to talk it through).
+  // The Watcher approves every ritual (no model here to talk it through).
   if (w.ritual) resolveRitual(w, "approved", scriptedProposal(w));
   for (; lastEvent < w.events.length; lastEvent++) {
     const e = w.events[lastEvent]!;

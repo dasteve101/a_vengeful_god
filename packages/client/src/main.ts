@@ -79,7 +79,7 @@ const app: App = {
     toolbar.update();
   },
   setPaused(p: boolean) {
-    if (!p && ritual?.active) return; // God must answer the ritual first
+    if (!p && ritual?.active) return; // The Watcher must answer the ritual first
     app.paused = p;
     pausedBadge.classList.toggle("open", p);
     status.update();
@@ -418,7 +418,7 @@ function frame(now: number) {
       app.setPaused(true);
     }
   }
-  // A ritual has begun (or was under way when the game was saved): God must hear it.
+  // A ritual has begun (or was under way when the game was saved): the Watcher must hear it.
   if (w.ritual && ritual && !ritual.active && w.named !== false && !naming.classList.contains("open")) ritual.start(w);
   if (app.follow && app.selection?.kind === "villager") {
     const id = app.selection.id;

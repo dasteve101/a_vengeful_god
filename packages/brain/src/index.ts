@@ -50,10 +50,10 @@ export interface Brain {
 export function scriptedReflect(r: ReflectionInput): Reflection {
   const doing = r.obs.self.doing === "idle" ? "standing idle" : r.obs.self.doing;
   const text =
-    r.kind === "blessing" ? `God rewards those who are ${doing}.`
-    : r.kind === "protection" ? "God protects us from wild beasts."
-    : r.kind === "punishment" ? (r.obs.night ? "God punishes those who are out at night." : `God is angered by ${doing}.`)
-    : "God is watching us.";
+    r.kind === "blessing" ? `The Watcher rewards those who are ${doing}.`
+    : r.kind === "protection" ? "The Watcher protects us from wild beasts."
+    : r.kind === "punishment" ? (r.obs.night ? "The Watcher punishes those who are out at night." : `The Watcher is angered by ${doing}.`)
+    : "The Watcher is watching us.";
   const same = r.obs.beliefs.findIndex((b) => b.text === text);
   return {
     interpretation: `It happened while I was ${doing}.`,

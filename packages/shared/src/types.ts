@@ -107,7 +107,7 @@ export interface DayForecast {
   weather: WeatherKind;
   /** 0..1 */
   windStrength: number;
-  /** True if God edited this day. */
+  /** True if the Watcher edited this day. */
   edited: boolean;
 }
 
@@ -147,7 +147,7 @@ export type Action =
   | { type: "build"; building?: BuildingType | "any"; blueprint?: TargetSpec }
   | { type: "pray" }
   | { type: "offer"; item: Item; qty: number }
-  /** Go to the shrine for the ritual (once a day) that asks God for a new villager. */
+  /** Go to the shrine for the ritual (once a day) that asks the Watcher for a new villager. */
   | { type: "attend_ritual" }
   | { type: "say"; text: string }
   | { type: "give"; villager: string; item: Item; qty: number }
@@ -200,7 +200,7 @@ export interface PendingReflection {
   when: string;
   doing: string;
   where: string;
-  /** Maybe not God's doing at all (a collapse from exhaustion or hunger): they decide. */
+  /** Maybe not the Watcher's doing at all (a collapse from exhaustion or hunger): they decide. */
   uncertain?: boolean;
 }
 
@@ -244,7 +244,7 @@ export interface VillagerPublic {
   beliefs: Belief[];
   notes: string[];
   recent: MemoryEntry[];
-  /** Messages God has spoken to this villager (most recent last). */
+  /** Messages the Watcher has spoken to this villager (most recent last). */
   divineWords: MemoryEntry[];
 }
 
@@ -284,7 +284,7 @@ export type Skill = (typeof SKILLS)[number];
 /** Speed multipliers (missing = 1). */
 export type Skills = Partial<Record<Skill, number>>;
 
-/** Who the founders ask God for. */
+/** Who the founders ask the Watcher for. */
 export interface Proposal {
   name: string;
   personality: string;
@@ -302,7 +302,7 @@ export interface RitualState {
   startedTick: number;
 }
 
-/** How much a villager cares about God (see sim/faith.ts). */
+/** How much a villager cares about the Watcher (see sim/faith.ts). */
 export const FAITHS = ["devout", "faithful", "practical", "doubting"] as const;
 export type Faith = (typeof FAITHS)[number];
 

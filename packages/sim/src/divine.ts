@@ -1,4 +1,4 @@
-// God's punishments, and how villagers come to think about divine acts.
+// The Watcher's punishments, and how villagers come to think about divine acts.
 import { FOOD_ITEMS as FOOD, type Animal, type Building, type DivineKind, type Reflection, type Vec } from "@avg/shared";
 import { CONFIG, MINUTES_PER_DAY } from "./config.ts";
 import { hurtAnimal, isPredator } from "./animals.ts";
@@ -203,7 +203,7 @@ function lightning(w: World, p: Vec, hurt: (v: Villager, n: number, cause: strin
     hits.buildings.push({ b, what: lost ? `struck and scorched ${lost} in` : "struck" });
   }
   ignite(w, t.x, t.y, true);
-  logEvent(w, "god", `God sent lightning${hits.harmed.length ? ` on ${hits.harmed.map((h) => h.v.name).join(", ")}` : hits.animals.length ? ` on a ${hits.animals[0]!.a.kind}` : ""}.`, { pos: { ...p } });
+  logEvent(w, "god", `The Watcher sent lightning${hits.harmed.length ? ` on ${hits.harmed.map((h) => h.v.name).join(", ")}` : hits.animals.length ? ` on a ${hits.animals[0]!.a.kind}` : ""}.`, { pos: { ...p } });
   if (b && (b.hp ?? 100) <= 0) destroyBuilding(w, b, "was destroyed by lightning");
   tellEveryone(w, p, "Lightning", hits, SEEN_FROM);
   return true;
@@ -226,7 +226,7 @@ function godFire(w: World, p: Vec): boolean {
     }
   }
   if (!lit) return false;
-  logEvent(w, "god", `God set fire to ${burning.join(", ")}.`, { pos: { ...p } });
+  logEvent(w, "god", `The Watcher set fire to ${burning.join(", ")}.`, { pos: { ...p } });
   for (const v of witnesses(w, p, CONFIG.villager.viewRadius)) {
     const onThem = dist(v.pos, p) <= 1.5;
     experience(
@@ -288,7 +288,7 @@ function meteor(w: World, p: Vec, hurt: (v: Villager, n: number, cause: string) 
 function drought(w: World): boolean {
   if (w.weather.current === "drought" && !w.weather.pending) return false;
   editForecast(w, dayNumber(w), { weather: "drought", windStrength: 0.5 });
-  logEvent(w, "god", "God withheld the rain: a drought is coming.");
+  logEvent(w, "god", "The Watcher withheld the rain: a drought is coming.");
   // Villagers notice when it arrives (see weather.ts), not now.
   return true;
 }
@@ -322,7 +322,7 @@ function famine(w: World): boolean {
   }
   // Carried food rots as well.
   for (const v of livingVillagers(w)) for (const f of FOOD) invAdd(v.inventory, f, -Math.ceil(invCount(v.inventory, f) * 0.6));
-  logEvent(w, "god", `God sent a famine: food rotted (${lost.join(", ") || "what little there was"}) and the berry bushes withered.`);
+  logEvent(w, "god", `The Watcher sent a famine: food rotted (${lost.join(", ") || "what little there was"}) and the berry bushes withered.`);
   const text = `Blight struck: ${lost.length ? lost.join(", ") : "the stored food"} rotted or withered in a single night, and the berry bushes near the village are bare.`;
   for (const v of livingVillagers(w)) experience(w, v, text, "punishment", "witness");
   return true;
@@ -367,7 +367,7 @@ export interface ReflectionInput {
   when: string;
   doing: string;
   where: string;
-  /** It may not have been God's doing at all. */
+  /** It may not have been the Watcher's doing at all. */
   uncertain?: boolean;
   obs: Observation;
 }
@@ -385,7 +385,7 @@ export function takeReflection(w: World, v: Villager): ReflectionInput | undefin
   return { event: r.text, role: r.role, kind: r.kind, minutesAgo: Math.round((w.tick - r.tick) * 1.2), before, when: r.when, doing: r.doing, where: r.where, uncertain: r.uncertain, obs: observe(w, v) };
 }
 
-/** Store what a villager concluded: a new or revised belief about God. */
+/** Store what a villager concluded: a new or revised belief about the Watcher. */
 export function applyReflection(w: World, v: Villager, r: Reflection) {
   if (!v.alive) return;
   const text = r.belief.text.replace(/\s+/g, " ").trim().slice(0, 120);

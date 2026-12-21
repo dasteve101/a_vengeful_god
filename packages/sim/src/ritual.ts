@@ -1,7 +1,7 @@
 /**
  * The shrine ritual (DESIGN.md section 8). Once a day, at any time, villagers who chose `attend_ritual` wait at a
  * shrine; once two are there, the first two become founders and `w.ritual` is set. The game then
- * pauses while the founders talk (driven by the brain, outside the sim), and God approves or
+ * pauses while the founders talk (driven by the brain, outside the sim), and the Watcher approves or
  * denies what they agreed, or the talk fails. `resolveRitual` applies the outcome.
  */
 import { SKILLS, WORKS, type Building, type Proposal, type Skills, type Work } from "@avg/shared";
@@ -131,7 +131,7 @@ export function arriveAtRitual(w: World, v: Villager) {
     // Let the village know someone is waiting: one more is needed.
     for (const o of livingVillagers(w)) {
       if (o.id === v.id || o.asleep) continue;
-      trigger(o, `${v.name} is waiting at the shrine for the ritual; one more person is needed to ask God for a new villager.`);
+      trigger(o, `${v.name} is waiting at the shrine for the ritual; one more person is needed to ask the Watcher for a new villager.`);
     }
   }
 }
@@ -181,7 +181,7 @@ export function updateRitual(w: World) {
     w.ritual = { day: dayNumber(w), shrineId, founders: [a.id, b.id], startedTick: w.tick };
     const shrine = w.buildings.get(shrineId);
     if (shrine) shrine.ritualDay = dayNumber(w);
-    logEvent(w, "ritual", `${a.name} and ${b.name} began the ritual at the shrine, to ask God for a new soul.`, { pos: { ...a.pos } });
+    logEvent(w, "ritual", `${a.name} and ${b.name} began the ritual at the shrine, to ask the Watcher for a new soul.`, { pos: { ...a.pos } });
     for (const o of list.slice(2)) {
       o.task = null;
       remember(w, o, `${a.name} and ${b.name} came first, so they lead the ritual; you watched.`);
@@ -237,7 +237,7 @@ function nudgePair(w: World, r: RitualInfo) {
   for (const [v, other] of [[a, b], [b, a]] as const) {
     trigger(
       v,
-      `You feel the village is ready for a new person: there is food to spare${livingVillagers(w).length <= R().smallVillage ? ", and so few of you are left" : ""}. You could go to the shrine with ${other.name} and ask God for one (attend_ritual).`,
+      `You feel the village is ready for a new person: there is food to spare${livingVillagers(w).length <= R().smallVillage ? ", and so few of you are left" : ""}. You could go to the shrine with ${other.name} and ask the Watcher for one (attend_ritual).`,
     );
   }
 }
@@ -264,7 +264,7 @@ export type RitualOutcome = "approved" | "denied" | "failed";
 
 /**
  * Apply the outcome of the ritual under way: create the new villager (approved), or tell the
- * founders God refused (denied), or that they could not agree (failed). Returns the newcomer.
+ * founders the Watcher refused (denied), or that they could not agree (failed). Returns the newcomer.
  */
 export function resolveRitual(w: World, outcome: RitualOutcome, proposal?: Proposal): Villager | undefined {
   const rit = w.ritual;
@@ -289,12 +289,12 @@ export function resolveRitual(w: World, outcome: RitualOutcome, proposal?: Propo
     return undefined;
   }
   const desc = `${proposal.name}, ${proposal.work === "hunting" ? "a hunter" : `who will prefer ${proposal.work}`}: "${proposal.personality}" (${describeSkills(proposalSkills(proposal)).join("; ").toLowerCase()})`;
-  for (const f of founders) remember(w, f, `At the ritual you and ${other(f).name} asked God for ${desc}.`);
+  for (const f of founders) remember(w, f, `At the ritual you and ${other(f).name} asked the Watcher for ${desc}.`);
 
   if (outcome === "denied") {
-    logEvent(w, "ritual", `God refused ${a.name} and ${b.name}'s request for ${proposal.name}.`, { pos: { ...a.pos } });
+    logEvent(w, "ritual", `The Watcher refused ${a.name} and ${b.name}'s request for ${proposal.name}.`, { pos: { ...a.pos } });
     for (const f of founders) {
-      experience(w, f, `You and ${other(f).name} asked God for a new villager, ${proposal.name}, and God REFUSED: nobody appeared at the shrine.`, "refusal", "target");
+      experience(w, f, `You and ${other(f).name} asked the Watcher for a new villager, ${proposal.name}, and the Watcher REFUSED: nobody appeared at the shrine.`, "refusal", "target");
     }
     return undefined;
   }
@@ -310,15 +310,15 @@ export function resolveRitual(w: World, outcome: RitualOutcome, proposal?: Propo
   );
   nv.hunger = 0;
   nv.energy = 100;
-  nv.piety = Math.max(nv.piety, 30); // fresh from God's hand
+  nv.piety = Math.max(nv.piety, 30); // fresh from the Watcher's hand
   nv.knownPlaces = new Set([...a.knownPlaces, ...b.knownPlaces]);
   nv.triggers = [
-    `You have just come into being at the shrine, by God's will, at the request of ${a.name} and ${b.name}. They asked for someone like you: "${proposal.personality}" Look around, find out what the village needs, and get to work.`,
+    `You have just come into being at the shrine, by the Watcher's will, at the request of ${a.name} and ${b.name}. They asked for someone like you: "${proposal.personality}" Look around, find out what the village needs, and get to work.`,
   ];
   remember(w, nv, `You came into being at the shrine, asked for by ${a.name} and ${b.name}.`);
   logEvent(w, "birth", `${nv.name} came into being at the shrine, asked for by ${a.name} and ${b.name}.`, { villagerId: nv.id, pos: { ...nv.pos } });
   for (const f of founders) {
-    experience(w, f, `God granted what you and ${other(f).name} asked for at the ritual: ${nv.name} appeared at the shrine.`, "blessing", "target");
+    experience(w, f, `The Watcher granted what you and ${other(f).name} asked for at the ritual: ${nv.name} appeared at the shrine.`, "blessing", "target");
   }
   for (const v of livingVillagers(w)) {
     if (v.id === nv.id || founders.includes(v)) continue;

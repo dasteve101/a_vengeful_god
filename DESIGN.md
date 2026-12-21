@@ -2,7 +2,8 @@
 
 A 2D top-down medieval village sim. Small local language models control the villagers.
 They must survive, follow their preferred work, cooperate (or not), and try to please the
-player, who watches as a god with the power to smite and bless.
+player, **the Watcher**, who watches over them with the power to smite and bless. (Villagers
+call the player "the Watcher" in every prompt and message; the game's title keeps "God".)
 
 All numbers below are **starting values**: they live in one config file and get tuned by playing.
 
@@ -158,7 +159,7 @@ their own work, so two builders finish twice as fast. Blueprints show how many a
   The starting five are strong (1.1–1.3×) at their preferred work and equally weak at one
   other thing; villagers made at the ritual get 1.2× and 0.8× in what the founders chose.
   Abilities are shown in the inspect panel and in the villager's own prompt.
-- **Faith:** how much they care about God. It changes play:
+- **Faith:** how much they care about the Watcher. It changes play:
 
   | Faith | Prayer and offerings | Longs to pray | Starting piety |
   |---|---|---|---|
@@ -167,7 +168,7 @@ their own work, so two builders finish twice as fast. Blueprints show how many a
   | Practical | 1× | every 4 days | 25 |
   | Doubting | 0.6× | never | 10 |
 
-  "Longs to pray" is an alert like hunger ("You feel far from God: you have not prayed for a
+  "Longs to pray" is an alert like hunger ("You feel far from the Watcher: you have not prayed for a
   day…"), fired once when that long has passed since they last prayed or made an offering.
   The starting five span devout to doubting; ritual newcomers get a random faith. The model
   writes their personality to fit their faith. Shown in the inspect panel and their prompt.
@@ -408,8 +409,8 @@ every 4 daytime hours the two most devout villagers free to go each feel it is t
 named to each other ("You could go to the shrine with Isolde…"). They may still say no.
 
 **Collapse and fainting** (energy runs out; hunger reaches 90, which makes them drop what they
-are doing) are remembered and reflected on as *possibly* a slight punishment from God: the
-reflection prompt says it may have been God's doing or only their body, and they decide.
+are doing) are remembered and reflected on as *possibly* a slight punishment from the Watcher: the
+reflection prompt says it may have been the Watcher's doing or only their body, and they decide.
 
 1. **When:** any time of day. **Each shrine (or temple) holds one ritual a day**, so a
    village with two shrines can ask twice. Villagers choose `attend_ritual`: they walk to the
@@ -437,7 +438,7 @@ Founders must talk it over: agreement doesn't count before the 4th message, and 
 to argue for what they think the village needs. Near the end they are pushed to compromise.
 The new person's description must be a portrait of at least 40 words. If they deadlock, each
 remembers it and resolves to try with someone else; the nudge won't pair them again for 3 days.
-5. **Approve / Deny** become clickable once they agree. If God says nothing for 30 s, the
+5. **Approve / Deny** become clickable once they agree. If the Watcher says nothing for 30 s, the
    request is granted (the pop-up counts down). If they could not agree, the pop-up closes
    by itself after 10 s.
    - **Approve:** the new villager appears beside the shrine, fed and rested, piety 40, with
@@ -461,7 +462,7 @@ Typical with Qwen3-4B: 4–6 messages, 5–10 s. Founders usually ask for what t
 - **Inspect panel** (click a villager): stats, inventory, preference, personality, current action,
   last thought, beliefs, notes, recent events, and a text box to speak to them as the god.
 - **Event log:** deaths, births, god acts, rituals, fires, attacks.
-- **God toolbar:** select a power, then click a target.
+- **Watcher toolbar:** select a power, then click a target.
 - **Forecast strip:** the next 5 days, each with a weather icon and wind strength. Click a day to change it.
 - **Top-right metrics:**
   - generated tokens/s
@@ -524,7 +525,7 @@ refresh resumes the village. Closing the tab pauses the world.
 4. **Brains:** scheduler, prompts, llama-server backend, model-chosen actions, death by neglect.
 5. **Speech and cooperation:** `say`, `give`, hearing radius and cooldown.
 6. **Hazards:** weather, fire, animals, hunting and protection. ✅ (protection by the god is in step 7)
-7. ✅ **God layer:** powers, blessings, piety, offerings, reflection, beliefs, place naming.
+7. ✅ **Watcher layer:** powers, blessings, piety, offerings, reflection, beliefs, place naming.
 8. ✅ **Shrine ritual:** modal, founder conversation, approve/deny, population growth to 50.
 9. **Balancing:** need rates, costs, spawn rates, decision triggers, slot count.
 

@@ -1,5 +1,5 @@
 /**
- * Faith: how much a villager cares about God. It sets how fast prayer and offerings raise their
+ * Faith: how much a villager cares about the Watcher. It sets how fast prayer and offerings raise their
  * piety, where they start, and how often they long to pray (an alert, like hunger).
  */
 import { FAITHS, type Faith } from "@avg/shared";
@@ -26,28 +26,28 @@ export const FAITH: Record<Faith, FaithSpec> = {
     gain: 1.5,
     prayEveryDays: 1,
     startPiety: 60,
-    prompt: "Devout: God matters deeply to you. You feel uneasy unless you pray at the shrine every day, and your prayers and offerings count for more.",
+    prompt: "Devout: the Watcher matters deeply to you. You feel uneasy unless you pray at the shrine every day, and your prayers and offerings count for more.",
   },
   faithful: {
     label: "Faithful",
     gain: 1.2,
     prayEveryDays: 2,
     startPiety: 40,
-    prompt: "Faithful: you believe in God and like to pray at the shrine now and then, especially in hard times.",
+    prompt: "Faithful: you believe in the Watcher and like to pray at the shrine now and then, especially in hard times.",
   },
   practical: {
     label: "Practical",
     gain: 1,
     prayEveryDays: 4,
     startPiety: 25,
-    prompt: "Practical: you believe, but work comes first; you pray when you have time or when you need God's help.",
+    prompt: "Practical: you believe, but work comes first; you pray when you have time or when you need the Watcher's help.",
   },
   doubting: {
     label: "Doubting",
     gain: 0.6,
     prayEveryDays: 0,
     startPiety: 10,
-    prompt: "Doubting: you are not sure God is listening. Prayer feels awkward to you and does you less good.",
+    prompt: "Doubting: you are not sure the Watcher is listening. Prayer feels awkward to you and does you less good.",
   },
 };
 
@@ -83,7 +83,7 @@ export function updateFaith(w: { tick: number }, v: Villager) {
   const days = (w.tick - (v.lastPrayedTick ?? 0)) / TICKS_PER_DAY;
   if (days >= s.prayEveryDays) {
     v.longing = true;
-    trigger(v, `You feel far from God: you have not prayed for ${days < 1.5 ? "a day" : `${Math.floor(days)} days`} (piety ${Math.round(v.piety)}). You long to pray at the shrine.`);
+    trigger(v, `You feel far from the Watcher: you have not prayed for ${days < 1.5 ? "a day" : `${Math.floor(days)} days`} (piety ${Math.round(v.piety)}). You long to pray at the shrine.`);
   }
 }
 

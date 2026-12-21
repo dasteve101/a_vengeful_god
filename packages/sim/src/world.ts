@@ -78,7 +78,7 @@ export interface Villager {
   role: string;
   /** Speed multipliers for work they are better or worse at (missing = 1). */
   skills: Skills;
-  /** How much they care about God. */
+  /** How much they care about the Watcher. */
   faith: Faith;
   /** What they want for the village, if anything in particular. */
   drive?: Drive;
@@ -97,7 +97,7 @@ export interface Villager {
   beliefs: Belief[];
   notes: string[];
   recent: MemoryEntry[];
-  /** Messages God spoke to this villager; kept apart so they don't scroll away. */
+  /** Messages the Watcher spoke to this villager; kept apart so they don't scroll away. */
   divineWords: MemoryEntry[];
   /** Place names this villager knows. */
   knownPlaces: Set<string>;
@@ -164,7 +164,7 @@ export interface World {
   eventSeq: number;
   /** True once the founders' names and personalities have been invented by the model. */
   named?: boolean;
-  /** A shrine ritual waiting to be talked through and judged by God. */
+  /** A shrine ritual waiting to be talked through and judged by the Watcher. */
   ritual?: RitualState;
   /** When two villagers were last nudged towards the ritual. */
   ritualNudgeTick?: number;

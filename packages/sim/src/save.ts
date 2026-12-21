@@ -18,6 +18,9 @@ export function saveWorld(w: World): SavedWorld {
   return { version: SAVE_VERSION, savedAt: Date.now(), world: structuredClone({ ...rest, rng: { state: rng.state } }) };
 }
 
+/** Older saves called the player "God"; now they are the Watcher. */
+const renameGod = (t: string) => t.replace(/(^|[.!?"]\s*)God\b/g, "$1The Watcher").replace(/\bGod\b/g, "the Watcher");
+
 export function loadWorld(s: SavedWorld): World {
   if (s.version !== SAVE_VERSION && s.version !== 1) throw new Error(`Unsupported save version ${s.version}`);
   const data = structuredClone(s.world);
@@ -25,10 +28,16 @@ export function loadWorld(s: SavedWorld): World {
   data.animals ??= [];
   data.fire ??= new Float32Array(data.width * data.height);
   data.burning ??= [];
+  for (const e of data.events ?? []) e.text = renameGod(e.text);
   for (const v of data.villagers) {
     v.reflections ??= [];
     v.skills ??= {};
     v.faith ??= "faithful";
+    // The player was "God" in older saves: villagers now know them as the Watcher.
+    for (const b of v.beliefs ?? []) b.text = renameGod(b.text);
+    for (const m of v.recent ?? []) m.text = renameGod(m.text);
+    for (const m of v.divineWords ?? []) m.text = renameGod(m.text);
+    v.notes = (v.notes ?? []).map(renameGod);
   }
   const rng = new Rng(0);
   rng.state = data.rng.state;

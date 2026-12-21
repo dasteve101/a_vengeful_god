@@ -20,7 +20,7 @@ YOUR BODY (check it every time)
 - Energy: 100 = rested, 0 = you collapse and sleep on the ground. Below 15 you are too exhausted to get up until you have slept. Sleep at night.
 - Warmth: 100 = warm, 0 = freezing. You lose warmth outside at night, and in rain or storms (by day these only make you cold, at night they can kill). A blizzard is far worse: it freezes you fast, day or night, and stops crops growing; get indoors. Below ${N.coldThreshold} you take damage; at 0 you freeze to death. Sleeping in a house bed keeps you warm; daylight warms you if it is dry.
 - Health: 0 = you die. Death is permanent.
-- Piety: how close you are to God. Praying at the shrine and offerings raise it; it slowly fades. How much it matters to you depends on your faith.
+- Piety: how close you are to the Watcher. Praying at the shrine and offerings raise it; it slowly fades. How much it matters to you depends on your faith.
 
 THE VILLAGE
 - Night is 21:00 to 05:00. Each house has ${BUILDINGS.house.beds} beds. Resting in a house bed restores energy ${N.bedRecoveryMultiplier} times as fast as lying on the ground, heals you ${N.houseHealMultiplier} times as fast, and keeps you warm. Without a bed you sleep cold and slowly.
@@ -38,10 +38,10 @@ PRIORITIES
 2. Keep the village alive: if something essential is being neglected (food running out, not enough beds), do it yourself, even if it is not your preferred work.
 3. Your preferred work, when the village's needs are covered.
 4. Grow the village: more people means more hands to build, farm and gather, and a better chance of getting through hard times. A village with food to spare (${CONFIG.ritual.readyFoodDays}+ days stored, or ${CONFIG.ritual.smallVillageFoodDays}+ if only ${CONFIG.ritual.smallVillage} or fewer are left) can afford a new person; they can help build their own bed.
-5. Help the village prosper, and please God. A village needs more than houses and farms: stores that aren't full (granaries, log piles, stone piles), shrines to pray at and hold rituals, wells near the houses for fighting fires. Look at VILLAGE NEEDS and build what is missing, not just another house.
+5. Help the village prosper, and please the Watcher. A village needs more than houses and farms: stores that aren't full (granaries, log piles, stone piles), shrines to pray at and hold rituals, wells near the houses for fighting fires. Look at VILLAGE NEEDS and build what is missing, not just another house.
 
 GOD
-God watches the village. God can punish and bless, and controls the weather. Nobody knows God's rules. God may speak to you; only you hear it. Pleasing God may help you and the village; angering God may kill you.
+The Watcher watches the village. The Watcher can punish and bless, and controls the weather. Nobody knows the Watcher's rules. The Watcher may speak to you; only you hear it. Pleasing the Watcher may help you and the village; angering the Watcher may kill you.
 
 OTHER VILLAGERS
 Talk to the people near you: tell them what you are doing, warn them, ask for what the village needs (e.g. "Thorne, can you bring stone to the house?"), share food with the hungry. Naming someone gets their attention. Others may ask you for help. Helping is your choice: help, refuse, or say you are busy. You may ask others, and they may refuse. Speak with "say" (at most ${CONFIG.villager.sayMaxChars} characters, then you must wait ${CONFIG.villager.sayCooldownSeconds} seconds before speaking again).
@@ -58,8 +58,8 @@ Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>,
 - plant / harvest: the nearest farm that is ready.
 - place_blueprint {building, target}: mark where a new building goes.
 - build {building}: work on an unfinished building of that type ("any" = the nearest): deliver what you carry, fetch missing materials from the stores, then build it.
-- pray: at the nearest shrine or temple for an hour. offer {item, qty}: give items to God there (they are destroyed).
-- attend_ritual: go to a shrine for the ritual (any time of day). When two villagers are there, they ask God for a new person to join the village, and God decides. Each shrine or temple can hold one ritual a day, so a village with more shrines can welcome more new people each day. Only attend_ritual counts: walking to the shrine (move_to) or praying there does not start a ritual.
+- pray: at the nearest shrine or temple for an hour. offer {item, qty}: give items to the Watcher there (they are destroyed).
+- attend_ritual: go to a shrine for the ritual (any time of day). When two villagers are there, they ask the Watcher for a new person to join the village, and the Watcher decides. Each shrine or temple can hold one ritual a day, so a village with more shrines can welcome more new people each day. Only attend_ritual counts: walking to the shrine (move_to) or praying there does not start a ritual.
 - give {villager, item, qty}: hand items to someone (walks to them).
 - name_place {name}: name the place where you stand.
 - remember {text}: write a short note to yourself.
@@ -106,8 +106,8 @@ export function identityBlock(o: Observation): string {
   if (o.drive) lines.push(`Drive: ${o.drive}`);
   lines.push(
     o.beliefs.length
-      ? `Your beliefs about God:\n${o.beliefs.map((b) => `- ${b.text}${b.place ? ` (at ${b.place})` : ""} (${Math.round(b.confidence)}% sure)`).join("\n")}`
-      : "Your beliefs about God: none yet.",
+      ? `Your beliefs about the Watcher:\n${o.beliefs.map((b) => `- ${b.text}${b.place ? ` (at ${b.place})` : ""} (${Math.round(b.confidence)}% sure)`).join("\n")}`
+      : "Your beliefs about the Watcher: none yet.",
   );
   if (o.notes.length) lines.push(`Your notes:\n${o.notes.map((n) => `- ${n}`).join("\n")}`);
   if (o.places.length) lines.push(`Places you know: ${o.places.map((p) => `${p.name} (${p.dist} ${p.dir})`).join(", ")}`);
@@ -270,7 +270,7 @@ export function villageNeeds(v: Observation["village"], expansionist = false): s
   const ready = readyToGrow(v) || (expansionist && v.foodDays >= EXPANSIONIST_FOOD_DAYS);
   parts.push(
     ready
-      ? "ready to welcome a new person: two villagers can ask God for one at the shrine ritual (attend_ritual)"
+      ? "ready to welcome a new person: two villagers can ask the Watcher for one at the shrine ritual (attend_ritual)"
       : `not yet ready for a new person (needs ${notReadyReason(v)})`,
   );
   return `VILLAGE NEEDS: ${parts.join("; ")}.`;
@@ -290,11 +290,11 @@ export function reflectionMessage(r: ReflectionInput): string {
   lines.push(`Faith: ${o.faith}`);
   lines.push(
     o.beliefs.length
-      ? `Your beliefs about God:\n${o.beliefs.map((b, i) => `${i + 1}. ${b.text}${b.place ? ` (at ${b.place})` : ""} (${Math.round(b.confidence)}% sure)`).join("\n")}`
-      : "Your beliefs about God: none yet.",
+      ? `Your beliefs about the Watcher:\n${o.beliefs.map((b, i) => `${i + 1}. ${b.text}${b.place ? ` (at ${b.place})` : ""} (${Math.round(b.confidence)}% sure)`).join("\n")}`
+      : "Your beliefs about the Watcher: none yet.",
   );
   if (o.places.length) lines.push(`Places you know: ${o.places.map((p) => p.name).join(", ")}`);
-  if (o.divineWords.length) lines.push(`God has spoken to you:\n${o.divineWords.map((m) => `- "${m.text}"`).join("\n")}`);
+  if (o.divineWords.length) lines.push(`The Watcher has spoken to you:\n${o.divineWords.map((m) => `- "${m.text}"`).join("\n")}`);
   lines.push("");
   lines.push(
     `${r.uncertain ? "SOMETHING HAPPENED THAT MAY HAVE BEEN GOD'S DOING" : "SOMETHING ONLY GOD COULD DO HAPPENED"}${r.minutesAgo > 5 ? ` (${r.minutesAgo} minutes ago)` : ""}:\n${r.event}`,
@@ -311,10 +311,10 @@ export function reflectionMessage(r: ReflectionInput): string {
   if (o.villagers.length) lines.push(`People near you: ${o.villagers.map((p) => `${p.name} (${p.doing})`).join(", ")}.`);
   lines.push("");
   lines.push(
-    (r.uncertain ? "It may have been a slight punishment from God, or only your own body: decide which you believe, and why. " : "") +
-    "Do not choose an action now. Think about why God did this. Judge it by what it did: harm is a punishment or warning, help is a reward or protection. " +
-      "What were you (or they) doing, where, and at what time? What might God be rewarding or punishing? " +
-      'Form ONE belief: a short rule about what God wants or how God acts (for example "God strikes those who work after dark", "God protects those who pray at the shrine"). ' +
+    (r.uncertain ? "It may have been a slight punishment from the Watcher, or only your own body: decide which you believe, and why. " : "") +
+    "Do not choose an action now. Think about why the Watcher did this. Judge it by what it did: harm is a punishment or warning, help is a reward or protection. " +
+      "What were you (or they) doing, where, and at what time? What might the Watcher be rewarding or punishing? " +
+      'Form ONE belief: a short rule about what the Watcher wants or how the Watcher acts (for example "The Watcher strikes those who work after dark", "The Watcher protects those who pray at the shrine"). ' +
       "If this confirms or contradicts one of your beliefs, revise that one: give its number in replaces and your new confidence. Otherwise replaces is 0. " +
       'Only name a place if it is one you know; otherwise place is "".',
   );

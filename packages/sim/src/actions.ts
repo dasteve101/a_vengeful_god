@@ -505,7 +505,7 @@ function arrive(w: World, v: Villager, t: Task): Step {
       if (b && (b.type === "shrine" || b.type === "temple") && b.complete) {
         const waiting = livingVillagers(w).filter((o) => o.task?.action.type === "attend_ritual" && o.task.buildingId === b.id && o.task.arrivedTick !== undefined);
         const how = shrineAvailable(w, b)
-          ? `To ask God for a new person you must use attend_ritual${waiting.length ? ` (${waiting.map((o) => o.name).join(" and ")} ${waiting.length > 1 ? "are" : "is"} waiting here for the ritual)` : ""}; to pray, use pray.`
+          ? `To ask the Watcher for a new person you must use attend_ritual${waiting.length ? ` (${waiting.map((o) => o.name).join(" and ")} ${waiting.length > 1 ? "are" : "is"} waiting here for the ritual)` : ""}; to pray, use pray.`
           : "This shrine has held its ritual today; to pray here, use pray.";
         return { done: `Arrived at the ${nice(b.type)}. Just standing here does nothing. ${how}` };
       }
@@ -562,7 +562,7 @@ function arrive(w: World, v: Villager, t: Task): Step {
       prayed(w, v);
       v.piety = Math.min(100, v.piety + gain);
       logEvent(w, "god", `${v.name} offered ${n} ${a.item} at the ${b ? nice(b.type) : "shrine"}.`, { villagerId: v.id, pos: { ...v.pos } });
-      return { done: `Offered ${n} ${a.item} to God (piety ${Math.round(v.piety)}).` };
+      return { done: `Offered ${n} ${a.item} to the Watcher (piety ${Math.round(v.piety)}).` };
     }
     case "give": {
       const o = w.villagers.find((x) => x.id === t.villagerId);
@@ -934,7 +934,7 @@ export function collapse(w: World, v: Villager) {
   experience(
     w,
     v,
-    `You pushed yourself too hard without resting, and your body gave out: you collapsed from exhaustion and fell asleep on the ground${isNight(w) ? " in the night" : ""}. Perhaps it was only your body; perhaps it was a slight punishment from God for not resting when you needed to.`,
+    `You pushed yourself too hard without resting, and your body gave out: you collapsed from exhaustion and fell asleep on the ground${isNight(w) ? " in the night" : ""}. Perhaps it was only your body; perhaps it was a slight punishment from the Watcher for not resting when you needed to.`,
     "punishment",
     "target",
     { uncertain: true, noTrigger: true },

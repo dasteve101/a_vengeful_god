@@ -45,9 +45,9 @@ export function scriptedDecide(o: Observation, role: string): Decision {
     return d("Time to rest.", { type: "sleep" });
   }
 
-  // Feeling far from God (their faith decides when): go and pray.
-  if (o.triggers.some((t) => t.startsWith("You feel far from God")) && s.doing !== "pray" && !o.night) {
-    return d("I feel far from God; I'll pray.", { type: "pray" });
+  // Feeling far from the Watcher (their faith decides when): go and pray.
+  if (o.triggers.some((t) => t.startsWith("You feel far from the Watcher")) && s.doing !== "pray" && !o.night) {
+    return d("I feel far from the Watcher; I'll pray.", { type: "pray" });
   }
 
   // The ritual: when the village can feed and house another, the builder and the farmer go
@@ -70,7 +70,7 @@ export function scriptedDecide(o: Observation, role: string): Decision {
       ? invCount(v.stores, item === "berries" ? "grain" : "berries") + invCount(v.stores, "meat") : 0);
     if (stored < cap) return d(`Hands full, storing ${item}.`, { type: "deposit", item, qty: 0 });
     if (v.blueprints.length) return d("Stores are full; helping build.", { type: "build" });
-    if (s.piety < 60) return d(`Stores are full; offering ${item} to God.`, { type: "offer", item, qty: 3 });
+    if (s.piety < 60) return d(`Stores are full; offering ${item} to the Watcher.`, { type: "offer", item, qty: 3 });
     return d("Stores are full; resting a moment.", { type: "wait", seconds: 10 });
   }
 
@@ -140,6 +140,6 @@ function remark(o: Observation): string | undefined {
   if (v.foodDays < 1.5) return `${near}, the granary is nearly empty. We need berries or a harvest soon!`;
   if (v.beds < v.population) return `There are ${v.population} of us and only ${v.beds} beds. Help build a house?`;
   if (o.self.hunger > 60) return "My stomach is growling. I should eat soon.";
-  if (o.self.piety < 15) return "I haven't prayed in a while. I hope God isn't angry.";
+  if (o.self.piety < 15) return "I haven't prayed in a while. I hope the Watcher isn't angry.";
   return undefined;
 }

@@ -139,7 +139,7 @@ export class RitualModal {
       clearInterval(this.timer);
       this.thinking.textContent = "";
       if (r.agreed) {
-        // If God says nothing, it is granted.
+        // If the Watcher says nothing, it is granted.
         const until = performance.now() + AUTO_APPROVE_MS;
         const tick = () => {
           const left = Math.ceil((until - performance.now()) / 1000);

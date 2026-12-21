@@ -167,7 +167,7 @@ function updateNeeds(w: World, v: Villager, m: number) {
     experience(
       w,
       v,
-      `You grew faint with hunger (hunger ${Math.round(v.hunger)}) and fell to your knees, dropping what you were doing. Perhaps it was only your empty belly; perhaps it was a slight punishment from God for not eating when you needed to.`,
+      `You grew faint with hunger (hunger ${Math.round(v.hunger)}) and fell to your knees, dropping what you were doing. Perhaps it was only your empty belly; perhaps it was a slight punishment from the Watcher for not eating when you needed to.`,
       "punishment",
       "target",
       { uncertain: true },
