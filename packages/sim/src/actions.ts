@@ -506,6 +506,11 @@ function arrive(w: World, v: Villager, t: Task): Step {
       if (o?.alive && o.task?.action.type === "attend_ritual" && o.task.arrivedTick !== undefined) {
         return { done: `Arrived at ${o.name}, who is waiting at the shrine for the ritual. Standing beside them does nothing: to join the ritual you must use attend_ritual.` };
       }
+      // An unfinished building: say so, and how to help finish it.
+      if (b && !b.complete) {
+        const needs = invTotal(b.needs) ? `it still needs ${invString(b.needs)} and ${Math.ceil(b.workLeft)} min of work` : `it needs ${Math.ceil(b.workLeft)} min of work`;
+        return { done: `Arrived at the ${nice(b.type)} (unfinished: ${needs}). Standing here does nothing: to deliver materials and build it, use build.` };
+      }
       // Standing at a shrine does nothing by itself: say how to pray or ask for a new person.
       if (b && (b.type === "shrine" || b.type === "temple") && b.complete) {
         const waiting = livingVillagers(w).filter((o) => o.task?.action.type === "attend_ritual" && o.task.buildingId === b.id && o.task.arrivedTick !== undefined);

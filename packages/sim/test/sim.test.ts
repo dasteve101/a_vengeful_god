@@ -451,3 +451,19 @@ describe("population history", () => {
     expect(h.at(-1)!.population).toBe(n - 1);
   });
 });
+
+describe("move_to an unfinished building", () => {
+  it("says it is unfinished and how to build it", () => {
+    const w = generateWorld(12);
+    w.animals = [];
+    const v = w.villagers[0]!;
+    for (const o of w.villagers.slice(1)) o.alive = false;
+    v.hunger = 0;
+    for (const b of [...w.buildings.values()]) if (b.type === "house") w.buildings.delete(b.id);
+    const spot = findSpot(w, "house", { x: Math.floor(v.pos.x) + 4, y: Math.floor(v.pos.y) }, 10)!;
+    addBuilding(w, "house", spot.x, spot.y, false);
+    applyDecision(w, v, { thought: "", action: { type: "move_to", target: "building:house" } });
+    for (let i = 0; i < 300 && v.task; i++) stepWorld(w);
+    expect(v.recent.at(-1)!.text).toMatch(/Arrived at the house \(unfinished: it still needs .*\)\. .*use build/);
+  });
+});
