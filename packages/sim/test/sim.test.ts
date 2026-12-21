@@ -584,3 +584,39 @@ describe("collapsed and freezing sleepers", () => {
     expect((w.tick - start) * 1.2).toBeLessThanOrEqual(61);
   });
 });
+
+describe("asking for a bed", () => {
+  it("a sleeper asked from inside the house can give up the bed or refuse", () => {
+    const w = generateWorld(17);
+    w.animals = [];
+    w.tick = Math.round((22 * 60 - 360) / 1.2);
+    for (const b of [...w.buildings.values()]) if (b.type === "house") w.buildings.delete(b.id);
+    const [a, b, c, d] = w.villagers as [Villager, Villager, Villager, Villager];
+    const spot = findSpot(w, "house", { x: Math.floor(a.pos.x) + 2, y: Math.floor(a.pos.y) }, 10)!;
+    const house = addBuilding(w, "house", spot.x, spot.y, true);
+    for (const v of [a, b, c, d]) (v.pos = { x: house.pos.x + 1, y: house.pos.y + 2.5 }), (v.hunger = 0), (v.energy = 50), (v.warmth = 90);
+    // b and c take both beds; a and d shelter inside.
+    for (const v of [b, c]) applyDecision(w, v, { thought: "", action: { type: "sleep" } });
+    for (const v of [a, d]) applyDecision(w, v, { thought: "", action: { type: "shelter" } });
+    for (let i = 0; i < 100; i++) stepWorld(w);
+    expect(house.sleepers.sort()).toEqual([b.id, c.id].sort());
+    expect(a.task?.action.type).toBe("shelter");
+    // a asks b; b agrees.
+    expect(applyDecision(w, a, { thought: "", action: { type: "ask_for_bed", villager: b.name } })).toBeNull();
+    expect(b.triggers.some((t) => t.includes("asks for your bed"))).toBe(true);
+    expect(applyDecision(w, b, { thought: "", action: { type: "give_bed" } })).toBeNull();
+    expect(a.asleep && a.bedId === house.id).toBe(true);
+    expect(b.asleep).toBe(false);
+    expect(b.task?.action.type).toBe("shelter");
+    // d asks c; c refuses by sleeping on.
+    applyDecision(w, d, { thought: "", action: { type: "ask_for_bed", villager: c.name } });
+    applyDecision(w, c, { thought: "", action: { type: "keep_bed" } });
+    expect(c.asleep && c.bedId === house.id).toBe(true);
+    expect(applyDecision(w, c, { thought: "", action: { type: "give_bed" } })).toMatch(/Nobody has asked/);
+    expect(d.triggers.some((t) => t.includes("refused"))).toBe(true);
+    // Can't ask from outside, or someone too exhausted to wake.
+    expect(applyDecision(w, b, { thought: "", action: { type: "say", text: "hm" } })).toBeNull();
+    c.energy = 5;
+    expect(applyDecision(w, d, { thought: "", action: { type: "ask_for_bed", villager: c.name } })).toMatch(/too deeply asleep/);
+  });
+});

@@ -47,7 +47,7 @@ import {
 } from "./world.ts";
 
 const SOURCE_FOR: Record<string, SourceKind> = { wood: "tree", stone: "rock", berries: "bush" };
-const INSTANT = new Set<Action["type"]>(["say", "remember", "name_place"]);
+const INSTANT = new Set<Action["type"]>(["say", "remember", "name_place", "ask_for_bed"]);
 const MAX_OPEN_BLUEPRINTS = 3;
 const MAX_OPEN_OF_A_KIND = 2;
 /** Pause after a failed action before the next decision (real seconds). */
@@ -89,6 +89,9 @@ export function actionLabel(a: Action): string {
     case "douse": return "fight the fire";
     case "shelter": return "shelter in a house";
     case "heal": return "be healed at the witch hut";
+    case "ask_for_bed": return `ask ${a.villager} for their bed`;
+    case "give_bed": return "give up your bed";
+    case "keep_bed": return "keep your bed";
     case "attend_ritual": return "attend the ritual";
     default: return a.type;
   }
@@ -123,6 +126,56 @@ function moveToRitual(w: World, v: Villager, t: Task): Step {
  */
 export function applyDecision(w: World, v: Villager, d: Decision): string | null {
   if (!v.alive) return "dead";
+  // Someone asked for this sleeper's bed: this decision is the answer.
+  const req = v.bedRequest;
+  if (req && d.action.type === "give_bed") return giveBed(w, v, req);
+  if (d.action.type === "give_bed" || d.action.type === "keep_bed") {
+    if (!req) {
+      failed(w, v, actionLabel(d.action), "Nobody has asked for your bed.");
+      return "Nobody has asked for your bed.";
+    }
+    // Refusing: sleep on.
+    d = { ...d, action: { type: "continue" } };
+  }
+  v.bedRequest = undefined;
+  const bed = v.bedId;
+  const err = applyDecisionInner(w, v, d);
+  if (req) {
+    const o = w.villagers.find((x) => x.id === req.fromId);
+    if (o?.alive) {
+      const kept = v.asleep && v.bedId !== undefined && v.bedId === bed;
+      remember(w, o, kept ? `${v.name} refused to give up their bed.` : `${v.name} got up: their bed is free now.`);
+      trigger(o, kept ? `${v.name} refused to give you their bed.` : `${v.name} got up: their bed is free now (sleep).`);
+    }
+  }
+  return err;
+}
+
+/** The sleeper agrees: they get up and stay in the house sheltering; the one who asked takes the bed. */
+function giveBed(w: World, v: Villager, req: { fromId: number }): string | null {
+  v.bedRequest = undefined;
+  v.lastDecisionTick = w.tick;
+  const house = v.bedId !== undefined ? w.buildings.get(v.bedId) : undefined;
+  if (!v.asleep || !house) return "You are not in a bed.";
+  const o = w.villagers.find((x) => x.id === req.fromId);
+  const stillThere = o?.alive && o.task?.action.type === "shelter" && o.task.buildingId === house.id && o.task.phase === "work";
+  if (!o || !stillThere) {
+    remember(w, v, `${o?.name ?? "They"} had already gone; you kept your bed.`);
+    return null;
+  }
+  wake(w, v);
+  v.task = { ...newTask(w, { type: "shelter" }, { path: [], building: house, describe: "the house" }), phase: "work", arrivedTick: w.tick };
+  o.task = { ...newTask(w, { type: "sleep" }, { path: [], building: house, describe: "the house" }), phase: "work" };
+  house.sleepers.push(o.id);
+  o.bedId = house.id;
+  o.asleep = true;
+  remember(w, v, `You gave your bed to ${o.name}; you stay up in the house, warm.`);
+  remember(w, o, `${v.name} gave you their bed; you lie down in it.`);
+  logEvent(w, "info", `${v.name} gave their bed to ${o.name}.`, { villagerId: v.id, pos: { ...house.pos } });
+  return null;
+}
+
+function applyDecisionInner(w: World, v: Villager, d: Decision): string | null {
   v.thought = (d.thought ?? "").slice(0, 120);
   v.lastDecisionTick = w.tick;
   const a = d.action;
@@ -408,6 +461,27 @@ function doInstant(w: World, v: Villager, a: Action): string | null {
         if (addressed) trigger(o, `${v.name} said${named.length ? " to you" : ""}: "${text}"`);
         for (const p of w.places) if (mentions(text, p.name)) o.knownPlaces.add(p.name);
       }
+      return null;
+    }
+    case "ask_for_bed": {
+      const o = villagerByName(w, a.villager);
+      if (!o) return `No living villager named "${a.villager}".`;
+      if (o.id === v.id) return "That is you.";
+      const house = v.task?.action.type === "shelter" && v.task.phase === "work" && v.task.buildingId !== undefined ? w.buildings.get(v.task.buildingId) : undefined;
+      if (!house) return "You can only ask for a bed from inside its house: shelter there first.";
+      if (freeBeds(house) > 0) return "A bed in this house is free: just sleep.";
+      if (!(o.asleep && o.bedId === house.id)) return `${o.name} is not asleep in a bed in this house.`;
+      if (o.energy < EXHAUSTED) return `${o.name} is too deeply asleep to wake.`;
+      if (o.bedRequest && w.tick - o.bedRequest.tick < 300) return `${o.name} has already been asked.`;
+      o.bedRequest = { fromId: v.id, tick: w.tick };
+      remember(w, v, `You woke ${o.name} and asked for their bed.`);
+      trigger(
+        o,
+        `${v.name}, sheltering here in the house, wakes you and asks for your bed. ${v.name}: energy ${Math.round(v.energy)}, warmth ${Math.round(v.warmth)}, health ${Math.round(v.health)}. ` +
+          `You need sleep too (your energy ${Math.round(o.energy)}): giving it up means no more rest tonight, and you will be ${o.energy < 40 ? "exhausted" : "tired"} tomorrow. ` +
+          "Most people keep their own bed unless the other is in real danger (freezing, badly hurt, or near collapse) and they themselves can spare the rest. " +
+          "Refuse and sleep on (keep_bed), or give it up (give_bed: you get up and stay in the house, warm but awake). Decide as the person you are.",
+      );
       return null;
     }
     case "remember": {

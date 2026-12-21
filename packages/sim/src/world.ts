@@ -88,6 +88,8 @@ export interface Villager {
   lastUrgeTick?: number;
   /** Fainted from hunger already (until they eat). */
   fainted?: boolean;
+  /** Someone sheltering in the house asked for this sleeper's bed; answered by their next decision. */
+  bedRequest?: { fromId: number; tick: number };
   /** Energy before this tick's update (to notice crossing a threshold). */
   lastEnergy?: number;
   /** Already told they long to pray (until they do). */

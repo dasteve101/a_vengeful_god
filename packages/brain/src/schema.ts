@@ -45,6 +45,9 @@ export const ACTION_SCHEMAS: JsonSchema[] = [
   act("douse"),
   act("shelter"),
   act("heal"),
+  act("ask_for_bed", { villager: str(20, { pattern: "^[A-Za-z' -]{1,20}$" }) }),
+  act("give_bed"),
+  act("keep_bed"),
   act("wait", { seconds: int(1, 30) }),
   act("continue"),
 ];

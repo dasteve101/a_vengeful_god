@@ -56,6 +56,8 @@ Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>,
 - eat {item}: from your hands, or walks to the granary and eats there. Eats until full.
 - sleep: in the nearest free house bed if there is one, otherwise on the ground. In a blizzard you sleep on until it passes.
 - heal: go into a witch_hut and stay until your health is full (or you are too tired to stay awake). One person at a time.
+- ask_for_bed {villager}: while sheltering in a house whose beds are all taken, wake someone asleep in one of them and ask for their bed. They may refuse.
+- keep_bed / give_bed: when someone asks for your bed: keep_bed refuses and you sleep on; give_bed gets you up and lets them have it (you stay in the house, warm, but awake).
 - shelter: go inside the nearest house and stay there, warm, until the cold weather passes (no bed needed). Do this in a blizzard, or whenever you are cold outside.
 - plant / harvest: the nearest farm that is ready.
 - place_blueprint {building, target}: mark where a new building goes.
@@ -145,6 +147,12 @@ export function stateBlock(o: Observation): string {
       v.witchHutsFree > 0
         ? `You are hurt (health ${s.health}): the witch hut can heal you quickly (heal).`
         : `You are hurt (health ${s.health}); someone is in the witch hut now, so you would have to wait for it.`,
+    );
+  }
+  if (s.doing === "shelter in a house" && s.energy < 40 && v.freeBeds === 0) {
+    lines.push(
+      "You are sheltering in a house and tired, but every bed is taken: sleep now would put you on the cold ground OUTSIDE. " +
+        "You could stay in, awake and warm (continue), or wake someone asleep in a bed here and ask for it (ask_for_bed); they may say no.",
     );
   }
   if (s.doing === "attend the ritual") {

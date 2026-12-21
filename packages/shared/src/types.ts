@@ -164,6 +164,9 @@ export type Action =
   /** Go inside the nearest house and stay there, warm, until the cold weather passes. */
   | { type: "shelter" }
   | { type: "heal" }
+  | { type: "ask_for_bed"; villager: string }
+  | { type: "give_bed" }
+  | { type: "keep_bed" }
   /** Fetch water (lake or well) and throw it on the nearest fire, until no fire is near. */
   | { type: "douse" }
   /** Keep doing the current task (e.g. after being spoken to). */
