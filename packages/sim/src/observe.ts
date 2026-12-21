@@ -79,6 +79,8 @@ export interface VillageSummary {
   /** Beds nobody is sleeping in right now. */
   freeBeds: number;
   houses: number;
+  /** Completed buildings of each type. */
+  built: Partial<Record<BuildingType, number>>;
   /** Completed shrines and temples. */
   shrines: number;
   /** Completed witch huts, and how many have nobody being healed in them. */
@@ -164,7 +166,6 @@ export function jobOf(v: Villager): string {
     case "place_blueprint":
       return "building";
     case "pray":
-    case "offer":
     case "attend_ritual":
       return "worship";
     case "eat":
@@ -195,11 +196,13 @@ export function villageSummary(w: World): VillageSummary {
   };
   const farms = { total: 0, empty: 0, growing: 0, ripe: 0 };
   const blueprints: VillageSummary["blueprints"] = [];
+  const built: VillageSummary["built"] = {};
   for (const b of w.buildings.values()) {
     if (!b.complete) {
       blueprints.push({ type: b.type, needs: { ...b.needs }, helpers: helpersOn(w, b), workLeft: Math.ceil(b.workLeft) });
       continue;
     }
+    built[b.type] = (built[b.type] ?? 0) + 1;
     if (BUILDINGS[b.type].stores) for (const [k, n] of Object.entries(b.stock)) invAdd(stores, k as Item, n ?? 0);
     if (b.type === "house") {
       houses++;
@@ -237,6 +240,7 @@ export function villageSummary(w: World): VillageSummary {
     beds,
     freeBeds: freeBedCount,
     houses,
+    built,
     shrines,
     witchHuts,
     witchHutsFree,

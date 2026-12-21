@@ -20,7 +20,7 @@ YOUR BODY (check it every time)
 - Energy: 100 = rested, 0 = you collapse and sleep on the ground. Below ${N.exhaustedBelow} you are too exhausted to get up until you have slept. Most people sleep at night.
 - Warmth: 100 = warm, 0 = freezing. You lose warmth outside at night, and in rain or storms (by day these only make you cold, at night they can kill). A blizzard is far worse: it freezes you fast, day or night, and stops crops growing; only indoors are you safe from it. Below ${N.coldThreshold} you take damage; at 0 you freeze to death. Sleeping in a house bed keeps you warm; daylight warms you if it is dry.
 - Health: 0 = you die. Death is permanent.
-- Piety: how close you are to the Watcher. Praying at the shrine and offerings raise it; it slowly fades. How much it matters to you depends on your faith.
+- Piety: how close you are to the Watcher. Praying at the shrine raises it; it slowly fades. How much it matters to you depends on your faith.
 
 THE VILLAGE
 - Night is 21:00 to 05:00. Each house has ${BUILDINGS.house.beds} beds. Resting in a house bed restores energy ${N.bedRecoveryMultiplier} times as fast as lying on the ground, heals you ${N.houseHealMultiplier} times as fast, and keeps you warm. Without a bed you sleep cold and slowly.
@@ -39,7 +39,7 @@ WHAT MATTERS, most first
 2. Keeping the village alive: when something essential is neglected (food running out, not enough beds), it falls to whoever notices, even if it is not their preferred work.
 3. Your preferred work, once the village's needs are covered.
 4. Growing the village: more people means more hands to build, farm and gather, and a better chance of getting through hard times. A new person is also another mouth to feed; they can help build their own bed.
-5. The village prospering, and the Watcher's favour. A village needs more than houses and farms: stores that aren't full (granaries, log piles, stone piles), shrines to pray at and hold rituals, wells near the houses for fighting fires. VILLAGE NEEDS shows what is missing.
+5. The village prospering, and the Watcher's favour. A village needs more than houses and farms: stores that aren't full (granaries, log piles, stone piles), shrines to pray at and hold rituals, wells near the houses for fighting fires.
 
 GOD
 The Watcher watches the village. The Watcher can punish and bless, and controls the weather. Nobody knows the Watcher's rules. The Watcher may speak to you; only you hear it. Pleasing the Watcher may help you and the village; angering the Watcher may kill you.
@@ -62,7 +62,7 @@ Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>,
 - plant / harvest: the nearest farm that is ready.
 - place_blueprint {building, target}: mark where a new building goes.
 - build {building}: work on an unfinished building of that type ("any" = the nearest): deliver what you carry, fetch missing materials from the stores, then build it.
-- pray: at the nearest shrine or temple for an hour. offer {item, qty}: give items to the Watcher there (they are destroyed).
+- pray: at the nearest shrine or temple for an hour.
 - attend_ritual: go to a shrine for the ritual (any time of day). When two villagers are there, they ask the Watcher for a new person to join the village, and the Watcher decides. Each shrine or temple can hold one ritual a day, so a village with more shrines can welcome more new people each day. Only attend_ritual counts: walking to the shrine (move_to) or praying there does not start a ritual.
 - give {villager, item, qty}: hand items to someone (walks to them).
 - name_place {name}: name the place where you stand.
@@ -91,13 +91,13 @@ const inv = (i: Inventory) =>
     .join(", ") || "nothing";
 
 function hungerWord(h: number) {
-  return h >= 95 ? "ABOUT TO DIE, EAT NOW" : h >= 80 ? "STARVING, EAT NOW" : h >= 60 ? "very hungry, eat soon" : h >= 35 ? "hungry" : "fed";
+  return h >= 95 ? "ABOUT TO DIE OF HUNGER" : h >= 80 ? "STARVING" : h >= 60 ? "very hungry" : h >= 35 ? "hungry" : "fed";
 }
 function energyWord(e: number) {
   return e <= 10 ? "exhausted" : e <= 25 ? "very tired" : e <= 50 ? "tired" : "rested";
 }
 function warmthWord(w: number) {
-  return w < 10 ? "FREEZING TO DEATH, get warm NOW" : w < N.coldThreshold ? "FREEZING, taking damage" : w < 50 ? "cold" : "warm";
+  return w < 10 ? "FREEZING TO DEATH" : w < N.coldThreshold ? "FREEZING, taking damage" : w < 50 ? "cold" : "warm";
 }
 function healthWord(h: number) {
   return h < 30 ? "badly hurt" : h < 70 ? "hurt" : "well";
@@ -229,14 +229,14 @@ export function villageLines(o: Observation): string[] {
     .map(([k, names]) => `${k}: ${names.length ? names.join(", ") : "nobody"}`)
     .join("; ");
   lines.push(
-    `VILLAGE: ${v.population} people, ${v.beds} beds${v.beds < v.population ? " (NOT ENOUGH)" : ""}. Food stored lasts ${v.foodDays} days${v.foodDays < 1.5 ? " (LOW)" : ""}. ` +
+    `VILLAGE: ${v.population} people, ${v.beds} beds. Food stored lasts ${v.foodDays} days. ` +
       `Stores: ${inv(v.stores)}. Farms: ${v.farms.total ? `${v.farms.total} (${v.farms.ripe} ripe, ${v.farms.empty} empty and ready to plant)` : "none built yet"}. Average piety ${v.avgPiety}.`,
   );
   lines.push(`Who is doing what: ${jobs}.`);
-  lines.push(villageNeeds(v, o.drive !== undefined && o.drive.startsWith("Expansionist")));
+  lines.push(villageBuildings(v));
   if (v.blueprints.length) {
     lines.push(
-      `Unfinished: ${v.blueprints.map((b) => `${b.type} (needs ${inv(b.needs) === "nothing" ? "only work" : inv(b.needs)}${b.workLeft <= 15 && inv(b.needs) === "nothing" ? `: ALMOST DONE, ${b.workLeft} min of work left` : `, then ${b.workLeft} min of work`}; ${b.helpers ? `${b.helpers} building it` : "NOBODY is building it"})`).join("; ")}. build {building} goes to the one nearest to finished.`,
+      `Unfinished: ${v.blueprints.map((b) => `${b.type} (needs ${inv(b.needs) === "nothing" ? "only work" : inv(b.needs)}${inv(b.needs) === "nothing" ? `: ${b.workLeft} min of work left` : `, then ${b.workLeft} min of work`}; ${b.helpers ? `${b.helpers} building it` : "nobody building it"})`).join("; ")}. build {building} goes to the one nearest to finished.`,
     );
   }
   const r = o.ritual;
@@ -252,46 +252,15 @@ export function villageLines(o: Observation): string[] {
   return lines;
 }
 
-/** Targets for houses and farms, counting what is already planned, and readiness to grow. */
-export function villageNeeds(v: Observation["village"], expansionist = false): string {
-  const PER_FARM = 3;
-  const bedsPerHouse = BUILDINGS.house.beds ?? 2;
-  const plannedHouses = v.blueprints.filter((b) => b.type === "house").length;
-  const plannedFarms = v.blueprints.filter((b) => b.type === "farm").length;
-  const houseGap = Math.max(0, Math.ceil((v.population - v.beds) / bedsPerHouse) - plannedHouses);
-  const farmsWanted = Math.ceil(v.population / PER_FARM);
-  const farmGap = Math.max(0, farmsWanted - v.farms.total - plannedFarms);
-  const parts = [
-    `beds ${v.beds} for ${v.population} people${houseGap ? ` (${houseGap} more house${houseGap > 1 ? "s" : ""} needed)` : plannedHouses ? " (enough once the planned houses are built)" : " (enough)"}`,
-    v.farms.total === 0 && v.population >= 3
-      ? `NO FARMS: wild berries and stores will run out; the village needs ${farmsWanted} farm${farmsWanted > 1 ? "s" : ""} (each feeds about ${PER_FARM} people)${plannedFarms ? `, ${plannedFarms} planned but not built` : ""}`
-      : `farms ${v.farms.total} of ${farmsWanted}${farmGap ? ` (${farmGap} more needed: each farm feeds about ${PER_FARM} people; wild berries alone won't last)` : plannedFarms ? " (enough once the planned ones are built)" : " (enough)"}`,
-  ];
-  // Beds well beyond need: say so, so they turn to other work.
-  if (v.beds >= v.population + 2 * bedsPerHouse) parts[0] = `beds ${v.beds} for ${v.population} people (plenty: no more houses needed for now)`;
-  // Stores: full or missing ones.
-  const STORE_WORDS = { granary: "granary (food)", log_pile: "log pile (wood)", stone_pile: "stone pile (stone)" } as const;
-  for (const k of ["granary", "log_pile", "stone_pile"] as const) {
-    const s = v.storage[k];
-    const planned = v.blueprints.some((b) => b.type === k);
-    if (planned) continue;
-    if (s.count === 0) parts.push(`NO ${STORE_WORDS[k].toUpperCase()}`);
-    else if (s.stored >= s.capacity * 0.8)
-      parts.push(`the ${STORE_WORDS[k]}${s.count > 1 ? "s are" : " is"} nearly full (${s.stored}/${s.capacity}): another ${k} would hold more`);
-  }
-  // Shrines: one for every few people, so prayers and rituals have room.
-  const PER_SHRINE = 5;
-  const shrinesWanted = Math.max(1, Math.ceil(v.population / PER_SHRINE));
-  const plannedShrines = v.blueprints.filter((b) => b.type === "shrine" || b.type === "temple").length;
-  if (v.shrines + plannedShrines < shrinesWanted)
-    parts.push(
-      v.shrines === 0
-        ? "NO SHRINE: nowhere to pray or hold the ritual for a new person"
-        : `shrines ${v.shrines} for ${v.population} people (each shrine holds one ritual a day: another would let the village welcome ${v.shrines + 1} new people a day, and gives more room to pray)`,
-    );
-  if (v.population >= 5 && v.witchHuts === 0 && !v.blueprints.some((b) => b.type === "witch_hut"))
-    parts.push("no witch_hut (not essential: it heals the hurt quickly, one at a time)");
-  return `VILLAGE NEEDS: ${parts.join("; ")}.`;
+/** What the village has built: counts, and how full the stores are. Facts only, no judgement. */
+export function villageBuildings(v: Observation["village"]): string {
+  const ORDER = ["house", "farm", "granary", "log_pile", "stone_pile", "shrine", "temple", "well", "witch_hut", "palisade"] as const;
+  const parts = ORDER.filter((t) => (v.built[t] ?? 0) > 0).map((t) => {
+    const n = v.built[t]!;
+    const store = t === "granary" || t === "log_pile" || t === "stone_pile" ? v.storage[t] : undefined;
+    return `${t} ${n}${store ? ` (${store.stored}/${store.capacity} stored)` : ""}`;
+  });
+  return `BUILT: ${parts.join(", ") || "nothing yet"}.`;
 }
 
 export function userMessage(o: Observation): string {

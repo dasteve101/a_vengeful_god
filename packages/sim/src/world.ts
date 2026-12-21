@@ -94,7 +94,7 @@ export interface Villager {
   lastEnergy?: number;
   /** Already told they long to pray (until they do). */
   longing?: boolean;
-  /** When they last prayed or made an offering. */
+  /** When they last prayed. */
   lastPrayedTick?: number;
   /** Who they last failed to agree with at the ritual, and when. */
   ritualFailedWith?: { id: number; tick: number };

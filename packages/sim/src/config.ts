@@ -98,7 +98,6 @@ export const CONFIG = {
     plantMinutes: 30,
     harvestMinutes: 30,
     prayMinutesPerPiety: 3,
-    pietyPerOffering: { wood: 1, stone: 1, berries: 1, grain: 2, meat: 3 } as Record<Item, number>,
     farmGrowDays: 2,
     farmYield: 14,
     nameRadius: 5,

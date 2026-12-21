@@ -199,10 +199,6 @@ export class InspectPanel {
         }),
       );
     }
-    if (b.type === "shrine" || b.type === "temple") {
-      out.push(el("h3", { text: "Offerings to you" }));
-      out.push(el("div", { text: b.offered ? invString(b.offered) : "none yet" }));
-    }
     if (b.crop) {
       out.push(el("h3", { text: "Crop" }));
       out.push(el("div", { text: b.crop.stage === "growing" ? `growing (${Math.round(b.crop.progress * 100)}%)` : b.crop.stage }));

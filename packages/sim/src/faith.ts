@@ -1,5 +1,5 @@
 /**
- * Faith: how much a villager cares about the Watcher. It sets how fast prayer and offerings raise their
+ * Faith: how much a villager cares about the Watcher. It sets how fast prayer raises their
  * piety, where they start, and how often they long to pray (an alert, like hunger).
  */
 import { FAITHS, type Faith } from "@avg/shared";
@@ -11,9 +11,9 @@ export { FAITHS };
 
 export interface FaithSpec {
   label: string;
-  /** Multiplier on piety gained from praying and offering. */
+  /** Multiplier on piety gained from praying. */
   gain: number;
-  /** They long to pray when this many days pass without praying or offering (0 = never). */
+  /** They long to pray when this many days pass without praying (0 = never). */
   prayEveryDays: number;
   startPiety: number;
   /** How it reads in their prompt. */
@@ -26,7 +26,7 @@ export const FAITH: Record<Faith, FaithSpec> = {
     gain: 1.5,
     prayEveryDays: 1,
     startPiety: 60,
-    prompt: "Devout: the Watcher matters deeply to you. You feel uneasy unless you pray at the shrine every day, and your prayers and offerings count for more.",
+    prompt: "Devout: the Watcher matters deeply to you. You feel uneasy unless you pray at the shrine every day, and your prayers count for more.",
   },
   faithful: {
     label: "Faithful",
@@ -53,10 +53,10 @@ export const FAITH: Record<Faith, FaithSpec> = {
 
 export const faithOf = (v: { faith?: Faith }): FaithSpec => FAITH[v.faith ?? "faithful"];
 
-/** "Devout: prayers and offerings count 1.5×; longs to pray every day". */
+/** "Devout: prayers count 1.5×; longs to pray every day". */
 export function describeFaith(f: Faith | undefined): string {
   const s = FAITH[f ?? "faithful"];
-  const gain = s.gain === 1 ? "" : `prayers and offerings count ${s.gain}×`;
+  const gain = s.gain === 1 ? "" : `prayers count ${s.gain}×`;
   const longs = !s.prayEveryDays ? "never misses the shrine" : s.prayEveryDays === 1 ? "longs to pray every day" : `longs to pray every ${s.prayEveryDays} days`;
   return `${s.label}: ${[gain, longs].filter(Boolean).join("; ")}`;
 }
@@ -87,7 +87,7 @@ export function updateFaith(w: { tick: number }, v: Villager) {
   }
 }
 
-/** Praying or making an offering eases the longing. */
+/** Praying eases the longing. */
 export function prayed(w: { tick: number }, v: Villager) {
   v.lastPrayedTick = w.tick;
   v.longing = false;

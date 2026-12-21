@@ -226,7 +226,7 @@ describe("shrine visits", () => {
     const plan = () => applyDecision(w, v, { thought: "", action: { type: "place_blueprint", building: "shrine", target: "dir:S:6" } });
     expect(plan()).toBeNull();
     run(w, 100, () => v.task === null);
-    expect(plan()).toMatch(/plenty/);
+    expect(plan()).toMatch(/the most it can have/);
   });
 });
 

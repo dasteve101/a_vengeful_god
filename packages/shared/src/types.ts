@@ -62,8 +62,6 @@ export interface Building {
   /** Villager ids sleeping here (houses). */
   sleepers: number[];
   crop?: CropState;
-  /** Shrines and temples: offerings received, by item. */
-  offered?: Inventory;
   /** Shrines and temples: the day they last held a ritual (one a day each). */
   ritualDay?: number;
   /** 0..100; fire damage. At 0 the building is destroyed. */
@@ -149,7 +147,6 @@ export type Action =
   /** building: which kind of unfinished building to work on ("any" or omitted = the nearest). */
   | { type: "build"; building?: BuildingType | "any"; blueprint?: TargetSpec }
   | { type: "pray" }
-  | { type: "offer"; item: Item; qty: number }
   /** Go to the shrine for the ritual (once a day) that asks the Watcher for a new villager. */
   | { type: "attend_ritual" }
   | { type: "say"; text: string }

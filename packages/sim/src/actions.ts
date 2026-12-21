@@ -78,7 +78,6 @@ export function actionLabel(a: Action): string {
     case "eat": return `eat ${a.item}`;
     case "place_blueprint": return `plan a ${nice(a.building)}`;
     case "build": return a.building && a.building !== "any" ? `build the ${nice(a.building)}` : "build";
-    case "offer": return `offer ${a.item}`;
     case "give": return `give ${a.item} to ${a.villager}`;
     case "say": return "talk";
     case "name_place": return "name a place";
@@ -352,11 +351,6 @@ function startTask(w: World, v: Villager, a: Action): Task | string {
       const r = routeToBuilding(w, v, (b) => b.type === "witch_hut" && b.complete && !witchHutTaken(w, b, v));
       return r ? newTask(w, a, r) : "Someone is already being healed in the witch hut; only one person fits.";
     }
-    case "offer": {
-      if (invCount(v.inventory, a.item) <= 0) return `You aren't carrying any ${a.item} to offer.`;
-      const r = routeToBuilding(w, v, (b) => (b.type === "shrine" || b.type === "temple") && b.complete);
-      return r ? newTask(w, a, r) : "There is no shrine.";
-    }
     case "attend_ritual": {
       if (v.task?.action.type === "attend_ritual") return "You are already going to the ritual.";
       const why = cannotAttend(w);
@@ -422,7 +416,7 @@ function placeBlueprint(w: World, v: Villager, type: Building["type"], target: s
     const pop = livingVillagers(w).length;
     const max = Math.max(CONFIG.ritual.minShrineCap, Math.ceil(pop / CONFIG.ritual.peoplePerShrine));
     if (shrines >= max)
-      return `The village already has ${shrines} shrines (built or planned) for ${pop} people; that is plenty. Each holds one ritual a day. Build what else the village needs (food, houses, stores).`;
+      return `The village already has ${shrines} shrines (built or planned) for ${pop} people, the most it can have (one for every ${CONFIG.ritual.peoplePerShrine} people, at least ${CONFIG.ritual.minShrineCap}).`;
   }
   const p = resolvePoint(w, v, target || "here");
   if (typeof p === "string") return p;
@@ -663,17 +657,6 @@ function arrive(w: World, v: Villager, t: Task): Step {
       if (v.bedId === undefined && b) remember(w, v, "Every bed was taken, so you lay down on the ground.");
       v.asleep = true;
       return "running";
-    }
-    case "offer": {
-      const n = Math.min(a.qty > 0 ? a.qty : Infinity, invCount(v.inventory, a.item));
-      if (n <= 0) return { fail: `you have no ${a.item}.` };
-      invAdd(v.inventory, a.item, -n);
-      if (b) invAdd((b.offered ??= {}), a.item, n);
-      const gain = n * (CONFIG.work.pietyPerOffering[a.item] ?? 1) * faithOf(v).gain;
-      prayed(w, v);
-      v.piety = Math.min(100, v.piety + gain);
-      logEvent(w, "god", `${v.name} offered ${n} ${a.item} at the ${b ? nice(b.type) : "shrine"}.`, { villagerId: v.id, pos: { ...v.pos } });
-      return { done: `Offered ${n} ${a.item} to the Watcher (piety ${Math.round(v.piety)}).` };
     }
     case "give": {
       const o = w.villagers.find((x) => x.id === t.villagerId);

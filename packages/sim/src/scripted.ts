@@ -69,7 +69,6 @@ export function scriptedDecide(o: Observation, role: string): Decision {
       ? invCount(v.stores, item === "berries" ? "grain" : "berries") + invCount(v.stores, "meat") : 0);
     if (stored < cap) return d(`Hands full, storing ${item}.`, { type: "deposit", item, qty: 0 });
     if (v.blueprints.length) return d("Stores are full; helping build.", { type: "build" });
-    if (s.piety < 60) return d(`Stores are full; offering ${item} to the Watcher.`, { type: "offer", item, qty: 3 });
     return d("Stores are full; resting a moment.", { type: "wait", seconds: 10 });
   }
 

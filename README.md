@@ -23,7 +23,7 @@ served by [llama.cpp](https://github.com/ggml-org/llama.cpp) running on your own
 - [x] Model-driven villagers (llama-server, model-invented founders)
 - [x] Speech and cooperation (talk while working, addressed speech, Talk log)
 - [x] Fire, animals, hazards (wolves, boars, game, hunting, fleeing, firefighting)
-- [x] Watcher powers, reflection, beliefs (lightning, fire, meteor, famine; weather via the forecast; offerings)
+- [x] Watcher powers, reflection, beliefs (lightning, fire, meteor, famine; weather via the forecast)
 - [x] Shrine ritual and population growth (founders talk it through; you approve or deny); villager strengths and weaknesses
 
 ## Development
