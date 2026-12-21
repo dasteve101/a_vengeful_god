@@ -35,7 +35,7 @@ export const CONFIG = {
     maxDivineWords: 5,
     /** If they don't choose, the oldest goes once a list is this far over. */
     forgetGrace: 2,
-    recentMemory: 12,
+    recentMemory: 20,
     maxBeliefs: 8,
     /** Real seconds without a decision before one is requested anyway. */
     maxDecisionGapSeconds: 10,

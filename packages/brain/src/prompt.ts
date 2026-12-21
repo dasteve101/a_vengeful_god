@@ -216,8 +216,8 @@ export function stateBlock(o: Observation): string {
 
   lines.push(...villageLines(o));
   // What just happened (the triggers) joins the recent events, unless it is already there.
-  const recent = o.recent.slice(-8).map((m) => `- [${clockOf(m.tick)}] ${m.text}`);
-  const seen = new Set(o.recent.slice(-8).map((m) => m.text));
+  const recent = o.recent.slice(-CONFIG.villager.recentMemory).map((m) => `- [${clockOf(m.tick)}] ${m.text}`);
+  const seen = new Set(o.recent.slice(-CONFIG.villager.recentMemory).map((m) => m.text));
   for (const t of o.triggers) if (!seen.has(t)) recent.push(`- [${o.clock}] ${t}`);
   if (recent.length) lines.push(`RECENT:\n${recent.join("\n")}`);
   if (o.thinking) lines.push(`WHAT YOU WERE THINKING (at ${clockOf(o.thinking.tick)}): ${o.thinking.text}`);
