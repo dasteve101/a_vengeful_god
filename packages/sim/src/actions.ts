@@ -48,8 +48,6 @@ import {
 
 const SOURCE_FOR: Record<string, SourceKind> = { wood: "tree", stone: "rock", berries: "bush" };
 const INSTANT = new Set<Action["type"]>(["say", "remember", "name_place", "ask_for_bed"]);
-const MAX_OPEN_BLUEPRINTS = 3;
-const MAX_OPEN_OF_A_KIND = 2;
 /** Pause after a failed action before the next decision (real seconds). */
 const FAIL_PAUSE_SECONDS = 1;
 /** A sleeping villager below this energy can't get up. */
@@ -407,17 +405,6 @@ function remainingWork(b: Building): number {
 
 function placeBlueprint(w: World, v: Villager, type: Building["type"], target: string): Task | string {
   if (!BUILDINGS[type]) return `Unknown building "${type}".`;
-  const open = [...w.buildings.values()].filter((b) => !b.complete).length;
-  if (open >= MAX_OPEN_BLUEPRINTS) return `There are already ${open} unfinished buildings: no more can be planned until one is finished.`;
-  const same = [...w.buildings.values()].filter((b) => !b.complete && b.type === type).length;
-  if (same >= MAX_OPEN_OF_A_KIND) return `There are already ${same} unfinished ${nice(type)}s: no more can be planned until one is finished.`;
-  if (type === "shrine" || type === "temple") {
-    const shrines = [...w.buildings.values()].filter((b) => b.type === "shrine" || b.type === "temple").length;
-    const pop = livingVillagers(w).length;
-    const max = Math.max(CONFIG.ritual.minShrineCap, Math.ceil(pop / CONFIG.ritual.peoplePerShrine));
-    if (shrines >= max)
-      return `The village already has ${shrines} shrines (built or planned) for ${pop} people, the most it can have (one for every ${CONFIG.ritual.peoplePerShrine} people, at least ${CONFIG.ritual.minShrineCap}).`;
-  }
   const p = resolvePoint(w, v, target || "here");
   if (typeof p === "string") return p;
   const spot = findSpot(w, type, p, 10);

@@ -215,18 +215,16 @@ describe("two shrines", () => {
 });
 
 describe("shrine visits", () => {
-  it("walking to a shrine with move_to says to use attend_ritual; shrines are capped", () => {
+  it("walking to a shrine with move_to says to use attend_ritual; shrines are not capped", () => {
     const w = calm(63);
     const v = w.villagers[0]!;
     v.hunger = 0;
     applyDecision(w, v, { thought: "", action: { type: "move_to", target: "building:shrine" } });
     run(w, 300, () => v.task === null);
     expect(v.recent.some((m) => /Just standing here does nothing.*attend_ritual/.test(m.text))).toBe(true);
-    // One shrine already; a second may be planned, a third may not (5 people: cap 2).
+    // No cap: more shrines can always be planned.
     const plan = () => applyDecision(w, v, { thought: "", action: { type: "place_blueprint", building: "shrine", target: "dir:S:6" } });
     expect(plan()).toBeNull();
-    run(w, 100, () => v.task === null);
-    expect(plan()).toMatch(/the most it can have/);
   });
 });
 

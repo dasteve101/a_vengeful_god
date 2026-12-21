@@ -179,9 +179,6 @@ export const CONFIG = {
     maxMessages: 12,
     /** Agreement doesn't count before this many messages: they must talk it through first. */
     minMessagesBeforeAgree: 4,
-    /** Shrines (built or planned) allowed: at least this many, or one per this many people. */
-    minShrineCap: 2,
-    peoplePerShrine: 3,
     /** The new person's description must be at least this long. */
     minPersonalityWords: 40,
     maxSeconds: 90,
