@@ -98,6 +98,10 @@ export function ritualMessage(r: RitualTurnInput): string {
     );
   } else lines.push("CURRENT PROPOSAL: none yet.");
   if (r.note) lines.push(`Your last proposal was turned away: ${r.note}`);
+  if (r.current && r.current.supporters.length >= 2)
+    lines.push(
+      `You have BOTH agreed on ${r.current.proposal.name}. Confirm it (action "agree") and the Watcher will be asked for ${r.current.proposal.name}. Propose someone else only if you have truly changed your mind, and say so plainly.`,
+    );
   if (!r.current && r.transcript.some((l) => l.speakerId !== undefined))
     lines.push('Nobody has put forward a person yet. Do it now: action "propose", with a whole person in "proposal" (you can change them later).');
   if (r.current && r.messagesLeft <= 2)
@@ -113,7 +117,7 @@ export function ritualMessage(r: RitualTurnInput): string {
     `\nYour turn. Speak to ${r.partner.name} (under 60 words, plain words, in character: you may disagree, ask questions or suggest changes). Then choose an action:\n` +
       '- "propose": put forward a person, or change the current proposal. Fill in "proposal".\n' +
       '- "agree": accept the current proposal exactly as it is, only once you have questioned it and are truly happy with every part of it' +
-      (r.tooSoonToAgree ? " (NOT YET: it is too early to agree; talk it through first)" : "") +
+      (r.tooSoonToAgree && !(r.current && r.current.supporters.length >= 2) ? " (it is early: talk it through before you agree)" : "") +
       '.\n' +
       '- "discuss": only talk.\n' +
       'With "agree" or "discuss", "proposal" is ignored: copy the current one.\n' +
@@ -282,8 +286,6 @@ export async function runRitual(w: World, turn: TurnFn, cb: RitualCallbacks = {}
 
     let action = t.action;
     if (n === 0 && action === "propose") action = "discuss"; // the opening is talk, not a proposal
-    // Agreement too early doesn't count: they must talk it over first.
-    if (action === "agree" && n + 1 < CONFIG.ritual.minMessagesBeforeAgree) action = "discuss";
     if (action === "propose" && current && sameProposal(t.proposal, current.proposal)) action = "agree";
     if (action === "propose") {
       const err = checkProposal(w, t.proposal);
@@ -297,7 +299,11 @@ export async function runRitual(w: World, turn: TurnFn, cb: RitualCallbacks = {}
     } else if (action === "agree" && current && !current.supporters.includes(v.name)) {
       current.supporters.push(v.name);
       cb.onProposal?.({ ...current, supporters: [...current.supporters] });
-      if (current.supporters.length >= 2) return { agreed: true, proposal: current.proposal, transcript };
+    }
+    // Both agree (an early agreement counts too): it is settled once they have talked long enough.
+    // Until then the next speaker is asked to confirm; only a new proposal undoes it.
+    if (current && current.supporters.length >= 2 && n + 1 >= CONFIG.ritual.minMessagesBeforeAgree) {
+      return { agreed: true, proposal: current.proposal, transcript };
     }
   }
   return { agreed: false, transcript, reason: "they ran out of words" };
