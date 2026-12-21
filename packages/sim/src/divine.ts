@@ -3,7 +3,6 @@ import { FOOD_ITEMS as FOOD, type Animal, type Building, type DivineKind, type R
 import { CONFIG, MINUTES_PER_DAY } from "./config.ts";
 import { hurtAnimal, isPredator } from "./animals.ts";
 import { destroyBuilding, ignite } from "./fire.ts";
-import { editForecast } from "./weather.ts";
 import { observe, type Observation } from "./observe.ts";
 import {
   buildingAtTile,
@@ -28,13 +27,13 @@ import {
   type World,
 } from "./world.ts";
 
-export const SMITES = ["lightning", "fire", "meteor", "drought", "famine"] as const;
+export const SMITES = ["lightning", "fire", "meteor", "famine"] as const;
 export type Smite = (typeof SMITES)[number];
 /** Smites that hit one place; the others affect the whole village. */
 export const AIMED_SMITES: readonly Smite[] = ["lightning", "fire", "meteor"];
 
 /** Area of effect, in tiles, for previews. */
-export const SMITE_RADIUS: Record<Smite, number> = { lightning: 1.5, fire: 1.5, meteor: 3, drought: 0, famine: 0 };
+export const SMITE_RADIUS: Record<Smite, number> = { lightning: 1.5, fire: 1.5, meteor: 3, famine: 0 };
 
 const MAX_PENDING = 3;
 /** How far away people notice a lightning strike or a falling star. */
@@ -168,7 +167,8 @@ function tellEveryone(w: World, p: Vec, verb: string, hits: Hits, seenFrom: numb
 // ---------- Smiting ----------
 
 /**
- * Strike the world. Aimed smites hit near `p`; drought and famine affect the whole village.
+ * Strike the world. Aimed smites hit near `p`; famine affects the whole village.
+ * (A drought is no longer a smite: the Watcher can set it in the forecast.)
  * `hurt` applies damage to a villager (so deaths go through the normal path).
  */
 export function smite(w: World, kind: Smite, p: Vec, hurt: (v: Villager, n: number, cause: string) => void): boolean {
@@ -179,8 +179,6 @@ export function smite(w: World, kind: Smite, p: Vec, hurt: (v: Villager, n: numb
       return godFire(w, p);
     case "meteor":
       return meteor(w, p, hurt);
-    case "drought":
-      return drought(w);
     case "famine":
       return famine(w);
   }
@@ -282,14 +280,6 @@ function meteor(w: World, p: Vec, hurt: (v: Villager, n: number, cause: string) 
   // Everyone hears it; those nearby are woken.
   tellEveryone(w, p, "A falling star", hits, SEEN_FROM * 1.5);
   for (const v of livingVillagers(w)) if (dist(v.pos, p) > SEEN_FROM * 1.5 && !v.asleep) remember(w, v, `You heard a great crash ${compass(v.pos, p)} of you.`);
-  return true;
-}
-
-function drought(w: World): boolean {
-  if (w.weather.current === "drought" && !w.weather.pending) return false;
-  editForecast(w, dayNumber(w), { weather: "drought", windStrength: 0.5 });
-  logEvent(w, "god", "The Watcher withheld the rain: a drought is coming.");
-  // Villagers notice when it arrives (see weather.ts), not now.
   return true;
 }
 

@@ -17,15 +17,13 @@ const TOOL_INFO: Record<Tool, { icon: string; label: string; key: string }> = {
   lightning: { icon: "⚡", label: "Lightning", key: "z" },
   fire: { icon: "🔥", label: "Fire", key: "x" },
   meteor: { icon: "☄️", label: "Meteor", key: "c" },
-  drought: { icon: "🏜️", label: "Drought", key: "v" },
-  famine: { icon: "🥀", label: "Famine", key: "b" },
+  famine: { icon: "🥀", label: "Famine", key: "v" },
 };
 
 const SMITE_TITLE: Record<string, string> = {
   lightning: "Lightning: strikes one spot (a villager, an animal, a building or a tree)",
   fire: "Fire: sets a spot alight; it spreads faster in wind and drought",
   meteor: "Meteor: smashes everything in a wide circle and leaves a crater",
-  drought: "Drought: click anywhere; the rain stops for the day (arrives within an hour)",
   famine: "Famine: click anywhere; stored food rots, crops and berry bushes wither",
 };
 

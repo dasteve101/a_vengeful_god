@@ -128,7 +128,7 @@ const help = el(
   { class: "panel", attrs: { id: "help" } },
   el("div", { text: "Drag to pan · scroll to zoom · click to inspect" }),
   el("div", { text: "Space: pause · Esc: close · F: follow selected" }),
-  el("div", { text: "1–8: bless and create · Z X C V B: smite · creation tools paint when you drag · arrows/WASD pan" }),
+  el("div", { text: "1–8: bless and create · Z X C V: smite · click a forecast day to change the weather (drought, storms, blizzards…) · creation tools paint when you drag · arrows/WASD pan" }),
   el("div", { text: "Click a forecast day to change the weather" }),
 );
 const helpBtn = el("button", { text: "?", title: "Help", on: { click: () => help.classList.toggle("open") } });
