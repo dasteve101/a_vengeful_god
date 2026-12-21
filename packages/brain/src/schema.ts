@@ -7,6 +7,8 @@ export type JsonSchema = Record<string, unknown>;
 
 export const THOUGHT_MAX = 120;
 export const THINKING_MAX = 240;
+/** The short reasoning written before the decision (characters). */
+export const REASONING_MAX = 400;
 const BUILDABLE = [...BUILDING_TYPES];
 const TARGET_KINDS = ["tree", "rock", "bush", "water", "villager", ...BUILDABLE];
 
@@ -56,8 +58,8 @@ export const ACTION_TYPES: string[] = ACTION_SCHEMAS.map((s) => (s.properties as
 
 export const DECISION_SCHEMA: JsonSchema = {
   type: "object",
-  properties: { thought: str(THOUGHT_MAX), say: { type: "string", maxLength: 140 }, action: { oneOf: ACTION_SCHEMAS }, thinking: str(THINKING_MAX) },
-  required: ["thought", "say", "action", "thinking"],
+  properties: { reasoning: str(REASONING_MAX), thought: str(THOUGHT_MAX), say: { type: "string", maxLength: 140 }, action: { oneOf: ACTION_SCHEMAS }, thinking: str(THINKING_MAX) },
+  required: ["reasoning", "thought", "say", "action", "thinking"],
   additionalProperties: false,
 };
 
