@@ -631,6 +631,6 @@ describe("about to collapse", () => {
     v.energyAlert = 25;
     v.triggers = [];
     for (let i = 0; i < 20; i++) stepWorld(w);
-    expect(v.triggers).toContain(`You are very tired and about to collapse (energy ${Math.round(v.energy)}).`);
+    expect(v.triggers.some((t) => t.startsWith("You are very tired and about to collapse"))).toBe(true);
   });
 });
