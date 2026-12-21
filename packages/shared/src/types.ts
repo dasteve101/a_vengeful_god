@@ -87,6 +87,8 @@ export interface Animal {
   targetId?: number;
   /** Current walking goal (tile). */
   goal?: Vec;
+  /** When it started leaving (state "leave"). */
+  leftTick?: number;
   path?: Vec[];
   repathTick: number;
   /** A villager fought it: it keeps going for them even among others. */

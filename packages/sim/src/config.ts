@@ -125,6 +125,12 @@ export const CONFIG = {
     /** Chance a wolf pack comes on a given night (from the second night on). */
     wolfNightChance: 0.6,
     packSize: [2, 3],
+    /** Packs come out of a forest: the one nearest the village is this much more likely (0.9 = 90%) than the farthest. */
+    wolfForestNearBias: 0.9,
+    /** ...but never closer than this to anyone. */
+    wolfSpawnAwayFromPeople: 20,
+    /** A leaving animal still in sight after this long slips away anyway. */
+    leaveGiveUpMinutes: 240,
     /** Wild animals don't spawn this close to the village centre. */
     spawnClear: 22,
     /** Meat rots after this many game days unless stored in a granary. */

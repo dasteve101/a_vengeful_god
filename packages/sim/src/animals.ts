@@ -5,6 +5,7 @@ import {
   compass,
   dayNumber,
   dist,
+  featureAt,
   inBounds,
   isNight,
   livingVillagers,
@@ -52,6 +53,48 @@ function wildSpot(w: World): Vec | undefined {
   return undefined;
 }
 
+/**
+ * Where a wolf pack comes in at night: a walkable spot in a forest (several trees around it),
+ * outside the village and away from everyone, more likely the closer it is to the village:
+ * the nearest forest is about 90% more likely than the farthest (wolfForestNearBias).
+ */
+function forestSpot(w: World): Vec | undefined {
+  const far = Math.hypot(Math.max(w.center.x, w.width - w.center.x), Math.max(w.center.y, w.height - w.center.y));
+  const near = A.spawnClear;
+  const living = livingVillagers(w);
+  for (let k = 0; k < 2000; k++) {
+    const x = w.rng.int(2, w.width - 2), y = w.rng.int(2, w.height - 2);
+    const d = dist({ x, y }, w.center);
+    if (d < near || !passable(w, x, y)) continue;
+    let trees = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (featureAt(w, x + dx, y + dy) === "tree") trees++;
+    if (trees < 3) continue;
+    if (living.some((v) => dist(v.pos, { x, y }) < A.wolfSpawnAwayFromPeople)) continue;
+    const weight = 1 + A.wolfForestNearBias * (1 - Math.min(1, (d - near) / (far - near)));
+    if (w.rng.next() * (1 + A.wolfForestNearBias) > weight) continue;
+    return { x, y };
+  }
+  return undefined;
+}
+
+/** A nearby walkable forest tile beyond everyone's sight, to retreat into. */
+function nearestCover(w: World, a: Animal): Vec | undefined {
+  const living = livingVillagers(w);
+  const far = CONFIG.villager.viewRadius + 4;
+  let best: Vec | undefined, bd = Infinity;
+  for (let k = 0; k < 600; k++) {
+    const x = Math.floor(a.pos.x) + w.rng.int(-30, 31), y = Math.floor(a.pos.y) + w.rng.int(-30, 31);
+    if (!passable(w, x, y)) continue;
+    if (living.some((v) => dist(v.pos, { x, y }) < far)) continue;
+    let trees = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (featureAt(w, x + dx, y + dy) === "tree") trees++;
+    if (trees < 2) continue;
+    const d = dist(a.pos, { x, y });
+    if (d < bd) (bd = d), (best = { x, y });
+  }
+  return best;
+}
+
 function edgeSpot(w: World): Vec | undefined {
   for (let k = 0; k < 60; k++) {
     const side = w.rng.int(0, 4);
@@ -87,7 +130,7 @@ function wolfNight(w: World) {
   if (!isNight(w) || w.wolfNight === day) return;
   w.wolfNight = day;
   if (day < 1 || !w.rng.chance(A.wolfNightChance)) return;
-  const p = edgeSpot(w);
+  const p = forestSpot(w) ?? edgeSpot(w);
   if (!p) return;
   const n = w.rng.int(A.packSize[0]!, A.packSize[1]! + 1);
   for (let i = 0; i < n; i++) newAnimal(w, "wolf", p).state = "wander";
@@ -204,7 +247,9 @@ export function updateAnimals(w: World, minutes: number, hurt: Hurt) {
       if (a.state !== "leave") {
         a.state = "leave";
         a.targetId = undefined;
-        a.goal = edgeSpot(w) ?? { x: 1, y: 1 };
+        a.leftTick = w.tick;
+        // Back into the nearest forest out of sight (the map edge may be out of reach).
+        a.goal = nearestCover(w, a) ?? edgeSpot(w) ?? { x: 1, y: 1 };
         a.path = undefined;
       }
       chase(w, a, a.goal!, speed);
@@ -239,8 +284,10 @@ export function updateAnimals(w: World, minutes: number, hurt: Hurt) {
   }
   // Leaving animals slip away into the forest once nobody can see them (or at the edge).
   const unseen = (a: Animal) => !livingVillagers(w).some((v) => dist(v.pos, a.pos) <= CONFIG.villager.viewRadius + 3);
+  // Stuck leaving for hours (cornered by trees or water): give up and slip away anyway.
+  const stuck = (a: Animal) => w.tick - (a.leftTick ?? w.tick) > gameMinutesToTicks(A.leaveGiveUpMinutes);
   w.animals = w.animals.filter(
-    (a) => !(a.state === "leave" && (unseen(a) || a.pos.x < 2 || a.pos.y < 2 || a.pos.x > w.width - 2 || a.pos.y > w.height - 2)),
+    (a) => !(a.state === "leave" && (unseen(a) || stuck(a) || a.pos.x < 2 || a.pos.y < 2 || a.pos.x > w.width - 2 || a.pos.y > w.height - 2)),
   );
 }
 
