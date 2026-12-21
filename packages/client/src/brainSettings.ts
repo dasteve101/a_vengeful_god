@@ -37,7 +37,7 @@ export async function connect(s: BrainSettings): Promise<Connection> {
     const info = await probeServer(s.url);
     return {
       brain: new LlamaBrain(s.url, info),
-      status: `Connected to ${info.model} at ${s.url} (${info.slots} slots).`,
+      status: `Connected to ${info.model} at ${s.url} (${info.slots} slots${info.vision ? "; villagers also see the map around them" : ""}).`,
       ok: true,
       llama: { url: s.url },
     };

@@ -276,6 +276,11 @@ export function villageBuildings(v: Observation["village"]): string {
   return `BUILDINGS: ${parts.join("; ")}.`;
 }
 
+/** Tiles across a villager's picture of their surroundings (for models that take images). */
+export const VIEW_TILES = 21;
+/** Sent with the picture. */
+export const PICTURE_NOTE = `THE PICTURE: what you can see, the ${VIEW_TILES}×${VIEW_TILES} tiles around you. North is up; you are in the middle, ringed in white. Each tile is one step.`;
+
 export function userMessage(o: Observation): string {
   return `${identityBlock(o)}\n\n${stateBlock(o)}`;
 }

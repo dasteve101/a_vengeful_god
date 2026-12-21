@@ -1,7 +1,7 @@
 import type { ForgetInput, Observation, ReflectionInput } from "@avg/sim";
 import type { Brain, BrainResult, ForgetResult, ReflectResult, RequestStats } from "./index.ts";
 import { RITUAL_SCHEMA, parseRitualTurn, ritualMessage, type RitualTurnInput, type RitualTurnResult } from "./ritual.ts";
-import { SYSTEM_PROMPT, forgetMessage, reflectionMessage, userMessage } from "./prompt.ts";
+import { PICTURE_NOTE, SYSTEM_PROMPT, forgetMessage, reflectionMessage, userMessage } from "./prompt.ts";
 import { DECISION_SCHEMA, FORGET_SCHEMA, REFLECTION_SCHEMA, parseDecision, parseReflection, type JsonSchema } from "./schema.ts";
 import { SchemaConverter } from "./third_party/json-schema-to-grammar.mjs";
 
@@ -9,6 +9,8 @@ export interface ServerInfo {
   model: string;
   slots: number;
   ctxPerSlot: number;
+  /** The model can take images (llama-server started with a vision projector). */
+  vision: boolean;
 }
 
 interface ChatResponse {
@@ -27,11 +29,13 @@ export async function probeServer(url: string, timeoutMs = 2000): Promise<Server
     model_path?: string;
     total_slots?: number;
     default_generation_settings?: { n_ctx?: number };
+    modalities?: { vision?: boolean };
   };
   return {
     model: (props.model_path ?? "unknown").split(/[\\/]/).pop()!.replace(/\.gguf$/i, ""),
     slots: props.total_slots ?? 1,
     ctxPerSlot: props.default_generation_settings?.n_ctx ?? 0,
+    vision: props.modalities?.vision ?? false,
   };
 }
 
@@ -75,7 +79,7 @@ export async function chatJson(
   system: string,
   user: string,
   schema: JsonSchema,
-  opts: { maxTokens?: number; temperature?: number; timeoutMs?: number; who?: string; kind?: string; think?: boolean } = {},
+  opts: { maxTokens?: number; temperature?: number; timeoutMs?: number; who?: string; kind?: string; think?: boolean; image?: string } = {},
 ): Promise<{ value: unknown; timings: ChatResponse["timings"]; reasoning?: string; content: string }> {
   const res = await fetch(`${trimSlash(url)}/v1/chat/completions`, {
     method: "POST",
@@ -84,7 +88,8 @@ export async function chatJson(
     body: JSON.stringify({
       messages: [
         { role: "system", content: system },
-        { role: "user", content: user },
+        // An image (data URL) goes after the text, so the text before it stays in the prompt cache.
+        { role: "user", content: opts.image ? [{ type: "text", text: user }, { type: "image_url", image_url: { url: opts.image } }] : user },
         // Thinking: the reply is pre-filled with the start of it, and the grammar allows free text up to "</think>", then the JSON.
         ...(opts.think ? [{ role: "assistant", content: THINK_PREFILL }] : []),
       ],
@@ -134,18 +139,27 @@ export class LlamaBrain implements Brain {
   readonly lastExchange = new Map<string, { prompt: string; reply: string }>();
   /** The last reflection prompt and reply per villager. */
   readonly lastReflection = new Map<string, { prompt: string; reply: string }>();
+  /**
+   * What a villager can see, as an image (a PNG data URL), when the game can draw it.
+   * Only used if the model takes images; otherwise decisions are text only.
+   */
+  view?: (name: string) => string | undefined;
+  /** The model can take images. */
+  readonly vision: boolean;
   private url: string;
 
   constructor(url: string, info: ServerInfo) {
     this.url = url;
-    this.name = `${info.model} (${info.slots} slots)`;
+    this.name = `${info.model} (${info.slots} slots${info.vision ? ", sees" : ""})`;
     this.concurrency = info.slots;
+    this.vision = info.vision;
   }
 
   async decide(obs: Observation, v: { name: string }): Promise<BrainResult> {
     const t0 = performance.now();
-    const user = userMessage(obs);
-    const r = await chatJson(this.url, SYSTEM_PROMPT, user, DECISION_SCHEMA, { maxTokens: 600, who: v.name, kind: "decision", think: true });
+    const image = this.vision ? this.view?.(v.name) : undefined;
+    const user = userMessage(obs) + (image ? `\n\n${PICTURE_NOTE}` : "");
+    const r = await chatJson(this.url, SYSTEM_PROMPT, user, DECISION_SCHEMA, { maxTokens: 600, who: v.name, kind: "decision", think: true, ...(image ? { image } : {}) });
     this.lastExchange.set(v.name, { prompt: user, reply: r.content });
     const decision = parseDecision(r.value);
     const stats = statsOf(r.timings, t0);

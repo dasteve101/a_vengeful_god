@@ -1,6 +1,6 @@
 import "./style.css";
 import type { Decision } from "@avg/shared";
-import { ScriptedBrain, Scheduler, inventVillagers } from "@avg/brain";
+import { LlamaBrain, ScriptedBrain, Scheduler, VIEW_TILES, inventVillagers } from "@avg/brain";
 import { connect, loadSettings } from "./brainSettings.ts";
 import { SettingsPanel } from "./ui/settings.ts";
 import { RitualModal } from "./ui/ritual.ts";
@@ -155,6 +155,13 @@ document.body.append(
 /** Connect to the brain chosen in settings; returns a status line. */
 async function applyBrain(): Promise<string> {
   const conn = await connect(loadSettings());
+  // A model that takes images also sees the tiles around the villager (used only if it can).
+  if (conn.brain instanceof LlamaBrain && conn.brain.vision) {
+    conn.brain.view = (name) => {
+      const v = app.world.villagers.find((x) => x.alive && x.name === name);
+      return v ? renderer.renderView(v, VIEW_TILES) : undefined;
+    };
+  }
   app.scheduler.brain = conn.brain;
   app.brainStatus = conn.status;
   app.brainOk = conn.ok;

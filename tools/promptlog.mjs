@@ -3,11 +3,12 @@
 // A small proxy: point the game's model URL at it, and it forwards to llama-server,
 // appending each exchange to <dir>/<villager>.log (the game tags each request with who asked).
 // A new village (the request that invents its founders) clears the logs of the previous one.
+// A picture sent with a prompt is saved as <dir>/<villager>.png (the latest one) and noted in the log.
 //
 // Usage: node tools/promptlog.mjs [listenPort=8081] [target=http://127.0.0.1:8080] [dir=prompt-logs]
 // Then in the game's model settings, set the URL to http://127.0.0.1:8081
 import http from "node:http";
-import { appendFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const port = Number(process.argv[2] ?? 8081);
@@ -26,13 +27,28 @@ const cors = {
 
 /** Start afresh: remove every log from the previous village. */
 function clearLogs() {
-  for (const f of readdirSync(dir)) if (f.endsWith(".log")) rmSync(join(dir, f));
+  for (const f of readdirSync(dir)) if (f.endsWith(".log") || f.endsWith(".png")) rmSync(join(dir, f));
   console.log(`${new Date().toISOString()} New village: cleared ${dir}/`);
 }
 
+const safeName = (who) => (who || "_unknown").replace(/[^A-Za-z0-9_-]/g, "_");
+
 function log(who, text) {
-  const safe = (who || "_unknown").replace(/[^A-Za-z0-9_-]/g, "_");
-  appendFileSync(join(dir, `${safe}.log`), text);
+  appendFileSync(join(dir, `${safeName(who)}.log`), text);
+}
+
+/** A message's text; pictures are saved to <who>.png and shown as a note. */
+function messageText(who, content) {
+  if (typeof content === "string") return content;
+  return (content ?? [])
+    .map((p) => {
+      if (p.type === "text") return p.text;
+      const url = p.image_url?.url ?? "";
+      const png = /^data:image\/png;base64,/.test(url);
+      if (png) writeFileSync(join(dir, `${safeName(who)}.png`), Buffer.from(url.split(",")[1], "base64"));
+      return `[picture${png ? `: saved as ${safeName(who)}.png` : ""}]`;
+    })
+    .join("\n");
 }
 
 http
@@ -74,15 +90,21 @@ http
       const msg = data.choices?.[0]?.message;
       reasoning = msg?.reasoning_content ?? "";
       content = msg?.content ?? content;
+      // Thinking pre-filled by the game comes back in the reply, before "</think>".
+      const end = content.lastIndexOf("</think>");
+      if (end >= 0) {
+        reasoning ||= content.slice(0, end).replace(/^\s*<think>\s*/, "").trim();
+        content = content.slice(end + "</think>".length).trim();
+      }
       try {
         content = JSON.stringify(JSON.parse(content), null, 2);
       } catch {}
     } catch {}
+    if (who === "_founders" && lastWho !== "_founders") clearLogs();
     const parts = [`\n===== #${id} ${started.toISOString()} ${kind} (${ms} ms, HTTP ${out.status}) =====\n`];
-    for (const m of messages) parts.push(`--- ${m.role.toUpperCase()} ---\n${m.content}\n`);
+    for (const m of messages) parts.push(`--- ${m.role.toUpperCase()} ---\n${messageText(who, m.content)}\n`);
     if (reasoning) parts.push(`--- REASONING ---\n${reasoning}\n`);
     parts.push(`--- REPLY ---\n${content}\n`);
-    if (who === "_founders" && lastWho !== "_founders") clearLogs();
     lastWho = who;
     log(who, parts.join(""));
   })

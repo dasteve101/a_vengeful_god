@@ -61,6 +61,9 @@ export class Renderer {
 
   private canvas: HTMLCanvasElement;
   private world: World;
+  /** While drawing a villager's view: its size, in place of the on-screen canvas's. */
+  private viewSize?: number;
+  private viewCanvas?: HTMLCanvasElement;
 
   constructor(canvas: HTMLCanvasElement, world: World) {
     this.canvas = canvas;
@@ -106,21 +109,28 @@ export class Renderer {
     }
   }
 
+  private get W() {
+    return this.viewSize ?? this.canvas.clientWidth;
+  }
+  private get H() {
+    return this.viewSize ?? this.canvas.clientHeight;
+  }
+
   screenToWorld(cam: Camera, sx: number, sy: number): Vec {
-    const W = this.canvas.clientWidth, H = this.canvas.clientHeight;
+    const W = this.W, H = this.H;
     return { x: (sx - W / 2) / cam.zoom + cam.x, y: (sy - H / 2) / cam.zoom + cam.y };
   }
 
   worldToScreen(cam: Camera, p: Vec): Vec {
-    const W = this.canvas.clientWidth, H = this.canvas.clientHeight;
+    const W = this.W, H = this.H;
     return { x: (p.x - cam.x) * cam.zoom + W / 2, y: (p.y - cam.y) * cam.zoom + H / 2 };
   }
 
   draw(cam: Camera, now: number, selectedId: number | undefined, hover: Vec | undefined, hoverRadius = 0) {
     const w = this.world;
     const ctx = this.ctx;
-    const dpr = devicePixelRatio || 1;
-    const W = this.canvas.clientWidth, H = this.canvas.clientHeight;
+    const dpr = this.viewSize ? 1 : devicePixelRatio || 1;
+    const W = this.W, H = this.H;
     const k = (cam.zoom / T) * dpr;
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -255,8 +265,31 @@ export class Renderer {
     }
     this.drawScreenEffects(ctx, W, H, now);
     this.drawLabels(ctx, cam, now, selectedId);
-    this.drawBubbles(ctx, cam, now);
+    if (!this.viewSize) this.drawBubbles(ctx, cam, now); // a villager's view has no speech: they get it in words
     this.drawDamage(ctx, cam, now);
+  }
+
+  /**
+   * What a villager sees: the tiles around them, drawn as on screen (with them ringed,
+   * as if selected) but without speech bubbles. A PNG data URL.
+   */
+  renderView(v: Villager, tiles: number, pxPerTile = 16): string {
+    const size = tiles * pxPerTile;
+    const canvas = (this.viewCanvas ??= document.createElement("canvas"));
+    canvas.width = canvas.height = size;
+    const screen = { canvas: this.canvas, ctx: this.ctx };
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d")!;
+    this.viewSize = size;
+    try {
+      // Centre on the middle of their tile, so the view is whole tiles with theirs in the middle.
+      this.draw({ x: Math.floor(v.pos.x) + 0.5, y: Math.floor(v.pos.y) + 0.5, zoom: pxPerTile }, performance.now(), v.id, undefined);
+    } finally {
+      this.canvas = screen.canvas;
+      this.ctx = screen.ctx;
+      this.viewSize = undefined;
+    }
+    return canvas.toDataURL("image/png");
   }
 
   /** Floating numbers over villagers hurt by a smite. */
