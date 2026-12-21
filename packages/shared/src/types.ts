@@ -38,7 +38,6 @@ export const BUILDING_TYPES = [
   "well",
   "palisade",
   "shrine",
-  "temple",
   "witch_hut",
 ] as const;
 export type BuildingType = (typeof BUILDING_TYPES)[number];
@@ -62,7 +61,7 @@ export interface Building {
   /** Villager ids sleeping here (houses). */
   sleepers: number[];
   crop?: CropState;
-  /** Shrines and temples: the day they last held a ritual (one a day each). */
+  /** Shrines: the day they last held a ritual (one a day each). */
   ritualDay?: number;
   /** 0..100; fire damage. At 0 the building is destroyed. */
   hp?: number;

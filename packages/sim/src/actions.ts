@@ -585,7 +585,7 @@ function arrive(w: World, v: Villager, t: Task): Step {
         return { done: `Arrived at the ${nice(b.type)} (unfinished: ${needs}). Standing here does nothing: only build delivers materials and builds it.` };
       }
       // Standing at a shrine does nothing by itself: only attend_ritual asks for a new person.
-      if (b && (b.type === "shrine" || b.type === "temple") && b.complete) {
+      if (b && b.type === "shrine" && b.complete) {
         const waiting = livingVillagers(w).filter((o) => o.task?.action.type === "attend_ritual" && o.task.buildingId === b.id && o.task.arrivedTick !== undefined);
         const how = shrineAvailable(w, b)
           ? `Only attend_ritual asks the Watcher for a new person${waiting.length ? ` (${waiting.map((o) => o.name).join(" and ")} ${waiting.length > 1 ? "are" : "is"} waiting here for the ritual)` : ""}.`

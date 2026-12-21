@@ -167,7 +167,6 @@ const DRAW: Record<BuildingType, (c: Ctx, W: number, H: number, b?: Building) =>
     c.fillStyle = "#6b4a22";
     c.fillRect(W / 2 - 3, H - 7, 6, 4);
   },
-  temple: (c, W, H) => drawTemple(c, W, H, true),
   witch_hut: (c, W, H) => {
     // Dark, mossy thatch with a crooked chimney puffing green smoke.
     roof(c, W, H, "#4a3d5c", "#3b3049");
@@ -266,21 +265,10 @@ function drawShrine(c: Ctx, W: number, H: number, lit: boolean) {
   }
 }
 
-function drawTemple(c: Ctx, W: number, H: number, lit: boolean) {
-  c.fillStyle = lit ? "#cfc6b0" : "#8f8a7e";
-  c.fillRect(1, 1, W - 2, H - 2);
-  c.fillStyle = lit ? "#e8e0c8" : "#a6a093";
-  c.fillRect(5, 5, W - 10, H - 10);
-  c.fillStyle = lit ? "#f5d76e" : "#5a564e";
-  c.beginPath();
-  c.arc(W / 2, H / 2, 5, 0, Math.PI * 2);
-  c.fill();
-}
-
 /** Sprite for a building in its current state. `lit`: a shrine that can hold a ritual today. */
 export function buildingSprite(b: Building, lit = true): HTMLCanvasElement {
-  if ((b.type === "shrine" || b.type === "temple") && !lit) {
-    return cached(`${b.type}:dark`, b.w, b.h, (c, W, H) => (b.type === "shrine" ? drawShrine : drawTemple)(c, W, H, false));
+  if (b.type === "shrine" && !lit) {
+    return cached("shrine:dark", b.w, b.h, (c, W, H) => drawShrine(c, W, H, false));
   }
   if (b.type === "farm") {
     const stage = b.crop?.stage ?? "empty";

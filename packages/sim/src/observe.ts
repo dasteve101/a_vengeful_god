@@ -80,7 +80,7 @@ export interface VillageSummary {
   houses: number;
   /** Completed buildings of each type. */
   built: Partial<Record<BuildingType, number>>;
-  /** Completed shrines and temples. */
+  /** Completed shrines. */
   shrines: number;
   /** Completed witch huts, and how many have nobody being healed in them. */
   witchHuts: number;
@@ -207,7 +207,7 @@ export function villageSummary(w: World): VillageSummary {
       beds += BUILDINGS.house.beds ?? 0;
       freeBedCount += freeBeds(b);
     }
-    if (b.type === "shrine" || b.type === "temple") shrines++;
+    if (b.type === "shrine") shrines++;
     if (b.type === "witch_hut") {
       witchHuts++;
       if (!living.some((o) => o.task?.action.type === "heal" && o.task.buildingId === b.id && o.task.phase === "work")) witchHutsFree++;

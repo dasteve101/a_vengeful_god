@@ -28,7 +28,7 @@ THE VILLAGE
 - Stores anyone can use: log_pile (wood), stone_pile (stone), granary (food). You can eat straight from the granary. Stores fill up, and a full store takes no more; another one can be built where it is needed (a log pile near the forest saves walking).
 - Farms grow grain in about ${CONFIG.work.farmGrowDays} days after planting; then the grain is ready to harvest. Wild berries regrow slowly, so a growing village needs farms.
 - To build: place a blueprint, then use build: you bring what you carry, fetch the rest from the stores yourself, then work on it. Several people building together finish faster. An unfinished building helps nobody.
-  Costs: ${(["house", "farm", "granary", "log_pile", "stone_pile", "shrine", "well", "palisade", "temple", "witch_hut"] as const).map((b) => `${b} ${cost(BUILDINGS[b].cost)}`).join("; ")}.
+  Costs: ${(["house", "farm", "granary", "log_pile", "stone_pile", "shrine", "well", "palisade", "witch_hut"] as const).map((b) => `${b} ${cost(BUILDINGS[b].cost)}`).join("; ")}.
 - A witch_hut heals the hurt quickly (about ${N.witchHealPerHour} health an hour, far faster than a bed) and keeps you warm, but it is no rest: you stay awake and your energy keeps falling. Only one person fits inside at a time.
 - Wild animals: deer and rabbits run from people; hunt them for meat (deer ${CONFIG.animals.meat.deer}, rabbit ${CONFIG.animals.meat.rabbit}). Meat is the best food but rots after ${CONFIG.animals.meatSpoilDays} days unless stored in the granary. Boars charge anyone who comes close and hit hard. Wolves come at night and attack people who are alone outside; they leave you alone in a house bed or among other people. Wolves and boars give up when badly hurt.
 - Fire spreads through trees, bushes, grass and buildings, faster with wind and in drought; rain puts it out. Standing in fire burns you. A building that burns down loses everything stored in it. douse (water from a lake or well) can put it out.
@@ -62,7 +62,7 @@ Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>,
 - plant / harvest: the nearest farm that is ready.
 - place_blueprint {building, target}: mark where a new building goes.
 - build {building}: work on an unfinished building of that type ("any" = the nearest): deliver what you carry, fetch missing materials from the stores, then build it.
-- attend_ritual: go to a shrine for the ritual (any time of day). When two villagers are there, they ask the Watcher for a new person to join the village, and the Watcher decides. Each shrine or temple can hold one ritual a day, so a village with more shrines can welcome more new people each day. Only attend_ritual counts: walking to the shrine (move_to) does not start a ritual.
+- attend_ritual: go to a shrine for the ritual (any time of day). When two villagers are there, they ask the Watcher for a new person to join the village, and the Watcher decides. Each shrine can hold one ritual a day, so a village with more shrines can welcome more new people each day. Only attend_ritual counts: walking to the shrine (move_to) does not start a ritual.
 - give {villager, item, qty}: hand items to someone (walks to them).
 - name_place {name}: name the place where you stand.
 - remember {text}: write a short note to yourself.
@@ -265,7 +265,7 @@ export function villageLines(o: Observation): string[] {
 
 /** What the village has built: counts, and how full the stores are. Facts only, no judgement. */
 export function villageBuildings(v: Observation["village"]): string {
-  const ORDER = ["house", "farm", "granary", "log_pile", "stone_pile", "shrine", "temple", "well", "witch_hut", "palisade"] as const;
+  const ORDER = ["house", "farm", "granary", "log_pile", "stone_pile", "shrine", "well", "witch_hut", "palisade"] as const;
   const parts = ORDER.map((t) => {
     const done = v.built[t] ?? 0;
     const open = v.blueprints.filter((b) => b.type === t).length;

@@ -55,7 +55,7 @@ export interface RitualInfo {
   blocked?: string;
 }
 
-export const isShrine = (b: Building) => (b.type === "shrine" || b.type === "temple") && b.complete;
+export const isShrine = (b: Building) => b.type === "shrine" && b.complete;
 
 /** A shrine that can still hold today's ritual (each holds one a day). */
 export const shrineAvailable = (w: World, b: Building) => isShrine(b) && b.ritualDay !== dayNumber(w) && w.ritual?.shrineId !== b.id;

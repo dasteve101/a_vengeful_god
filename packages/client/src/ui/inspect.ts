@@ -188,7 +188,7 @@ export class InspectPanel {
       out.push(el("h3", { text: "Beds" }));
       out.push(el("div", { text: `${freeBeds(b)} free${names.length ? ` · sleeping: ${names.join(", ")}` : ""}` }));
     }
-    if ((b.type === "shrine" || b.type === "temple") && b.complete) {
+    if (b.type === "shrine" && b.complete) {
       out.push(el("h3", { text: "Ritual" }));
       out.push(
         el("div", {

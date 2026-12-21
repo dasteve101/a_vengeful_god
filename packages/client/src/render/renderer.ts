@@ -135,7 +135,7 @@ export class Renderer {
     for (const b of w.buildings.values()) {
       const x = b.pos.x * T, y = b.pos.y * T;
       if (b.complete) {
-        const holy = b.type === "shrine" || b.type === "temple";
+        const holy = b.type === "shrine";
         const lit = holy && (shrineAvailable(w, b) || w.ritual?.shrineId === b.id);
         if (lit) {
           // An open shrine glows softly; brighter while a ritual is held there.
