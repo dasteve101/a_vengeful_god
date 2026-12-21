@@ -3,6 +3,7 @@ import type { Brain, BrainResult, ForgetResult, ReflectResult, RequestStats } fr
 import { RITUAL_SCHEMA, parseRitualTurn, ritualMessage, type RitualTurnInput, type RitualTurnResult } from "./ritual.ts";
 import { SYSTEM_PROMPT, forgetMessage, reflectionMessage, userMessage } from "./prompt.ts";
 import { DECISION_SCHEMA, FORGET_SCHEMA, REFLECTION_SCHEMA, parseDecision, parseReflection, type JsonSchema } from "./schema.ts";
+import { SchemaConverter } from "./vendor/json-schema-to-grammar.mjs";
 
 export interface ServerInfo {
   model: string;
@@ -34,6 +35,40 @@ export async function probeServer(url: string, timeoutMs = 2000): Promise<Server
   };
 }
 
+/**
+ * How the model's thinking starts. Left to itself, a small model spends its thinking
+ * reciting the state it was just given; starting it off past that gets it to the choice.
+ */
+export const THINK_PREFILL = "<think>\nI already know where I stand. The choice: ";
+/** Most characters of thinking (the grammar caps it, so it works for models without a thinking mode). */
+export const THINK_MAX_CHARS = 500;
+
+const thinkGrammars = new Map<JsonSchema, string>();
+/** A GBNF grammar for: free thinking (no "<", capped), then "</think>", then JSON matching the schema. */
+export function thinkThenJsonGrammar(schema: JsonSchema): string {
+  let g = thinkGrammars.get(schema);
+  if (!g) {
+    const order = Object.fromEntries(Object.keys((schema.properties as object) ?? {}).map((k, i) => [k, i + 1]));
+    const c = new SchemaConverter({ prop_order: order });
+    c.visit(schema, "reply");
+    g = `root ::= [^<]{0,${THINK_MAX_CHARS}} "</think>" [ \\n]{0,3} reply\n${c.formatGrammar()}`;
+    thinkGrammars.set(schema, g);
+  }
+  return g;
+}
+
+/** Split a reply made under thinkThenJsonGrammar into the thinking and the JSON. */
+export function splitThinking(content: string, reasoningContent?: string): { reasoning?: string; json: string } {
+  const end = content.lastIndexOf("</think>");
+  if (end < 0) return { ...(reasoningContent ? { reasoning: reasoningContent } : {}), json: content };
+  let think = content.slice(0, end);
+  // The server may or may not echo the pre-filled start back.
+  const lead = THINK_PREFILL.replace(/^<think>\n/, "");
+  think = think.replace(/^\s*<think>\s*/, "");
+  if (!think.startsWith(lead)) think = lead + think;
+  return { reasoning: think.trim(), json: content.slice(end + "</think>".length).trim() };
+}
+
 /** One chat completion constrained to a JSON schema. */
 export async function chatJson(
   url: string,
@@ -50,12 +85,16 @@ export async function chatJson(
       messages: [
         { role: "system", content: system },
         { role: "user", content: user },
+        // Thinking: the reply is pre-filled with the start of it, and the grammar allows free text up to "</think>", then the JSON.
+        ...(opts.think ? [{ role: "assistant", content: THINK_PREFILL }] : []),
       ],
       temperature: opts.temperature ?? 0.7,
       max_tokens: opts.maxTokens ?? 200,
       cache_prompt: true,
-      response_format: { type: "json_schema", json_schema: { name: "reply", strict: true, schema } },
-      // Thinking (when the server allows it) comes before the JSON; its length is capped by the server's --reasoning-budget.
+      ...(opts.think
+        ? { grammar: thinkThenJsonGrammar(schema) }
+        : { response_format: { type: "json_schema", json_schema: { name: "reply", strict: true, schema } } }),
+      // Models with a thinking mode get it switched on (the server's --reasoning-budget also caps it).
       chat_template_kwargs: { enable_thinking: opts.think ?? false },
       // Who is asking and why: ignored by llama-server, used by tools/promptlog.mjs.
       ...(opts.who ? { user: opts.kind ? `${opts.who}|${opts.kind}` : opts.who } : {}),
@@ -63,8 +102,13 @@ export async function chatJson(
   });
   if (!res.ok) throw new Error(`llama-server ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const data = (await res.json()) as ChatResponse;
-  const content = data.choices[0]?.message.content ?? "";
-  const reasoning = data.choices[0]?.message.reasoning_content || undefined;
+  const msg = data.choices[0]?.message;
+  if (opts.think) {
+    const { reasoning, json } = splitThinking(msg?.content ?? "", msg?.reasoning_content || undefined);
+    return { value: JSON.parse(json), timings: data.timings, ...(reasoning ? { reasoning } : {}), content: json };
+  }
+  const content = msg?.content ?? "";
+  const reasoning = msg?.reasoning_content || undefined;
   return { value: JSON.parse(content), timings: data.timings, ...(reasoning ? { reasoning } : {}), content };
 }
 

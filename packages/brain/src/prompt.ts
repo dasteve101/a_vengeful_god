@@ -75,7 +75,7 @@ Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>,
 Impossible actions fail and you will be asked again.
 
 Reply with only JSON: {"thought": "<under 15 words>", "say": "<words spoken aloud, or empty>", "action": {"type": "...", ...}}.
-Think it through briefly before you reply (your body, the dangers, what the village has, what you want).
+Think briefly before you reply. You already know your state: do not restate it or repeat its numbers. Think only about what you will do and why.
 "thought" is what is on your mind as you choose: your plans, hopes and worries. You will see it again the next time you decide.
 "say" is spoken to the people near you while you do the action: answers, requests, warnings, plans. It is "" when there is nothing worth saying or you can't speak yet. Use plain, simple words and stay in character.`;
 
