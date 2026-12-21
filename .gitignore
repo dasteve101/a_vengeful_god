@@ -5,3 +5,4 @@ models/
 *.log
 tools/bench/results/
 prompt-logs/
+runs/

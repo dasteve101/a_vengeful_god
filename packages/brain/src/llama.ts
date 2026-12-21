@@ -1,5 +1,5 @@
 import type { ForgetInput, Observation, ReflectionInput } from "@avg/sim";
-import type { Brain, BrainResult, ForgetResult, ReflectResult } from "./index.ts";
+import type { Brain, BrainResult, ForgetResult, ReflectResult, RequestStats } from "./index.ts";
 import { RITUAL_SCHEMA, parseRitualTurn, ritualMessage, type RitualTurnInput, type RitualTurnResult } from "./ritual.ts";
 import { SYSTEM_PROMPT, forgetMessage, reflectionMessage, userMessage } from "./prompt.ts";
 import { DECISION_SCHEMA, FORGET_SCHEMA, REFLECTION_SCHEMA, parseDecision, parseReflection, type JsonSchema } from "./schema.ts";
@@ -11,7 +11,7 @@ export interface ServerInfo {
 }
 
 interface ChatResponse {
-  choices: { message: { content: string } }[];
+  choices: { message: { content: string; reasoning_content?: string } }[];
   timings?: { prompt_n?: number; cache_n?: number; predicted_n?: number };
 }
 
@@ -41,7 +41,7 @@ export async function chatJson(
   user: string,
   schema: JsonSchema,
   opts: { maxTokens?: number; temperature?: number; timeoutMs?: number; who?: string; kind?: string; think?: boolean } = {},
-): Promise<{ value: unknown; timings: ChatResponse["timings"] }> {
+): Promise<{ value: unknown; timings: ChatResponse["timings"]; reasoning?: string; content: string }> {
   const res = await fetch(`${trimSlash(url)}/v1/chat/completions`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -64,10 +64,26 @@ export async function chatJson(
   if (!res.ok) throw new Error(`llama-server ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const data = (await res.json()) as ChatResponse;
   const content = data.choices[0]?.message.content ?? "";
-  return { value: JSON.parse(content), timings: data.timings };
+  const reasoning = data.choices[0]?.message.reasoning_content || undefined;
+  return { value: JSON.parse(content), timings: data.timings, ...(reasoning ? { reasoning } : {}), content };
+}
+
+/** One model call, in full: for logging trajectories (tools, training data). */
+export interface Exchange {
+  kind: "decision" | "reflection" | "forget" | "ritual";
+  who: string;
+  system: string;
+  user: string;
+  /** The model's thinking before the reply, when the server returns it. */
+  reasoning?: string;
+  /** The raw JSON reply. */
+  reply: string;
+  stats: RequestStats;
 }
 
 export class LlamaBrain implements Brain {
+  /** Called after every successful model call (prompt, reasoning, reply). */
+  onExchange?: (e: Exchange) => void;
   readonly name: string;
   readonly concurrency: number;
   /** The last prompt and reply per villager, for the inspect panel / debugging. */
@@ -85,43 +101,47 @@ export class LlamaBrain implements Brain {
   async decide(obs: Observation, v: { name: string }): Promise<BrainResult> {
     const t0 = performance.now();
     const user = userMessage(obs);
-    const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, user, DECISION_SCHEMA, { maxTokens: 600, who: v.name, kind: "decision", think: true });
-    this.lastExchange.set(v.name, { prompt: user, reply: JSON.stringify(value) });
-    return {
-      decision: parseDecision(value),
-      stats: {
-        // llama-server's prompt_n excludes tokens reused from the cache (cache_n).
-        promptTokens: (timings?.prompt_n ?? 0) + (timings?.cache_n ?? 0),
-        cachedTokens: timings?.cache_n ?? 0,
-        genTokens: timings?.predicted_n ?? 0,
-        latencyMs: performance.now() - t0,
-      },
-    };
+    const r = await chatJson(this.url, SYSTEM_PROMPT, user, DECISION_SCHEMA, { maxTokens: 600, who: v.name, kind: "decision", think: true });
+    this.lastExchange.set(v.name, { prompt: user, reply: r.content });
+    const decision = parseDecision(r.value);
+    const stats = statsOf(r.timings, t0);
+    this.onExchange?.({ kind: "decision", who: v.name, system: SYSTEM_PROMPT, user, ...(r.reasoning ? { reasoning: r.reasoning } : {}), reply: r.content, stats });
+    return { decision, stats };
   }
 
   async reflect(input: ReflectionInput, v: { name: string }): Promise<ReflectResult> {
     const t0 = performance.now();
     const user = reflectionMessage(input);
-    const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, user, REFLECTION_SCHEMA, { maxTokens: 160, temperature: 0.8, who: v.name, kind: "reflection" });
-    this.lastReflection.set(v.name, { prompt: user, reply: JSON.stringify(value) });
-    return { reflection: parseReflection(value, input.obs.beliefs.length), stats: statsOf(timings, t0) };
+    const r = await chatJson(this.url, SYSTEM_PROMPT, user, REFLECTION_SCHEMA, { maxTokens: 160, temperature: 0.8, who: v.name, kind: "reflection" });
+    this.lastReflection.set(v.name, { prompt: user, reply: r.content });
+    const reflection = parseReflection(r.value, input.obs.beliefs.length);
+    const stats = statsOf(r.timings, t0);
+    this.onExchange?.({ kind: "reflection", who: v.name, system: SYSTEM_PROMPT, user, reply: r.content, stats });
+    return { reflection, stats };
   }
 
   async chooseForget(input: ForgetInput): Promise<ForgetResult> {
     const t0 = performance.now();
-    const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, forgetMessage(input), FORGET_SCHEMA, { maxTokens: 12, temperature: 0.7, who: input.name, kind: `forget ${input.list}` });
-    const n = Number((value as { forget?: unknown }).forget);
-    return { forget: Number.isFinite(n) && n >= 1 && n <= input.items.length ? n : 1, stats: statsOf(timings, t0) };
+    const user = forgetMessage(input);
+    const r = await chatJson(this.url, SYSTEM_PROMPT, user, FORGET_SCHEMA, { maxTokens: 12, temperature: 0.7, who: input.name, kind: `forget ${input.list}` });
+    const n = Number((r.value as { forget?: unknown }).forget);
+    const stats = statsOf(r.timings, t0);
+    this.onExchange?.({ kind: "forget", who: input.name, system: SYSTEM_PROMPT, user, reply: r.content, stats });
+    return { forget: Number.isFinite(n) && n >= 1 && n <= input.items.length ? n : 1, stats };
   }
 
   async ritualTurn(input: RitualTurnInput): Promise<RitualTurnResult> {
     const t0 = performance.now();
-    const { value, timings } = await chatJson(this.url, SYSTEM_PROMPT, ritualMessage(input), RITUAL_SCHEMA, { maxTokens: 800, temperature: 0.9, who: input.obs.name, kind: `ritual with ${input.partner.name}` });
-    return { turn: parseRitualTurn(value), stats: statsOf(timings, t0) };
+    const user = ritualMessage(input);
+    const r = await chatJson(this.url, SYSTEM_PROMPT, user, RITUAL_SCHEMA, { maxTokens: 800, temperature: 0.9, who: input.obs.name, kind: `ritual with ${input.partner.name}` });
+    const turn = parseRitualTurn(r.value);
+    const stats = statsOf(r.timings, t0);
+    this.onExchange?.({ kind: "ritual", who: input.obs.name, system: SYSTEM_PROMPT, user, reply: r.content, stats });
+    return { turn, stats };
   }
 }
 
-export function statsOf(timings: ChatResponse["timings"], t0: number) {
+export function statsOf(timings: ChatResponse["timings"], t0: number): RequestStats {
   return {
     promptTokens: (timings?.prompt_n ?? 0) + (timings?.cache_n ?? 0),
     cachedTokens: timings?.cache_n ?? 0,

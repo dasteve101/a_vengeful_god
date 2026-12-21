@@ -10,7 +10,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "dev": "npm run dev -w @avg/client",
-    "build": "npm run build -w @avg/client"
+    "build": "npm run build -w @avg/client",
+    "episodes": "node packages/brain/src/episode.ts"
   },
   "engines": {
     "node": ">=24"
