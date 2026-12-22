@@ -238,18 +238,19 @@ export class Renderer {
       ctx.fill();
     }
 
-    // How far the selected villager sees, in their colour (not in the picture they are sent).
+    // What the selected villager sees (see observe() in the sim: whatever is within viewRadius of
+    // them), in their colour. Not in the picture they are sent.
     const seer = this.viewSize || selectedId === undefined ? undefined : w.villagers.find((v) => v.id === selectedId && v.alive);
     if (seer) {
-      const r = CONFIG.villager.viewRadius + 0.5;
-      const box = [(seer.pos.x - r) * T, (seer.pos.y - r) * T, 2 * r * T, 2 * r * T] as const;
       const px = T / cam.zoom; // one screen pixel, so the line is as thick at any zoom
+      ctx.beginPath();
+      ctx.arc(seer.pos.x * T, seer.pos.y * T, CONFIG.villager.viewRadius * T, 0, Math.PI * 2);
       ctx.strokeStyle = "rgba(0, 0, 0, 0.45)";
       ctx.lineWidth = 5 * px;
-      ctx.strokeRect(...box);
+      ctx.stroke();
       ctx.strokeStyle = seer.color;
       ctx.lineWidth = 2.5 * px;
-      ctx.strokeRect(...box);
+      ctx.stroke();
     }
 
     if (hover && hoverRadius > 0) {
