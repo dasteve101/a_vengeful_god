@@ -1,5 +1,6 @@
 import { WEATHER_KINDS, type WeatherKind } from "@avg/shared";
 import { CREATIONS, PERSONAL_BLESSINGS, SMITES, CONFIG, MINUTES_PER_TICK, clock, dayNumber, editForecast, villageSummary } from "@avg/sim";
+import { ScriptedBrain } from "@avg/brain";
 import type { App, Tool } from "../app.ts";
 import { el, fmt } from "./dom.ts";
 import { PopulationGraph } from "./popgraph.ts";
@@ -76,15 +77,23 @@ export class StatusBar {
 
 export class MetricsPanel {
   root = el("div", { class: "panel", attrs: { id: "metrics" } });
+  /** Kept between updates: replacing it would restart its flashing. */
+  private brain = el("div");
+  private rows = el("div");
   private app: App;
   constructor(app: App) {
     this.app = app;
+    this.root.append(this.brain, this.rows);
   }
   update() {
     const m = this.app.scheduler.metrics();
     const row = (k: string, v: string) => el("div", { class: "row" }, el("span", { text: k }), el("span", { text: v }));
-    this.root.replaceChildren(
-      el("div", { class: `brain${this.app.brainOk ? "" : " bad"}`, text: `Brain: ${m.brain}`, title: this.app.brainStatus }),
+    // Without a model the villagers aren't thinking for themselves: make that hard to miss.
+    const scripted = this.app.scheduler.brain instanceof ScriptedBrain;
+    this.brain.className = `brain${this.app.brainOk ? "" : " bad"}${scripted ? " scripted" : ""}`;
+    this.brain.textContent = `Brain: ${m.brain}`;
+    this.brain.title = this.app.brainStatus;
+    this.rows.replaceChildren(
       el("div", { class: "row" }, el("span", { text: "tokens/s" }), el("span", { class: "big", text: fmt(m.genTps) })),
       row("prompt tok/s", fmt(m.promptTps)),
       row("decisions/s", fmt(m.decisionsPerSec, 1)),

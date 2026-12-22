@@ -59,18 +59,18 @@ http
     const body = Buffer.concat(chunks);
     const id = ++n;
     const started = new Date();
-    let out;
+    let out, reply;
     try {
       out = await fetch(target + req.url, {
         method: req.method,
         headers: { "Content-Type": req.headers["content-type"] ?? "application/json" },
         body: req.method === "GET" || req.method === "HEAD" ? undefined : body,
       });
+      reply = Buffer.from(await out.arrayBuffer()); // fails too if the server stops part-way through
     } catch (e) {
       log("_errors", `\n===== #${id} ${started.toISOString()} ${req.url} FAILED: ${e.message}\n`);
       return res.writeHead(502, cors).end(String(e.message));
     }
-    const reply = Buffer.from(await out.arrayBuffer());
     res.writeHead(out.status, { ...cors, "Content-Type": out.headers.get("content-type") ?? "application/json" }).end(reply);
 
     if (!req.url.includes("/chat/completions")) return;
