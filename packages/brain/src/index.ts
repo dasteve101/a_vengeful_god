@@ -297,6 +297,7 @@ export class Scheduler {
 export * from "./schema.ts";
 export * from "./prompt.ts";
 export * from "./llama.ts";
+export * from "./stream.ts";
 export * from "./ritual.ts";
 
 /** Observation without consuming the villager's triggers (for previews and debugging). */

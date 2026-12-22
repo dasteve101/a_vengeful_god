@@ -175,12 +175,16 @@ their own work, so two builders finish twice as fast. Blueprints show how many a
 - **Favourite buildings** (builders only): one or two building types they like (house, farm,
   granary, log pile, stone pile, shrine, well, palisade). They build those 1.15× faster, and it is
   in their abilities, so they lean towards them. Shown in the inspector (🔨).
-- **Drive** (optional): what they want for the village. So far one, the **🌱 Expansionist**:
+- **Drive** (optional): what they want for the village. The **🌱 Expansionist**
   wants the village to grow. They think it can afford a new person with just a day's food
   (others want 2), feel an urge every 2 daytime hours to go to the shrine and ask someone to
   come (while a shrine is free and nobody waits), are nudged first, and would rather
   compromise at the ritual than leave with nobody. One of the founders is an expansionist;
-  ritual newcomers are 15% of the time.
+  ritual newcomers are 15% of the time. The **❄️ Blizzard-wary** dreads the next blizzard and
+  wants a place indoors for everyone (a house keeps 4 safe: 2 in beds, 2 sheltering). While there
+  are fewer places than people, every 2 daytime hours they are told how many would be left
+  outside, and that a house is needed; once everyone fits they are at ease. They don't know the
+  forecast. Another of the founders is blizzard-wary; ritual newcomers are 15% of the time.
 
 ### Priorities (stated in every prompt)
 1. **Survive:** eat, sleep, avoid danger.

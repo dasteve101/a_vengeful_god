@@ -85,7 +85,7 @@ export interface Villager {
   drive?: Drive;
   /** Builders: building types they especially like (and build a little faster). */
   favourites?: BuildingType[];
-  /** Last time an expansionist felt the urge to go to the shrine. */
+  /** Last time their drive nudged them (see drive.ts). */
   lastUrgeTick?: number;
   /** Fainted from hunger already (until they eat). */
   fainted?: boolean;

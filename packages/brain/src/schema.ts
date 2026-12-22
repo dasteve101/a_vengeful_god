@@ -1,7 +1,7 @@
 // JSON schema for a villager decision, sent to llama-server (which turns it into a grammar,
 // so the model can only produce valid JSON in this shape). Kept to the subset llama.cpp's
 // json-schema-to-grammar handles well: const, enum, oneOf, maxLength, pattern, integer bounds.
-import { ANIMAL_KINDS, BUILDING_TYPES, FOOD_ITEMS, GATHERABLE, ITEMS, type Action, type Decision, type Reflection } from "@avg/shared";
+import { clip, ANIMAL_KINDS, BUILDING_TYPES, FOOD_ITEMS, GATHERABLE, ITEMS, type Action, type Decision, type Reflection } from "@avg/shared";
 
 export type JsonSchema = Record<string, unknown>;
 
@@ -68,8 +68,8 @@ export function parseDecision(raw: unknown): Decision {
   const known = ACTION_TYPES.includes(a.type);
   if (!known) throw new Error(`unknown action "${a.type}"`);
   return {
-    thought: typeof r.thought === "string" ? r.thought.slice(0, THOUGHT_MAX) : "",
-    say: typeof r.say === "string" ? r.say.slice(0, 140) : "",
+    thought: typeof r.thought === "string" ? clip(r.thought, THOUGHT_MAX) : "",
+    say: typeof r.say === "string" ? clip(r.say, 140) : "",
     action: a as unknown as Action,
   };
 }

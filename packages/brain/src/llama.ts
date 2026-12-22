@@ -106,7 +106,7 @@ export async function chatJson(
   system: string,
   user: string,
   schema: JsonSchema,
-  opts: { maxTokens?: number; temperature?: number; timeoutMs?: number; who?: string; kind?: string; think?: boolean; image?: string } = {},
+  opts: { maxTokens?: number; temperature?: number; timeoutMs?: number; who?: string; kind?: string; think?: boolean; image?: string; slot?: number; sampling?: object } = {},
 ): Promise<{ value: unknown; timings: ChatResponse["timings"]; reasoning?: string; content: string }> {
   const res = await fetch(`${trimSlash(url)}/v1/chat/completions`, {
     method: "POST",
@@ -120,9 +120,10 @@ export async function chatJson(
         // Thinking: the reply is pre-filled with the start of it, and the grammar allows free text up to "</think>", then the JSON.
         ...(opts.think ? [{ role: "assistant", content: THINK_PREFILL }] : []),
       ],
-      temperature: opts.temperature ?? 0.7,
+      ...(opts.sampling ?? { temperature: opts.temperature ?? 0.7 }),
       max_tokens: opts.maxTokens ?? 200,
       cache_prompt: true,
+      ...(opts.slot !== undefined ? { id_slot: opts.slot } : {}),
       ...(opts.think
         ? { grammar: thinkThenJsonGrammar(schema) }
         : { response_format: { type: "json_schema", json_schema: { name: "reply", strict: true, schema } } }),
@@ -175,21 +176,39 @@ export class LlamaBrain implements Brain {
   readonly vision: boolean;
   /** The model has a thinking mode: decisions think before the JSON. Otherwise they reply with JSON straight away. */
   readonly thinking: boolean;
-  private url: string;
+  protected url: string;
+  /** The server slot for everything but decisions, when villagers have slots of their own (StreamBrain). */
+  protected sideSlot?: number;
 
   constructor(url: string, info: ServerInfo) {
-    this.url = url;
+    this.url = trimSlash(url);
     this.name = `${info.model} (${info.slots} slots${info.thinking ? ", thinks" : ""}${info.vision ? ", sees" : ""})`;
     this.concurrency = info.slots;
     this.vision = info.vision;
     this.thinking = info.thinking;
   }
 
+  /** How decisions are sampled. */
+  protected decisionSampling: object = { temperature: 0.7 };
+
+  /**
+   * More (or less) varied decisions. By default llama-server drops unlikely tokens before it
+   * applies the temperature, so a villager who is sure of a choice stays sure at any temperature.
+   * Here the temperature comes first.
+   */
+  setTemperature(temperature: number) {
+    this.decisionSampling = { temperature, samplers: ["temperature", "top_k", "min_p"], top_k: 40, min_p: 0.05 };
+  }
+
+  private side(): { slot?: number } {
+    return this.sideSlot !== undefined ? { slot: this.sideSlot } : {};
+  }
+
   async decide(obs: Observation, v: { name: string }): Promise<BrainResult> {
     const t0 = performance.now();
     const image = this.vision ? this.view?.(v.name) : undefined;
     const user = userMessage(obs) + (image ? `\n\n${PICTURE_NOTE}` : "");
-    const r = await chatJson(this.url, SYSTEM_PROMPT, user, DECISION_SCHEMA, { maxTokens: 600, who: v.name, kind: "decision", think: this.thinking, ...(image ? { image } : {}) });
+    const r = await chatJson(this.url, SYSTEM_PROMPT, user, DECISION_SCHEMA, { maxTokens: 600, who: v.name, kind: "decision", think: this.thinking, sampling: this.decisionSampling, ...(image ? { image } : {}) });
     this.lastExchange.set(v.name, { prompt: user, reply: r.content });
     const decision = parseDecision(r.value);
     const stats = statsOf(r.timings, t0);
@@ -200,7 +219,7 @@ export class LlamaBrain implements Brain {
   async reflect(input: ReflectionInput, v: { name: string }): Promise<ReflectResult> {
     const t0 = performance.now();
     const user = reflectionMessage(input);
-    const r = await chatJson(this.url, SYSTEM_PROMPT, user, REFLECTION_SCHEMA, { maxTokens: 160, temperature: 0.8, who: v.name, kind: "reflection" });
+    const r = await chatJson(this.url, SYSTEM_PROMPT, user, REFLECTION_SCHEMA, { maxTokens: 160, temperature: 0.8, who: v.name, kind: "reflection", ...this.side() });
     this.lastReflection.set(v.name, { prompt: user, reply: r.content });
     const reflection = parseReflection(r.value, input.obs.beliefs.length);
     const stats = statsOf(r.timings, t0);
@@ -211,7 +230,7 @@ export class LlamaBrain implements Brain {
   async chooseForget(input: ForgetInput): Promise<ForgetResult> {
     const t0 = performance.now();
     const user = forgetMessage(input);
-    const r = await chatJson(this.url, SYSTEM_PROMPT, user, FORGET_SCHEMA, { maxTokens: 12, temperature: 0.7, who: input.name, kind: `forget ${input.list}` });
+    const r = await chatJson(this.url, SYSTEM_PROMPT, user, FORGET_SCHEMA, { maxTokens: 12, temperature: 0.7, who: input.name, kind: `forget ${input.list}`, ...this.side() });
     const n = Number((r.value as { forget?: unknown }).forget);
     const stats = statsOf(r.timings, t0);
     this.onExchange?.({ kind: "forget", who: input.name, system: SYSTEM_PROMPT, user, reply: r.content, stats });
@@ -221,7 +240,7 @@ export class LlamaBrain implements Brain {
   async ritualTurn(input: RitualTurnInput): Promise<RitualTurnResult> {
     const t0 = performance.now();
     const user = ritualMessage(input);
-    const r = await chatJson(this.url, SYSTEM_PROMPT, user, RITUAL_SCHEMA, { maxTokens: 800, temperature: 0.9, who: input.obs.name, kind: `ritual with ${input.partner.name}` });
+    const r = await chatJson(this.url, SYSTEM_PROMPT, user, RITUAL_SCHEMA, { maxTokens: 800, temperature: 0.9, who: input.obs.name, kind: `ritual with ${input.partner.name}`, ...this.side() });
     const turn = parseRitualTurn(r.value);
     const stats = statsOf(r.timings, t0);
     this.onExchange?.({ kind: "ritual", who: input.obs.name, system: SYSTEM_PROMPT, user, reply: r.content, stats });

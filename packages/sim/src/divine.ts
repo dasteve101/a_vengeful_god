@@ -1,5 +1,5 @@
 // The Watcher's punishments, and how villagers come to think about divine acts.
-import { FOOD_ITEMS as FOOD, type Animal, type Building, type DivineKind, type Reflection, type Vec } from "@avg/shared";
+import { clip, FOOD_ITEMS as FOOD, type Animal, type Building, type DivineKind, type Reflection, type Vec } from "@avg/shared";
 import { CONFIG, MINUTES_PER_DAY } from "./config.ts";
 import { hurtAnimal, isPredator } from "./animals.ts";
 import { destroyBuilding, ignite } from "./fire.ts";
@@ -364,7 +364,7 @@ export function takeReflection(w: World, v: Villager): ReflectionInput | undefin
 /** Store what a villager concluded: a new or revised belief about the Watcher. */
 export function applyReflection(w: World, v: Villager, r: Reflection) {
   if (!v.alive) return;
-  const text = r.belief.text.replace(/\s+/g, " ").trim().slice(0, 120);
+  const text = clip(r.belief.text.replace(/\s+/g, " ").trim(), 120);
   if (!text) return;
   const place = r.belief.place?.trim() || undefined;
   const confidence = Math.max(0, Math.min(100, Math.round(r.belief.confidence)));
@@ -382,7 +382,7 @@ export function applyReflection(w: World, v: Villager, r: Reflection) {
       v.beliefs.splice(weakest, 1);
     }
   }
-  const interp = r.interpretation.replace(/\s+/g, " ").trim().slice(0, 160);
+  const interp = clip(r.interpretation.replace(/\s+/g, " ").trim(), 160);
   if (interp) remember(w, v, `You thought about it: ${interp}`);
   logEvent(w, "belief", `${v.name} ${old ? "now believes" : "came to believe"}: "${text}"`, { villagerId: v.id, pos: { ...v.pos } });
 }

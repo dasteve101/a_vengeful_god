@@ -2,7 +2,7 @@
  * The founders' conversation at the shrine ritual (DESIGN.md section 8): two villagers take turns
  * until both agree to the same proposal, or they run out of messages or time.
  */
-import { SKILLS, WORKS, type Proposal, type Skill, type Work } from "@avg/shared";
+import { clip, SKILLS, WORKS, type Proposal, type Skill, type Work } from "@avg/shared";
 import { CONFIG, RITUAL_STRENGTH, RITUAL_WEAKNESS, SKILL_WORDS, WORK_SKILL, WORK_SPEC, checkProposal, describeSkills, livingVillagers, observe, workOf, type Observation, type Villager, type World } from "@avg/sim";
 import { villageLines } from "./prompt.ts";
 import type { JsonSchema } from "./schema.ts";
@@ -155,7 +155,7 @@ export function parseRitualTurn(raw: unknown): RitualTurn {
     throw new Error("bad ritual turn");
   }
   return {
-    message: r.message.slice(0, CONFIG.ritual.maxMessageChars),
+    message: clip(r.message, CONFIG.ritual.maxMessageChars),
     action: r.action as RitualAction,
     proposal: {
       name: String(r.proposal.name),
@@ -266,10 +266,13 @@ export async function runRitual(w: World, turn: TurnFn, cb: RitualCallbacks = {}
     cb.onThinking?.(v.name);
     const t0 = performance.now();
     let t: RitualTurn;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const r = await Promise.race([
         turn(input, v),
-        new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), left)),
+        new Promise<never>((_, rej) => {
+          timer = setTimeout(() => rej(new Error("timeout")), left);
+        }),
       ]);
       t = r.turn;
       if (r.stats) cb.onStats?.(r.stats);
@@ -278,6 +281,8 @@ export async function runRitual(w: World, turn: TurnFn, cb: RitualCallbacks = {}
       // No stand-in answer: if a founder's reply fails, they could not agree.
       console.warn(`ritual turn failed for ${v.name}:`, e);
       return { agreed: false, transcript, reason: "they could not agree" };
+    } finally {
+      clearTimeout(timer);
     }
     const wait = (opts.minTurnMs ?? 0) - (performance.now() - t0);
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));

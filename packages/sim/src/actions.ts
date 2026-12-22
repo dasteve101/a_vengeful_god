@@ -1,4 +1,4 @@
-import { FOOD_ITEMS, type Action, type Building, type Decision, type Item, type Vec } from "@avg/shared";
+import { clip, FOOD_ITEMS, type Action, type Building, type Decision, type Item, type Vec } from "@avg/shared";
 import { BUILDINGS, CONFIG, MINUTES_PER_DAY, realSecondsToTicks } from "./config.ts";
 import {
   resolvePoint,
@@ -180,9 +180,9 @@ function giveBed(w: World, v: Villager, req: { fromId: number }): string | null 
 }
 
 function applyDecisionInner(w: World, v: Villager, d: Decision): string | null {
-  v.thought = (d.thought ?? "").slice(0, 120);
+  v.thought = clip(d.thought ?? "", 120);
   // The thought is carried into their next prompt.
-  if (d.thought?.trim()) v.thinking = { text: d.thought.trim().slice(0, 120), tick: w.tick };
+  if (d.thought?.trim()) v.thinking = { text: clip(d.thought.trim(), 120), tick: w.tick };
   v.lastDecisionTick = w.tick;
   const a = d.action;
   // Speech that comes with the decision. Too soon after the last time: it stays unsaid.
@@ -439,7 +439,7 @@ function doInstant(w: World, v: Villager, a: Action): string | null {
     case "say": {
       const cd = realSecondsToTicks(CONFIG.villager.sayCooldownSeconds) - (w.tick - v.lastSayTick);
       if (cd > 0) return `You can speak again in ${Math.ceil(cd / 10)}s.`;
-      const text = a.text.replace(/\s+/g, " ").trim().slice(0, CONFIG.villager.sayMaxChars);
+      const text = clip(a.text.replace(/\s+/g, " ").trim(), CONFIG.villager.sayMaxChars);
       if (!text) return "You said nothing.";
       v.lastSayTick = w.tick;
       remember(w, v, `You said: "${text}"`);
@@ -479,7 +479,7 @@ function doInstant(w: World, v: Villager, a: Action): string | null {
       return null;
     }
     case "remember": {
-      const text = a.text.trim().slice(0, CONFIG.villager.rememberMaxChars);
+      const text = clip(a.text.trim(), CONFIG.villager.rememberMaxChars);
       if (!text) return "Nothing to remember.";
       v.notes.push(text);
       // Over the limit they are asked to choose one to forget; only if they don't does the oldest go.
@@ -487,7 +487,7 @@ function doInstant(w: World, v: Villager, a: Action): string | null {
       return null;
     }
     case "name_place": {
-      const name = a.name.replace(/[^\p{L}\p{N}' -]/gu, "").trim().slice(0, 30);
+      const name = clip(a.name.replace(/[^\p{L}\p{N}' -]/gu, "").trim(), 30);
       if (name.length < 2) return "That name is too short.";
       if (w.places.some((p) => p.name.toLowerCase() === name.toLowerCase())) return `"${name}" already names a place.`;
       const pos = tileOf(v.pos);

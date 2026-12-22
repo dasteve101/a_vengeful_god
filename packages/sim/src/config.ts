@@ -72,7 +72,7 @@ export const CONFIG = {
     faintHunger: 90,
     energyAlerts: [25, 10],
     /** Warmth lost per game minute outside at night, by weather. */
-    coldPerMinute: { clear: 100 / (14 * 60), drought: 100 / (16 * 60), rain: 100 / (11 * 60), storm: 100 / (9 * 60), blizzard: 100 / (3 * 60) } as Record<string, number>,
+    coldPerMinute: { clear: 100 / (21 * 60), drought: 100 / (24 * 60), rain: 100 / (16.5 * 60), storm: 100 / (13.5 * 60), blizzard: 100 / (4.5 * 60) } as Record<string, number>,
     /** In a blizzard, daytime is only a little kinder than night (and it can kill by day). */
     blizzardDayFactor: 0.6,
     /** Extra cold multiplier at full wind. */

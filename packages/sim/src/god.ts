@@ -1,3 +1,4 @@
+import { clip } from "@avg/shared";
 import { experience } from "./divine.ts";
 import { CONFIG, gameMinutesToTicks, MINUTES_PER_DAY } from "./config.ts";
 import { buildingAtTile, featureAt, inBounds, setFeature, terrainAt } from "./world.ts";
@@ -56,7 +57,7 @@ export const GOD_MESSAGE_MAX_CHARS = 200;
  * new decision, and the villager may choose to `continue`.
  */
 export function godSpeak(w: World, v: Villager, text: string): boolean {
-  const t = text.replace(/\s+/g, " ").trim().slice(0, GOD_MESSAGE_MAX_CHARS);
+  const t = clip(text.replace(/\s+/g, " ").trim(), GOD_MESSAGE_MAX_CHARS);
   if (!v.alive || !t) return false;
   v.divineWords.push({ tick: w.tick, text: t });
   // Over the limit they are asked to choose one to forget; only if they don't does the oldest go.

@@ -177,6 +177,43 @@ describe("expansionist", () => {
   });
 });
 
+describe("blizzard-wary", () => {
+  const isWorried = (v: Villager) => v.triggers.some((t) => /worry about a blizzard/.test(t));
+  const morning = (w: World) => {
+    w.tick = 100; // 08:00
+    w.weather.current = "clear";
+    for (const v of w.villagers) (v.triggers = []), (v.hunger = 0), (v.energy = 90), (v.lastUrgeTick = undefined);
+  };
+
+  it("one founder, never the expansionist, worries while some would be left outside, and is at ease once all fit", () => {
+    const w = calm(61);
+    const wary = w.villagers.filter((v) => v.drive === "blizzard_wary");
+    expect(wary.length).toBe(1);
+    expect(w.villagers.filter((v) => v.drive === "expansionist").length).toBe(1);
+    expect(observe(w, wary[0]!).drive).toMatch(/keeps 4 people safe/);
+    // One house for five people: one is left out.
+    morning(w);
+    run(w, 20);
+    expect(wary[0]!.triggers.find((t) => /worry/.test(t))).toMatch(/room for only 4 of the 5 people, so 1 would be left outside.*place_blueprint house/);
+    expect(w.villagers.filter(isWorried)).toEqual(wary);
+    // Not again until 2 hours (100 ticks) later.
+    wary[0]!.triggers = [];
+    run(w, 60);
+    expect(isWorried(wary[0]!)).toBe(false);
+    // A house under way: they are pointed at it.
+    const spot = findSpot(w, "house", w.center, 20)!;
+    const house = addBuilding(w, "house", spot.x, spot.y, false);
+    morning(w);
+    run(w, 20);
+    expect(wary[0]!.triggers.find((t) => /worry/.test(t))).toMatch(/unfinished house/);
+    // Finished: room for eight.
+    house.complete = true;
+    morning(w);
+    run(w, 20);
+    expect(w.villagers.some(isWorried)).toBe(false);
+  });
+});
+
 describe("two shrines", () => {
   it("a villager goes to the shrine where someone is already waiting, and leaves a used one", () => {
     const w = calm(62);

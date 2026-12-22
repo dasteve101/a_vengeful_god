@@ -1,4 +1,5 @@
 import { CONFIG, MINUTES_PER_DAY, MINUTES_PER_TICK, TICKS_PER_DAY, realSecondsToTicks } from "./config.ts";
+import { shelterUrge } from "./drive.ts";
 import { updateRitual } from "./ritual.ts";
 import { experience } from "./divine.ts";
 import { updateAnimals } from "./animals.ts";
@@ -85,6 +86,7 @@ export function stepWorld(w: World) {
     checkDecisionGap(w, v);
   }
   updateRitual(w);
+  if (w.tick % 10 === 0) shelterUrge(w);
   updateAnimals(w, m, (v, amount, cause) => damage(w, v, amount, cause));
   fireEffects(w, (v, amount) => damage(w, v, amount, "fire"));
   if (w.tick % NODE_UPDATE_EVERY === 0) {

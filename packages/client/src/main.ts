@@ -426,8 +426,10 @@ function collectSpeech() {
 
 /** Debug: ?speed=N runs the world N times faster. */
 const speed = Math.max(0.1, Math.min(50, Number(params.get("speed")) || 1));
-let acc = 0, last = performance.now(), uiAcc = 0, saveAcc = 0;
-function frame(now: number) {
+let acc = 0, last = performance.now(), saveAcc = 0;
+/** Bring the village up to the present. Called for every frame drawn, and by a worker's clock when no frames are (window hidden or covered). */
+function advance() {
+  const now = performance.now();
   const dt = Math.min(1000, now - last);
   last = now;
   const w = app.world;
@@ -450,6 +452,17 @@ function frame(now: number) {
   }
   // A ritual has begun (or was under way when the game was saved): the Watcher must hear it.
   if (w.ritual && ritual && !ritual.active && w.named !== false && !naming.classList.contains("open")) ritual.start(w);
+  saveAcc += dt;
+  if (saveAcc >= 10000) {
+    saveAcc = 0;
+    void storeWorld(w);
+  }
+}
+
+let lastUi = 0;
+function frame(now: number) {
+  advance();
+  const w = app.world;
   if (app.follow && app.selection?.kind === "villager") {
     const id = app.selection.id;
     const v = w.villagers.find((x) => x.id === id);
@@ -458,9 +471,8 @@ function frame(now: number) {
       cam.y += (v.pos.y - cam.y) * 0.15;
     }
   }
-  uiAcc += dt;
-  if (uiAcc >= 250) {
-    uiAcc = 0;
+  if (now - lastUi >= 250) {
+    lastUi = now;
     renderer.updateTerrain();
     status.update();
     metrics.update();
@@ -468,11 +480,6 @@ function frame(now: number) {
     roster.update();
     inspect.update();
     log.update();
-  }
-  saveAcc += dt;
-  if (saveAcc >= 10000) {
-    saveAcc = 0;
-    void storeWorld(w);
   }
   renderer.draw(cam, now, app.selection?.kind === "villager" ? app.selection.id : undefined, hover, isSmite(app.tool) ? SMITE_RADIUS[app.tool] : 0);
   requestAnimationFrame(frame);
@@ -491,6 +498,7 @@ roster.update();
 log.update();
 renderer.draw(cam, performance.now(), undefined, undefined);
 requestAnimationFrame(frame);
+new Worker(new URL("./ticker.ts", import.meta.url), { type: "module" }).onmessage = advance;
 
 // Exposed for debugging and automated browser tests.
 (globalThis as unknown as { avg: App }).avg = app;

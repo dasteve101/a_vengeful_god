@@ -3,12 +3,17 @@
 // reward that followed).
 //
 // Usage: node packages/brain/src/episode.ts [--episodes 2] [--parallel 2] [--days 10] [--seed 1000]
-//          [--delay 40] [--url http://127.0.0.1:8080] [--out runs/<time>]
+//          [--delay 40] [--url http://127.0.0.1:8080] [--out runs/<time>] [--keep 0] [--realtime 0] [--temperature 0]
 //
 // - The Watcher is absent: no smites, blessings or words; a ritual the founders agree on is granted.
 // - Time stops for nobody, as in the game: a villager's decision takes --delay ticks of game time
 //   (40 = 48 game minutes, about what the model takes in play). If the model is slower than that,
 //   the world waits for it, so results don't depend on how fast the GPU is.
+// - --keep N: villagers are never re-prompted; each attends to their last N turns (see stream.ts).
+//   One village at a time, as each villager keeps a server slot.
+// - --realtime 1: the village runs at the game's own speed, one at a time, and a decision takes as
+//   long as the model really takes (--delay is ignored). Slower answers cost game time, as in play.
+// - --temperature T: decisions are sampled at T, applied before unlikely tokens are dropped (0: the game's own setting).
 // - Writes <out>/summary.json (every episode's reward) and <out>/ep<N>.jsonl (one line per model call).
 import { mkdirSync, writeFileSync, appendFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,6 +22,7 @@ import {
   DRIVE,
   RewardTracker,
   TICKS_PER_DAY,
+  TICK_HZ,
   clock,
   dayNumber,
   describeFavourites,
@@ -26,7 +32,7 @@ import {
   stepWorld,
   type World,
 } from "@avg/sim";
-import { LlamaBrain, Scheduler, inventVillagers, probeServer, runRitual, type Brain, type Exchange } from "./index.ts";
+import { LlamaBrain, Scheduler, StreamBrain, inventVillagers, probeServer, runRitual, type Brain, type Exchange } from "./index.ts";
 
 // ---------- Arguments ----------
 
@@ -34,7 +40,10 @@ const args = new Map<string, string>();
 for (let i = 2; i < process.argv.length; i += 2) args.set(process.argv[i]!.replace(/^--/, ""), process.argv[i + 1] ?? "");
 const num = (k: string, d: number) => (args.has(k) ? Number(args.get(k)) : d);
 const episodes = num("episodes", 2);
-const parallel = Math.max(1, num("parallel", 2));
+const keep = num("keep", 0);
+const realtime = num("realtime", 0) === 1;
+const temperature = num("temperature", 0);
+const parallel = keep || realtime ? 1 : Math.max(1, num("parallel", 2));
 const days = num("days", 10);
 const seed0 = num("seed", 1000);
 const delay = num("delay", 40);
@@ -43,7 +52,7 @@ const out = args.get("out") ?? join("runs", new Date().toISOString().replace(/[:
 mkdirSync(out, { recursive: true });
 
 const info = await probeServer(url);
-console.log(`server: ${info.model}, ${info.slots} slots | ${episodes} episodes of up to ${days} days, ${parallel} at a time, decision delay ${delay} ticks -> ${out}`);
+console.log(`server: ${info.model}, ${info.slots} slots | ${episodes} episodes of up to ${days} days, ${parallel} at a time, ${realtime ? "real time" : `decision delay ${delay} ticks`} -> ${out}`);
 
 // ---------- One request in flight ----------
 
@@ -78,6 +87,11 @@ class TimedBrain implements Brain {
 
 const settle = () => new Promise((r) => setImmediate(r));
 
+const perDecision = (calls: Exchange[]) => {
+  const avg = (f: (e: Exchange) => number) => Math.round(calls.reduce((s, c) => s + f(c), 0) / Math.max(1, calls.length));
+  return { promptTokens: avg((c) => c.stats.promptTokens), processed: avg((c) => c.stats.promptTokens - c.stats.cachedTokens), genTokens: avg((c) => c.stats.genTokens), latencyMs: avg((c) => c.stats.latencyMs) };
+};
+
 // ---------- One village ----------
 
 async function episode(n: number) {
@@ -100,8 +114,9 @@ async function episode(n: number) {
   }
   w.named = true;
 
-  const llama = new LlamaBrain(url, info);
-  const brain = new TimedBrain(llama, w, Math.max(1, Math.floor(info.slots / parallel)));
+  const llama = keep ? new StreamBrain(url, info, { keep }) : new LlamaBrain(url, info);
+  if (temperature) llama.setTemperature(temperature);
+  const brain = new TimedBrain(llama, w, Math.max(1, Math.floor(info.slots / parallel) - (keep ? 1 : 0)));
   const sched = new Scheduler(brain);
   const reward = new RewardTracker(w);
   const calls: (Exchange & { tick: number; day: number; clock: string; villagerId?: number })[] = [];
@@ -110,19 +125,38 @@ async function episode(n: number) {
   const t0 = performance.now();
   const end = days * TICKS_PER_DAY;
   let rituals = 0;
+  if (realtime) {
+    // As in the game, a new village waits at dawn until everyone has made their first decision.
+    const deadline = performance.now() + 120_000;
+    while (performance.now() < deadline) {
+      const living = livingVillagers(w);
+      if (sched.metrics().inFlight === 0 && living.every((v) => v.task || !v.wantsDecision)) break;
+      for (const v of living) if (!v.task && v.wantsDecision) v.decisionNotBefore = Math.min(v.decisionNotBefore, w.tick);
+      sched.pump(w);
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  }
+  // Real time: when the clock would have started for the current tick to be due now.
+  let started = performance.now() - (w.tick / TICK_HZ) * 1000;
   while (livingVillagers(w).length > 0 && w.tick < end) {
     if (w.ritual) {
       // The Watcher is absent: whatever the founders agree on is granted.
+      const paused = performance.now(); // the game stops for a ritual
       const res = await runRitual(w, (i) => brain.ritualTurn(i, { name: "", role: "" }), {}, { maxMs: 600_000 });
       resolveRitual(w, res.agreed ? "approved" : "failed", res.proposal);
       rituals++;
+      started += performance.now() - paused;
       continue;
     }
     sched.pump(w);
     // Anyone who has thought for long enough holds up time until their answer arrives.
-    for (let late = brain.overdue(); late.length; late = brain.overdue()) {
+    for (let late = realtime ? [] : brain.overdue(); late.length; late = brain.overdue()) {
       await Promise.race(late).catch(() => undefined);
       await settle();
+    }
+    if (realtime) {
+      const wait = started + ((w.tick + 1) / TICK_HZ) * 1000 - performance.now();
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     }
     stepWorld(w);
     reward.update(w);
@@ -145,6 +179,8 @@ async function episode(n: number) {
     survivors: livingVillagers(w).length,
     rituals,
     calls: calls.length,
+    // Mean per decision: tokens in the prompt, how many had to be processed, and how long it took.
+    perDecision: perDecision(calls.filter((c) => c.kind === "decision")),
     minutes: Math.round((performance.now() - t0) / 600) / 100,
     deathCauses: w.villagers.filter((v) => !v.alive).map((v) => `${v.name}: ${v.causeOfDeath ?? "?"} (day ${Math.floor((v.diedTick ?? 0) / TICKS_PER_DAY) + 1})`),
     ...reward.summary(),
@@ -166,7 +202,7 @@ results.sort((a, b) => a.episode - b.episode);
 const mean = (f: (r: (typeof results)[number]) => number) => Math.round((results.reduce((s, r) => s + f(r), 0) / results.length) * 100) / 100;
 const summary = {
   model: info.model,
-  settings: { episodes, days, seed: seed0, delay, parallel },
+  settings: { episodes, days, seed: seed0, delay, parallel, keep, realtime, temperature },
   mean: { total: mean((r) => r.total), personDays: mean((r) => r.personDays), deaths: mean((r) => r.deaths), births: mean((r) => r.births), daysSurvived: mean((r) => r.days) },
   episodes: results,
 };

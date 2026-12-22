@@ -308,5 +308,5 @@ export const FAITHS = ["devout", "faithful", "practical", "doubting"] as const;
 export type Faith = (typeof FAITHS)[number];
 
 /** What a villager wants for the village (optional). */
-export const DRIVES = ["expansionist"] as const;
+export const DRIVES = ["expansionist", "blizzard_wary"] as const;
 export type Drive = (typeof DRIVES)[number];

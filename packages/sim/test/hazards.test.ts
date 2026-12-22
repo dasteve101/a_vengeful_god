@@ -164,6 +164,7 @@ describe("animals", () => {
     v.warmUntilTick = 1e9;
     runWith(w, Math.round(TICKS_PER_DAY * 2.1), [], () => {
       v.hunger = 0; // keep them alive (and not eating the meat: they only wait)
+      w.animals = []; // no wolves in the night
       return invCount(v.inventory, "meat") === 0;
     });
     expect(v.alive).toBe(true);
@@ -235,7 +236,7 @@ describe("blizzard", () => {
     act(w, inside, { type: "sleep" });
     // 4 daytime hours: a storm couldn't take warmth below 65 by day; a blizzard keeps going.
     runWith(w, (4 * 60) / 1.2, [inside]);
-    expect(out.warmth).toBeLessThan(30);
+    expect(out.warmth).toBeLessThan(50);
     expect(inside.warmth).toBeGreaterThan(90);
   });
 });
