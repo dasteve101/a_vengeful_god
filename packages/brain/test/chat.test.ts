@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { generateWorld, loadWorld, observe, remember, saveWorld, type Villager, type World } from "@avg/sim";
-import { CHAT_SYSTEM_PROMPT, COMPACT_MESSAGE, ChatBrain, mergeMemory, nextTurn, newMind } from "../src/index.ts";
+import { addBuilding, dayNumber, findSpot, generateWorld, loadWorld, observe, remember, saveWorld, type Villager, type World } from "@avg/sim";
+import { CHAT_SYSTEM_PROMPT, COMPACT_MESSAGE, ChatBrain, mergeMemory, nextTurn, newMind, stateBlock } from "../src/index.ts";
 
 const info = { model: "test", slots: 3, ctxPerSlot: 8000, vision: false, thinking: false };
 type Sent = { messages: { role: string; content: string }[]; id_slot: number };
@@ -19,6 +19,22 @@ function server(opts: { used: () => number; action?: () => object; fail?: () => 
   return sent;
 }
 afterEach(() => vi.unstubAllGlobals());
+
+describe("shrines", () => {
+  it("villagers are told how many are free, how many are used, and which", () => {
+    const [w, v] = village();
+    expect(stateBlock(observe(w, v))).toMatch(/RITUAL: the shrine can still hold a ritual today/);
+    const first = [...w.buildings.values()].find((b) => b.type === "shrine")!;
+    const spot = findSpot(w, "shrine", w.center, 8)!;
+    addBuilding(w, "shrine", spot.x, spot.y, true);
+    expect(stateBlock(observe(w, v))).toMatch(/RITUAL: 2 of 2 shrines can still hold a ritual today \(/);
+    first.ritualDay = dayNumber(w);
+    const text = stateBlock(observe(w, v));
+    expect(text).toMatch(/RITUAL: 1 of 2 shrines can still hold a ritual today; 1 has been used/);
+    expect(text).toMatch(/shrine \d+ \w+ \[ritual used today\]/);
+    expect(text).toMatch(/shrine \d+ \w+ \[ritual still free today\]/);
+  });
+});
 
 const village = (): [World, Villager] => {
   const w = generateWorld(61);
@@ -98,6 +114,17 @@ describe("a villager's chat", () => {
     await brain.decide(observe(w, v), v);
     expect(sent.at(-1)!.messages.length).toBe(4);
     expect(sent.at(-1)!.messages.at(-1)!.content).toMatch(/A wolf bit you\./);
+  });
+
+  it("a model that takes images gets a picture with the newest message only, explained at the start", async () => {
+    const sent = server({ used: () => 100 });
+    const [w, v] = village();
+    const brain = new ChatBrain("http://x", { ...info, vision: true });
+    brain.view = () => "data:image/png;base64,AAAA";
+    for (let i = 0; i < 3; i++) await brain.decide(observe(w, v), v);
+    const last = sent.at(-1)!.messages;
+    expect(last[0]!.content).toMatch(/THE PICTURE: what you can see, 10 tiles in every direction/);
+    expect(last.map((m) => typeof m.content !== "string")).toEqual([false, false, false, false, false, true]);
   });
 
   it("is saved with the village", async () => {

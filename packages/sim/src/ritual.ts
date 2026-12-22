@@ -47,8 +47,9 @@ const R = () => CONFIG.ritual;
 export interface RitualInfo {
   /** Every shrine has held its ritual today (whatever the outcome). */
   held: boolean;
-  /** Shrines that can still hold one today. */
+  /** Shrines that can still hold one today, of how many. */
   shrinesFree: number;
+  shrines: number;
   /** Names waiting at a shrine for it. */
   waiting: string[];
   /** Why the village can't hold one at all (no shrine, too many people), if so. */
@@ -61,15 +62,17 @@ export const isShrine = (b: Building) => b.type === "shrine" && b.complete;
 export const shrineAvailable = (w: World, b: Building) => isShrine(b) && b.ritualDay !== dayNumber(w) && w.ritual?.shrineId !== b.id;
 
 export function ritualInfo(w: World): RitualInfo {
-  const blocked = ![...w.buildings.values()].some(isShrine)
+  const shrines = [...w.buildings.values()].filter(isShrine);
+  const blocked = !shrines.length
     ? "There is no shrine."
     : livingVillagers(w).length >= R().maxPopulation
       ? "The village is as large as it can be."
       : undefined;
-  const free = [...w.buildings.values()].filter((b) => shrineAvailable(w, b)).length;
+  const free = shrines.filter((b) => shrineAvailable(w, b)).length;
   return {
     held: free === 0,
     shrinesFree: free,
+    shrines: shrines.length,
     waiting: attendees(w).map((v) => v.name),
     blocked,
   };

@@ -11,7 +11,7 @@
 import type { Memory, Mind, Observation } from "@avg/sim";
 import type { BrainResult, Thinker } from "./index.ts";
 import { LlamaBrain, chatJson, statsOf, type ChatMessage, type ServerInfo } from "./llama.ts";
-import { CHAT_SYSTEM_PROMPT, stateBlock } from "./prompt.ts";
+import { CHAT_SYSTEM_PROMPT, PICTURE_NOTE, stateBlock } from "./prompt.ts";
 import { CHAT_DECISION_SCHEMA, parseDecision, type JsonSchema } from "./schema.ts";
 import { changingIdentity, fixedIdentity, newsOf } from "./stream.ts";
 
@@ -181,7 +181,9 @@ export class ChatBrain extends LlamaBrain {
   }
 
   private start(o: Observation): string {
-    return `${CHAT_SYSTEM_PROMPT}\n\n${fixedIdentity(o)}`;
+    // Only the newest message has a picture: older ones aren't kept.
+    const picture = this.vision && this.view ? `\n\nA picture comes with the newest message. ${PICTURE_NOTE}` : "";
+    return `${CHAT_SYSTEM_PROMPT}${picture}\n\n${fixedIdentity(o)}`;
   }
 
   private size(m: Mind, start: string): number {

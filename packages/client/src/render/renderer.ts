@@ -286,7 +286,7 @@ export class Renderer {
 
   /**
    * What a villager sees: the tiles around them, drawn as on screen (with them ringed,
-   * as if selected) but without speech bubbles. A PNG data URL.
+   * as if selected) but without speech bubbles, and black beyond their sight. A PNG data URL.
    */
   renderView(v: Villager, tiles: number, pxPerTile = 16): string {
     const size = tiles * pxPerTile;
@@ -299,6 +299,14 @@ export class Renderer {
     try {
       // Centre on the middle of their tile, so the view is whole tiles with theirs in the middle.
       this.draw({ x: Math.floor(v.pos.x) + 0.5, y: Math.floor(v.pos.y) + 0.5, zoom: pxPerTile }, performance.now(), v.id, undefined);
+      // Black beyond what they see: the same circle as is drawn around them on screen.
+      const at = (p: number) => size / 2 + (p - Math.floor(p) - 0.5) * pxPerTile;
+      this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      this.ctx.fillStyle = "#000";
+      this.ctx.beginPath();
+      this.ctx.rect(0, 0, size, size);
+      this.ctx.arc(at(v.pos.x), at(v.pos.y), CONFIG.villager.viewRadius * pxPerTile, 0, Math.PI * 2);
+      this.ctx.fill("evenodd");
     } finally {
       this.canvas = screen.canvas;
       this.ctx = screen.ctx;

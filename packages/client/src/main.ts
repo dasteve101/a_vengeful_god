@@ -152,6 +152,17 @@ document.body.append(
   log.root, roster.root, pausedBadge, banner, help, settings.root, naming, ritual!.root,
 );
 
+/** The forecast sits in the middle, or further right if the status bar would run into it. */
+function placeForecast() {
+  const half = forecast.root.offsetWidth / 2;
+  const x = Math.max(innerWidth / 2, status.root.getBoundingClientRect().right + 8 + half);
+  forecast.root.style.left = forecast.menu.style.left = `${Math.round(x)}px`;
+}
+const statusSize = new ResizeObserver(placeForecast);
+statusSize.observe(status.root);
+statusSize.observe(forecast.root);
+addEventListener("resize", placeForecast);
+
 /** Connect to the brain chosen in settings; returns a status line. */
 async function applyBrain(): Promise<string> {
   const conn = await connect(loadSettings());

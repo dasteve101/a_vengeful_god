@@ -229,7 +229,7 @@ export function stateBlock(o: Observation): string {
               const need = inv(b.needs ?? {});
               return `${b.type} blueprint ${where} (needs ${need === "nothing" ? "only work" : need}${b.helpers ? `, ${b.helpers} building` : ""})`;
             }
-            const extra = b.stock ? ` [${inv(b.stock)}]` : b.freeBeds !== undefined ? ` [${b.freeBeds} free beds]` : b.crop ? ` [${b.crop}]` : "";
+            const extra = b.stock ? ` [${inv(b.stock)}]` : b.freeBeds !== undefined ? ` [${b.freeBeds} free beds]` : b.crop ? ` [${b.crop}]` : b.ritualFree !== undefined ? ` [ritual ${b.ritualFree ? "still free" : "used"} today]` : "";
             return `${b.type} ${where}${extra}`;
           })
           .join("; ") +
@@ -281,7 +281,7 @@ export function villageLines(o: Observation): string[] {
     lines.push(
       r.held
         ? `RITUAL: every shrine has held its ritual today (one per shrine per day)${o.village.population < CONFIG.ritual.maxPopulation ? "; another shrine would allow another ritual each day" : ""}.`
-        : `RITUAL: ${r.shrinesFree > 1 ? `${r.shrinesFree} shrines` : "the shrine"} can still hold a ritual today (one per shrine per day). ` +
+        : `RITUAL: ${r.shrines > 1 ? `${r.shrinesFree} of ${r.shrines} shrines can still hold a ritual today${r.shrinesFree < r.shrines ? `; ${r.shrines - r.shrinesFree} ${r.shrines - r.shrinesFree === 1 ? "has" : "have"} been used` : ""}` : "the shrine can still hold a ritual today"} (one per shrine per day). ` +
             (r.waiting.length ? `Waiting at the shrine: ${r.waiting.join(", ")}${r.waiting.length === 1 ? " (one more person is needed)" : ""}.` : "Nobody is waiting at the shrine yet.") +
             " Two people at the shrine (attend_ritual) can ask the Watcher for a new person.",
     );
@@ -302,10 +302,10 @@ export function villageBuildings(v: Observation["village"]): string {
   return `BUILDINGS: ${parts.join("; ")}.`;
 }
 
-/** Tiles across a villager's picture of their surroundings (for models that take images). */
-export const VIEW_TILES = 21;
+/** Tiles across a villager's picture of their surroundings (for models that take images): just wide enough for all they see. */
+export const VIEW_TILES = 2 * CONFIG.villager.viewRadius + 1;
 /** Sent with the picture. */
-export const PICTURE_NOTE = `THE PICTURE: what you can see, the ${VIEW_TILES}×${VIEW_TILES} tiles around you. North is up; you are in the middle, ringed in white. Each tile is one step.`;
+export const PICTURE_NOTE = `THE PICTURE: what you can see, ${CONFIG.villager.viewRadius} tiles in every direction; beyond that it is black, as you cannot see that far. North is up; you are in the middle, ringed in white. Each tile is one step.`;
 
 export function userMessage(o: Observation): string {
   return `${identityBlock(o)}\n\n${stateBlock(o)}`;

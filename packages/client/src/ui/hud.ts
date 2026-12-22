@@ -1,5 +1,5 @@
 import { WEATHER_KINDS, type WeatherKind } from "@avg/shared";
-import { CREATIONS, PERSONAL_BLESSINGS, SMITES, CONFIG, MINUTES_PER_TICK, clock, dayNumber, editForecast, villageSummary } from "@avg/sim";
+import { CREATIONS, PERSONAL_BLESSINGS, SMITES, CONFIG, MINUTES_PER_TICK, clock, dayNumber, editForecast, ritualInfo, villageSummary } from "@avg/sim";
 import { ScriptedBrain } from "@avg/brain";
 import type { App, Tool } from "../app.ts";
 import { el, fmt } from "./dom.ts";
@@ -62,13 +62,15 @@ export class StatusBar {
     this.clockEl.textContent = `Day ${dayNumber(w) + 1} · ${clock(w)}`;
     const dead = w.villagers.filter((v) => !v.alive);
     const bedsWarn = s.beds < s.population ? " ⚠" : "";
+    const shrines = ritualInfo(w);
     const foodWarn = s.foodDays < 1.5 ? " ⚠" : "";
     this.info.textContent =
       `👥 ${s.population}   🪦 ${dead.length}   🛏 ${s.beds}${bedsWarn}   🌾 ${s.foodDays}d${foodWarn}   ` +
-      `🪵 ${s.stores.wood ?? 0}   🪨 ${s.stores.stone ?? 0}`;
+      `🪵 ${s.stores.wood ?? 0}   🪨 ${s.stores.stone ?? 0}   ⛩️ ${shrines.shrinesFree}/${shrines.shrines}`;
     this.info.title = dead.length
       ? `Deaths: ${dead.length}\n${dead.map((v) => `${v.name}: ${v.causeOfDeath ?? "unknown"}, day ${Math.floor((CONFIG.time.startMinute + (v.diedTick ?? 0) * MINUTES_PER_TICK) / 1440) + 1}`).join("\n")}`
       : "No deaths yet";
+    this.info.title += `\nShrines that can still hold a ritual today: ${shrines.shrinesFree} of ${shrines.shrines}`;
     this.info.title += "\nClick for population by day";
     this.pauseBtn.textContent = this.app.paused ? "▶" : "⏸";
     this.graph.update();

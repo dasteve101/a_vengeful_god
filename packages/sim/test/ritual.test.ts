@@ -223,6 +223,7 @@ describe("two shrines", () => {
     const s2 = addBuilding(w, "shrine", spot.x, spot.y, true);
     for (const v of w.villagers) (v.hunger = 0), (v.energy = 100);
     const [a, b] = w.villagers as [Villager, Villager];
+    expect(ritualInfo(w)).toMatchObject({ shrines: 2, shrinesFree: 2 });
     // a waits at the far shrine.
     a.pos = { x: s2.pos.x - 1, y: s2.pos.y + 0.5 };
     attend(w, a);

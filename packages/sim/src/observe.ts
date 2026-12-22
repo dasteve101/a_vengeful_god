@@ -1,5 +1,5 @@
 import type { BuildingType, Inventory, Item, MemoryEntry, Belief, Vec } from "@avg/shared";
-import { ritualInfo, type RitualInfo } from "./ritual.ts";
+import { ritualInfo, shrineAvailable, type RitualInfo } from "./ritual.ts";
 import { describeFavourites, describeSkills } from "./skills.ts";
 import { faithOf } from "./faith.ts";
 import { driveOf } from "./drive.ts";
@@ -57,6 +57,8 @@ export interface SeenBuilding {
   helpers?: number;
   freeBeds?: number;
   crop?: string;
+  /** A finished shrine: can it still hold a ritual today? */
+  ritualFree?: boolean;
 }
 
 export interface SeenVillager {
@@ -293,6 +295,7 @@ export function observe(w: World, v: Villager): Observation {
     }
     if (BUILDINGS[b.type].stores) sb.stock = { ...b.stock };
     if (b.type === "house") sb.freeBeds = freeBeds(b);
+    if (b.type === "shrine" && b.complete) sb.ritualFree = shrineAvailable(w, b);
     if (b.crop) sb.crop = b.crop.stage === "growing" ? `growing ${r(b.crop.progress * 100)}%` : b.crop.stage;
     buildings.push(sb);
   }
