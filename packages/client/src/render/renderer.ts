@@ -1,5 +1,5 @@
 import type { Animal, Vec } from "@avg/shared";
-import { BUILDINGS, TICK_HZ, amountAt, featureAt, isIndoors, minuteOfDay, shrineAvailable, terrainAt, type Villager, type World } from "@avg/sim";
+import { BUILDINGS, CONFIG, TICK_HZ, amountAt, featureAt, isIndoors, minuteOfDay, shrineAvailable, terrainAt, type Villager, type World } from "@avg/sim";
 import { T, buildingSprite, drawFeature, drawGround } from "./sprites.ts";
 
 /** How long a gravestone stays after a death (real seconds at normal speed). */
@@ -236,6 +236,20 @@ export class Renderer {
       ctx.beginPath();
       ctx.arc(p.x * T, p.y * T, r, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // How far the selected villager sees, in their colour (not in the picture they are sent).
+    const seer = this.viewSize || selectedId === undefined ? undefined : w.villagers.find((v) => v.id === selectedId && v.alive);
+    if (seer) {
+      const r = CONFIG.villager.viewRadius + 0.5;
+      const box = [(seer.pos.x - r) * T, (seer.pos.y - r) * T, 2 * r * T, 2 * r * T] as const;
+      const px = T / cam.zoom; // one screen pixel, so the line is as thick at any zoom
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.45)";
+      ctx.lineWidth = 5 * px;
+      ctx.strokeRect(...box);
+      ctx.strokeStyle = seer.color;
+      ctx.lineWidth = 2.5 * px;
+      ctx.strokeRect(...box);
     }
 
     if (hover && hoverRadius > 0) {
