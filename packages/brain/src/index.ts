@@ -14,6 +14,7 @@ import {
   scriptedDecide,
   takeObservation,
   wantingDecision,
+  type Mind,
   type Observation,
   type Villager,
   type World,
@@ -44,12 +45,19 @@ export interface ReflectResult {
   stats?: RequestStats;
 }
 
+/** Who is deciding: a villager. A brain that keeps a conversation with them keeps it in `mind`. */
+export interface Thinker {
+  name: string;
+  role: string;
+  mind?: Mind;
+}
+
 /** Something that turns an observation into a decision (a model, or scripted code). */
 export interface Brain {
   readonly name: string;
   /** Max requests in flight at once (llama-server slots). */
   readonly concurrency: number;
-  decide(obs: Observation, villager: { name: string; role: string }): Promise<BrainResult>;
+  decide(obs: Observation, villager: Thinker): Promise<BrainResult>;
   /** Make sense of a divine act: returns a new or revised belief. */
   reflect(input: ReflectionInput, villager: { name: string; role: string }): Promise<ReflectResult>;
   /** One founder's turn in the shrine ritual conversation. */
@@ -241,7 +249,7 @@ export class Scheduler {
     const obs = takeObservation(w, v);
     this.inFlight.add(v.id);
     this.brain
-      .decide(obs, { name: v.name, role: v.role })
+      .decide(obs, v)
       .then((r) => {
         if (epoch !== this.epoch) return;
         if (v.alive) applyDecision(w, v, r.decision);
@@ -298,6 +306,7 @@ export * from "./schema.ts";
 export * from "./prompt.ts";
 export * from "./llama.ts";
 export * from "./stream.ts";
+export * from "./chat.ts";
 export * from "./ritual.ts";
 
 /** Observation without consuming the villager's triggers (for previews and debugging). */

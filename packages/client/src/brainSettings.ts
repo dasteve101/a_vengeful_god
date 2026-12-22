@@ -1,4 +1,4 @@
-import { LlamaBrain, ScriptedBrain, probeServer, type Brain } from "@avg/brain";
+import { ChatBrain, LlamaBrain, ScriptedBrain, probeServer, type Brain } from "@avg/brain";
 
 export type BrainMode = "auto" | "llama" | "scripted";
 export interface BrainSettings {
@@ -36,7 +36,8 @@ export async function connect(s: BrainSettings): Promise<Connection> {
   try {
     const info = await probeServer(s.url);
     return {
-      brain: new LlamaBrain(s.url, info),
+      // Each villager is one long chat if the server has room for it, otherwise prompted afresh each time.
+      brain: ChatBrain.fits(info) ? new ChatBrain(s.url, info) : new LlamaBrain(s.url, info),
       status: `Connected to ${info.model} at ${s.url} (${info.slots} slots${info.thinking ? "; villagers think before they act" : ""}${info.vision ? "; villagers also see the map around them" : ""}).`,
       ok: true,
       llama: { url: s.url },

@@ -59,6 +59,29 @@ export interface Task {
   onFloor?: boolean;
 }
 
+/** What a villager remembers of turns that have been let go of, in their own words. */
+export interface Memory {
+  diary: { when: string; text: string }[];
+  people: Record<string, string>;
+  lessons: string[];
+  plan: string;
+}
+
+/** A villager's running conversation with the model (see brain/chat.ts). Kept here so it is saved with them. */
+export interface Mind {
+  /** What they wrote down when older turns were let go of. */
+  memory?: Memory;
+  /** What they were told, and the reply they gave, oldest first. */
+  turns: { id: number; told: string; chose: string }[];
+  /** The last thing said about each subject, and in which turn. */
+  told: Record<string, { line: string; turn: number }>;
+  /** Recent events they have been told of. */
+  heard: string[];
+  nextTurn: number;
+  /** Tokens in the conversation at the last reply (0 = not known). */
+  tokens: number;
+}
+
 export interface Villager {
   id: number;
   name: string;
@@ -111,6 +134,7 @@ export interface Villager {
   thought: string;
   /** Their thought at their last decision (their own words), and when: shown in their next prompt. */
   thinking?: { text: string; tick: number };
+  mind?: Mind;
   lastSayTick: number;
   /** Decision bookkeeping. */
   wantsDecision: boolean;

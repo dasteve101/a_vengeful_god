@@ -77,6 +77,25 @@ Think briefly before you reply. You already know your state: do not restate it o
 "thought" is what is on your mind as you choose: your plans, hopes and worries. You will see it again the next time you decide.
 "say" is spoken to the people near you while you do the action: answers, requests, warnings, plans. It is "" when there is nothing worth saying or you can't speak yet. Use plain, simple words and stay in character.`;
 
+/** Swap a passage of the rules; throws if it is no longer there. */
+function swap(text: string, from: string, to: string): string {
+  if (!text.includes(from)) throw new Error(`the rules no longer say: ${from}`);
+  return text.replace(from, () => to);
+}
+
+/** The rules for villagers in one long chat (chat.ts), who remember their earlier turns. */
+export const CHAT_SYSTEM_PROMPT = [
+  ["- remember {text}: write a short note to yourself.\n", ""],
+  ["You will see it again the next time you decide.", "You will remember it."],
+  [
+    "Reply with only JSON:",
+    "HOW YOU ARE TOLD THINGS\n" +
+      "This is one long conversation: your life. Each message says how you are now, what has happened since your last choice, and whatever has changed. What a message does not mention is still as you last heard. " +
+      "The newest message is what is true now; older ones are your past. Learn from how your earlier choices turned out: do not repeat one that failed or changed nothing.\n\n" +
+      "Reply with only JSON:",
+  ],
+].reduce((text, [from, to]) => swap(text, from!, to!), SYSTEM_PROMPT);
+
 // ---------- Identity and state ----------
 
 export function clockOf(tick: number): string {

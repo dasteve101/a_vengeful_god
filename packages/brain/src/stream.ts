@@ -34,12 +34,12 @@ interface Turn {
 }
 
 /** Lines that describe the moment: when one of these is no longer true, the villager is told so. */
-const PASSING = ["FIRE", "Animals", "People", "Unfinished", "RITUAL"];
+const PASSING = ["FIRE", "Animals", "People", "In earshot", "Unfinished", "RITUAL"];
 /** Lines sent every turn, changed or not. */
-const ALWAYS = /^(NOW:|YOU:|Carrying:|RECENT:|- |!!!|IT IS NIGHT|Choose your next action)/;
+const ALWAYS = /^(NOW:|YOU:|Carrying:|RECENT:|- |!!!|IT IS NIGHT|You are |Choose your next action)/;
 
 /** What a line is about, so a newer one replaces it. */
-const labelOf = (line: string) => /^([A-Za-z ]{2,24}):/.exec(line)?.[1] ?? line;
+const labelOf = (line: string) => / can hear you if you say something\.$/.test(line) ? "In earshot" : /^([A-Za-z ]{2,24}):/.exec(line)?.[1] ?? line;
 
 /**
  * The lines a villager needs to be told: new, changed, or last said in a turn they can no
@@ -89,12 +89,12 @@ class Stream {
 }
 
 /** What stays true of a villager, for the pinned start of their stream. */
-function fixedIdentity(o: Observation): string {
+export function fixedIdentity(o: Observation): string {
   return identityBlock({ ...o, beliefs: [], notes: [], places: [], divineWords: [] }).replace(/\nYour beliefs about the Watcher: none yet\.$/, "");
 }
 
 /** The rest of the identity block: beliefs, notes, places and the Watcher's words, one line each. */
-function changingIdentity(o: Observation): string[] {
+export function changingIdentity(o: Observation): string[] {
   const lines: string[] = [];
   if (o.beliefs.length) lines.push(`Your beliefs about the Watcher: ${o.beliefs.map((b) => `${b.text}${b.place ? ` (at ${b.place})` : ""} (${Math.round(b.confidence)}% sure)`).join("; ")}`);
   if (o.notes.length) lines.push(`Your notes: ${o.notes.join("; ")}`);

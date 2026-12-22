@@ -20,6 +20,12 @@ interface ChatResponse {
   timings?: { prompt_n?: number; cache_n?: number; predicted_n?: number };
 }
 
+/** An earlier message of a conversation. */
+export interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
 const trimSlash = (u: string) => u.replace(/\/+$/, "");
 
 /** Check a llama-server is up; returns its model and slot count. */
@@ -106,7 +112,7 @@ export async function chatJson(
   system: string,
   user: string,
   schema: JsonSchema,
-  opts: { maxTokens?: number; temperature?: number; timeoutMs?: number; who?: string; kind?: string; think?: boolean; image?: string; slot?: number; sampling?: object } = {},
+  opts: { maxTokens?: number; temperature?: number; timeoutMs?: number; who?: string; kind?: string; think?: boolean; image?: string; slot?: number; sampling?: object; history?: ChatMessage[] } = {},
 ): Promise<{ value: unknown; timings: ChatResponse["timings"]; reasoning?: string; content: string }> {
   const res = await fetch(`${trimSlash(url)}/v1/chat/completions`, {
     method: "POST",
@@ -115,6 +121,7 @@ export async function chatJson(
     body: JSON.stringify({
       messages: [
         { role: "system", content: system },
+        ...(opts.history ?? []),
         // An image (data URL) goes after the text, so the text before it stays in the prompt cache.
         { role: "user", content: opts.image ? [{ type: "text", text: user }, { type: "image_url", image_url: { url: opts.image } }] : user },
         // Thinking: the reply is pre-filled with the start of it, and the grammar allows free text up to "</think>", then the JSON.
@@ -147,7 +154,7 @@ export async function chatJson(
 
 /** One model call, in full: for logging trajectories (tools, training data). */
 export interface Exchange {
-  kind: "decision" | "reflection" | "forget" | "ritual";
+  kind: "decision" | "reflection" | "forget" | "ritual" | "memory";
   who: string;
   system: string;
   user: string;

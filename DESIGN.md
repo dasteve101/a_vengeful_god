@@ -293,6 +293,20 @@ merged into the next prompt.
    village needs summary (food days left, beds vs. population, stores, who is doing
    what, average piety).
 
+### One long chat per villager
+Where the server has room (6,000 tokens or more per slot), a villager is not prompted afresh each
+time: they are one long conversation (`brain/chat.ts`), kept with them in the save.
+- **The start is fixed** and never compacted: the shared text, then who they are.
+- **Each turn tells only what is new:** how they are now, what happened since their last choice,
+  and facts that changed. Their own words and thoughts are already in the conversation, so they
+  aren't repeated, and there are no notes to write (`remember`).
+- **Compaction:** at 75% full (or 50% at bedtime) they write down, in the same conversation, what
+  is new since their last memory: what happened, people, lessons, a plan. Code merges it: a diary
+  of 8 entries, a line per person, 6 lessons, the latest plan. It replaces all but the last 3 turns.
+  No figures are allowed in it, as stock counts go stale.
+- Each villager has a server slot (least recently used first), so nearly all of the conversation
+  stays cached; one slot is kept for reflections and rituals.
+
 ### The god framing (in the shared fixed text)
 Villagers know they are watched by a god who can punish and reward. They don't know the
 god's rules. Pleasing the god helps them and the village thrive.

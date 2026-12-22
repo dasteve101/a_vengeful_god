@@ -38,7 +38,7 @@ export class SettingsPanel {
       this.status,
       el("p", {
         class: "hint",
-        text: "Start a local server first, e.g. tools/bench/run-server.sh Qwen3-4B-Instruct-2507-Q4_K_M.gguf 8 4096. " +
+        text: "Start a local server first, e.g. tools/bench/run-server.sh Qwen3-4B-Instruct-2507-Q4_K_M.gguf 8 8192. " +
           "Your browser may ask to allow access to local network devices.",
       }),
     );

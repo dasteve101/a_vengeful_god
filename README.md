@@ -48,8 +48,11 @@ binaries aren't in the repo: download a prebuilt llama.cpp release (Vulkan build
 into `vendor/llama.cpp/current/` and a GGUF model into `models/`, then start the server:
 
 ```sh
-tools/bench/run-server.sh Qwen3-4B-Instruct-2507-Q4_K_M.gguf 8 4096   # model, slots, context per slot
+tools/bench/run-server.sh Qwen3-4B-Instruct-2507-Q4_K_M.gguf 8 8192   # model, slots, context per slot
 ```
+
+With 6,000 tokens or more per slot each villager is one long chat that is compacted when it fills
+up (more context: longer memory). With less, they are prompted afresh for every decision.
 
 Open the game (locally or on GitHub Pages). It connects to `http://127.0.0.1:8080`
 automatically; change this with the ⚙ button. Without a server the villagers fall back to

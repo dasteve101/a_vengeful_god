@@ -59,6 +59,17 @@ export const DECISION_SCHEMA: JsonSchema = {
   additionalProperties: false,
 };
 
+/** For villagers in one long chat: they remember, so there are no notes to write. */
+export const CHAT_DECISION_SCHEMA: JsonSchema = {
+  ...DECISION_SCHEMA,
+  properties: {
+    // Plain English characters only: some models slip into another language now and then.
+    thought: { type: "string", pattern: `^[ !#-Z_a-z]{1,${THOUGHT_MAX}}$` },
+    say: { type: "string", pattern: "^[ !#-Z_a-z]{0,140}$" },
+    action: { oneOf: ACTION_SCHEMAS.filter((s) => (s.properties as Record<string, { const: string }>)["type"]!.const !== "remember") },
+  },
+};
+
 /** Check and normalise a parsed decision. Throws on anything unusable. */
 export function parseDecision(raw: unknown): Decision {
   if (!raw || typeof raw !== "object") throw new Error("decision is not an object");

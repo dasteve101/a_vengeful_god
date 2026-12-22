@@ -11,6 +11,7 @@
 //   the world waits for it, so results don't depend on how fast the GPU is.
 // - --keep N: villagers are never re-prompted; each attends to their last N turns (see stream.ts).
 //   One village at a time, as each villager keeps a server slot.
+// - --chat 1: each villager is one long chat, compacted when it fills up, as in the game (see chat.ts). One village at a time.
 // - --realtime 1: the village runs at the game's own speed, one at a time, and a decision takes as
 //   long as the model really takes (--delay is ignored). Slower answers cost game time, as in play.
 // - --temperature T: decisions are sampled at T, applied before unlikely tokens are dropped (0: the game's own setting).
@@ -32,7 +33,7 @@ import {
   stepWorld,
   type World,
 } from "@avg/sim";
-import { LlamaBrain, Scheduler, StreamBrain, inventVillagers, probeServer, runRitual, type Brain, type Exchange } from "./index.ts";
+import { ChatBrain, LlamaBrain, Scheduler, StreamBrain, inventVillagers, probeServer, runRitual, type Brain, type Exchange } from "./index.ts";
 
 // ---------- Arguments ----------
 
@@ -41,9 +42,10 @@ for (let i = 2; i < process.argv.length; i += 2) args.set(process.argv[i]!.repla
 const num = (k: string, d: number) => (args.has(k) ? Number(args.get(k)) : d);
 const episodes = num("episodes", 2);
 const keep = num("keep", 0);
+const chat = num("chat", 0) === 1;
 const realtime = num("realtime", 0) === 1;
 const temperature = num("temperature", 0);
-const parallel = keep || realtime ? 1 : Math.max(1, num("parallel", 2));
+const parallel = keep || chat || realtime ? 1 : Math.max(1, num("parallel", 2));
 const days = num("days", 10);
 const seed0 = num("seed", 1000);
 const delay = num("delay", 40);
@@ -114,9 +116,9 @@ async function episode(n: number) {
   }
   w.named = true;
 
-  const llama = keep ? new StreamBrain(url, info, { keep }) : new LlamaBrain(url, info);
+  const llama = chat ? new ChatBrain(url, info) : keep ? new StreamBrain(url, info, { keep }) : new LlamaBrain(url, info);
   if (temperature) llama.setTemperature(temperature);
-  const brain = new TimedBrain(llama, w, Math.max(1, Math.floor(info.slots / parallel) - (keep ? 1 : 0)));
+  const brain = new TimedBrain(llama, w, Math.max(1, Math.floor(info.slots / parallel) - (keep || chat ? 1 : 0)));
   const sched = new Scheduler(brain);
   const reward = new RewardTracker(w);
   const calls: (Exchange & { tick: number; day: number; clock: string; villagerId?: number })[] = [];
@@ -202,7 +204,7 @@ results.sort((a, b) => a.episode - b.episode);
 const mean = (f: (r: (typeof results)[number]) => number) => Math.round((results.reduce((s, r) => s + f(r), 0) / results.length) * 100) / 100;
 const summary = {
   model: info.model,
-  settings: { episodes, days, seed: seed0, delay, parallel, keep, realtime, temperature },
+  settings: { episodes, days, seed: seed0, delay, parallel, keep, chat, realtime, temperature },
   mean: { total: mean((r) => r.total), personDays: mean((r) => r.personDays), deaths: mean((r) => r.deaths), births: mean((r) => r.births), daysSurvived: mean((r) => r.days) },
   episodes: results,
 };
