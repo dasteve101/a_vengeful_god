@@ -36,11 +36,13 @@ export class SettingsPanel {
       el("label", {}, "llama-server URL ", url),
       el("div", { class: "row" }, apply),
       this.status,
-      el("p", {
-        class: "hint",
-        text: "Start a local server first, e.g. tools/bench/run-server.sh Qwen3-4B-Instruct-2507-Q4_K_M.gguf 8 8192. " +
-          "Your browser may ask to allow access to local network devices.",
-      }),
+      el(
+        "p",
+        { class: "hint" },
+        "The villagers think with a model on your own graphics card (AMD, NVIDIA, Intel or Apple). Recommended: MiniCPM5-15B-A2.5B. ",
+        el("a", { text: "How to set it up", attrs: { href: "https://github.com/dasteve101/a_vengeful_god#villager-minds-local-model-server", target: "_blank", rel: "noopener" } }),
+        ". Your browser may ask to allow access to local network devices.",
+      ),
     );
   }
 

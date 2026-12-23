@@ -12,7 +12,7 @@ watching them: you. See [DESIGN.md](DESIGN.md) for the full design.
 
 **[▶ Watch the clips full size](https://dasteve101.github.io/a_vengeful_god/clips/)** · [Smite](https://dasteve101.github.io/a_vengeful_god/clips/#1) · [Blizzard](https://dasteve101.github.io/a_vengeful_god/clips/#2) · [Ritual](https://dasteve101.github.io/a_vengeful_god/clips/#3) · [Fire](https://dasteve101.github.io/a_vengeful_god/clips/#4) · [Meteor](https://dasteve101.github.io/a_vengeful_god/clips/#5) · [Wolves](https://dasteve101.github.io/a_vengeful_god/clips/#6)
 
-The game runs entirely in the browser. The villagers' minds will come from a language model
+The game runs entirely in the browser. The villagers' minds come from a language model
 served by [llama.cpp](https://github.com/ggml-org/llama.cpp) running on your own machine.
 
 ## Status
@@ -43,20 +43,57 @@ URL options: `?seed=N` starts a fresh world from a seed, `?new` forces a new ran
 
 ### Villager minds (local model server)
 
-The villagers think with a model served by llama.cpp on your machine. Models and llama.cpp
-binaries aren't in the repo: download a prebuilt llama.cpp release (Vulkan build works on AMD)
-into `vendor/llama.cpp/current/` and a GGUF model into `models/`, then start the server:
+The villagers think with a language model that runs on your own graphics card, served by
+[llama.cpp](https://github.com/ggml-org/llama.cpp). Neither the model nor llama.cpp is in this repo.
+
+**1. Get llama.cpp.** Download a build for your GPU from its
+[releases](https://github.com/ggml-org/llama.cpp/releases) and unpack it into
+`vendor/llama.cpp/current/`, so that `llama-server` is directly inside. The game is tested with
+build [b13368](https://github.com/ggml-org/llama.cpp/releases/tag/b13368); much older ones cannot run the recommended model.
+
+| GPU | Build to download |
+|---|---|
+| AMD | `vulkan` (or `rocm`) |
+| NVIDIA | `cuda`, with the matching `cudart` file unpacked beside it; or `vulkan` |
+| Intel | `vulkan` (or `sycl`) |
+| Apple silicon | `macos-arm64` |
+
+The game has only been tested on an AMD card (RX 6750 XT, 12 GB, Linux, Vulkan). The others are
+supported by llama.cpp and should work the same way.
+
+**2. Get the model.** Recommended:
+[MiniCPM5-15B-A2.5B](https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-GGUF) (Apache 2.0). It makes
+sensible choices, and is quick for its size. Put
+[MiniCPM5-15B-A2.5B-Q4_K_M.gguf](https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-GGUF/resolve/main/MiniCPM5-15B-A2.5B-Q4_K_M.gguf)
+(9.1 GB) into `models/`. A smaller choice is
+[Qwen3-4B-Instruct-2507-Q4_K_M.gguf](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf) (2.5 GB).
+
+**3. Start the server** with the line for your card's memory (model, slots, context per slot, port):
 
 ```sh
-tools/bench/run-server.sh Qwen3-4B-Instruct-2507-Q4_K_M.gguf 8 8192   # model, slots, context per slot
+# 12 GB or more: all on the GPU (fills nearly all of a 12 GB card; for more room, lower 16384)
+tools/bench/run-server.sh MiniCPM5-15B-A2.5B-Q4_K_M.gguf 8 16384 8080 -ctk q8_0 -ctv q8_0
+
+# 6 to 10 GB: part of the model in ordinary memory (about 5 GB on the GPU; slower)
+tools/bench/run-server.sh MiniCPM5-15B-A2.5B-Q4_K_M.gguf 8 6144 8080 -ctk q8_0 -ctv q8_0 --n-cpu-moe 18
+
+# 8 GB, or a smaller model for speed: Qwen3-4B (about 6 GB on the GPU), but less sensible villagers
+tools/bench/run-server.sh Qwen3-4B-Instruct-2507-Q4_K_M.gguf 8 6144 8080 -ctk q8_0 -ctv q8_0
 ```
 
-With 6,000 tokens or more per slot each villager is one long chat that is compacted when it fills
-up (more context: longer memory). With less, they are prompted afresh for every decision.
+With `--n-cpu-moe`, a lower number puts more on the GPU: use the lowest that fits. The script is for
+bash (on Windows: Git Bash or WSL). It uses the first GPU llama.cpp lists; if that is the wrong one,
+see the list with `llama-server --list-devices` and choose with `LLAMA_DEVICE`, e.g.
+`LLAMA_DEVICE=Vulkan1 tools/bench/run-server.sh ...`. `LLAMA_SERVER` points it at another build.
 
-Open the game (locally or on GitHub Pages). It connects to `http://127.0.0.1:8080`
-automatically; change this with the ⚙ button. Without a server the villagers fall back to
-simple scripted behaviour. The browser may ask permission to access local network devices.
+**4. Open the game** (locally or on GitHub Pages). It connects to `http://127.0.0.1:8080`
+automatically; change this with the ⚙ button. The browser may ask permission to access local
+network devices. If "Brain: scripted (no model)" flashes in the corner, it did not find the server,
+and the villagers follow simple scripted behaviour instead.
+
+With 6,000 tokens or more per slot each villager is one long chat that is compacted when it fills
+up (more context: longer memory). With less, they are prompted afresh for every decision. One slot
+is kept for rituals and reflections, so 8 slots suit up to 7 villagers; more will be slower.
 
 Other tools:
 
