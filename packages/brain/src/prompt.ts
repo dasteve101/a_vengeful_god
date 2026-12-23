@@ -267,6 +267,7 @@ export function villageLines(o: Observation): string[] {
     .join("; ");
   lines.push(
     `VILLAGE: ${v.population} people, ${v.beds} beds. Food stored lasts ${v.foodDays} days. ` +
+      (v.foodDays <= 0.5 ? "Granaries are critically low, not enough food for today. Some will starve. " : "") +
       `Stores: ${inv(v.stores)}. Farms: ${v.farms.total ? `${v.farms.total} (${v.farms.ripe} ripe, ${v.farms.empty} empty and ready to plant)` : "none built yet"}.`,
   );
   lines.push(`Who is doing what: ${jobs}.`);

@@ -36,6 +36,30 @@ describe("shrines", () => {
   });
 });
 
+describe("food", () => {
+  it("villagers are warned at half a day of food or less, again if it runs low again, and not once there is more", () => {
+    const [w, v] = village();
+    const warning = /VILLAGE: .*Granaries are critically low, not enough food for today\. Some will starve\./;
+    const granary = [...w.buildings.values()].find((b) => b.type === "granary")!;
+    // One grain is 18 hunger, and each person needs 40 a day.
+    const days = (d: number) => (granary.stock = { grain: Math.round((d * 40 * w.villagers.length) / 18) });
+    const m = newMind();
+    const told = () => {
+      const o = observe(w, v);
+      const turn = nextTurn(o, m);
+      m.told = turn.told;
+      m.nextTurn++;
+      return { text: turn.text, days: o.village.foodDays };
+    };
+    for (const [d, warned] of [[2, false], [0.5, true], [0.7, false], [0, true]] as const) {
+      days(d);
+      const t = told();
+      expect(t.days).toBeCloseTo(d, 0.5);
+      expect(warning.test(t.text)).toBe(warned);
+    }
+  });
+});
+
 const village = (): [World, Villager] => {
   const w = generateWorld(61);
   return [w, w.villagers[0]!];
