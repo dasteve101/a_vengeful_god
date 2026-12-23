@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { addBuilding, dayNumber, findSpot, generateWorld, loadWorld, observe, remember, saveWorld, type Villager, type World } from "@avg/sim";
-import { CHAT_SYSTEM_PROMPT, COMPACT_MESSAGE, ChatBrain, SYSTEM_PROMPT, identityBlock, mergeMemory, nextTurn, newMind, reflectionMessage, stateBlock } from "../src/index.ts";
+import { CHAT_SYSTEM_PROMPT, COMPACT_MESSAGE, ChatBrain, SYSTEM_PROMPT, identityBlock, mergeMemory, nextTurn, newMind, parseDecision, reflectionMessage, stateBlock } from "../src/index.ts";
 
 const info = { model: "test", slots: 3, ctxPerSlot: 8000, vision: false, thinking: false };
 type Sent = { messages: { role: string; content: string }[]; id_slot: number };
@@ -50,6 +50,14 @@ describe("the player's name", () => {
 });
 
 describe("food", () => {
+  it("they are told they are full, then not that hungry, then hungry", () => {
+    const [w, v] = village();
+    for (const [hunger, word] of [[0, "full"], [19, "full"], [20, "not that hungry"], [34, "not that hungry"], [35, "hungry"]] as const) {
+      v.hunger = hunger;
+      expect(stateBlock(observe(w, v))).toContain(`YOU: hunger ${hunger} (${word}),`);
+    }
+  });
+
   it("villagers are warned at half a day of food or less, again if it runs low again, and not once there is more", () => {
     const [w, v] = village();
     const warning = /VILLAGE: .*Granaries are critically low, not enough food for today\. Some will starve\./;
@@ -183,6 +191,12 @@ describe("a villager's chat", () => {
     expect(text).toMatch(/Bring me stone/);
     expect(text).not.toMatch(/Hello|Arrived at here/);
     expect(text.match(/Woke up fully rested/g)!.length).toBe(1);
+  });
+
+  it("waiting is not something they can choose", () => {
+    expect(CHAT_SYSTEM_PROMPT).toMatch(/^- continue: keep doing/m);
+    expect(CHAT_SYSTEM_PROMPT).not.toMatch(/^- wait/m);
+    expect(() => parseDecision({ thought: "", say: "", action: { type: "wait", seconds: 5 } })).toThrow(/unknown action/);
   });
 
   it("the rules don't offer notes, which they don't need", () => {

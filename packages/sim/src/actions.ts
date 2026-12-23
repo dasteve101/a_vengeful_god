@@ -86,7 +86,6 @@ export function actionLabel(a: Action): string {
     case "give": return `give ${a.item} to ${a.villager}`;
     case "say": return "talk";
     case "name_place": return "name a place";
-    case "wait": return "wait";
     case "continue": return "continue";
     case "hunt": return `hunt ${a.animal}`;
     case "flee": return "flee";
@@ -198,7 +197,10 @@ function applyDecisionInner(w: World, v: Villager, d: Decision): string | null {
   }
 
   if (a.type === "continue") {
-    if (!v.task) trigger(v, "You have nothing to continue.");
+    if (!v.task) {
+      trigger(v, "You have nothing to continue.");
+      v.decisionNotBefore = w.tick + realSecondsToTicks(FAIL_PAUSE_SECONDS); // not asked again at once, over and over
+    }
     return null;
   }
   if (v.asleep && a.type !== "sleep" && v.energy < EXHAUSTED) {
@@ -398,11 +400,6 @@ function startTask(w: World, v: Villager, a: Action): Task | string {
       t.stage = "fetch";
       return t;
     }
-    case "wait": {
-      const t = newTask(w, a);
-      t.untilTick = w.tick + realSecondsToTicks(Math.max(1, Math.min(30, a.seconds || 5)));
-      return t;
-    }
     default:
       return `Unknown action.`;
   }
@@ -426,7 +423,6 @@ function placeBlueprint(w: World, v: Villager, type: Building["type"], target: s
   const msg = `Planned a ${nice(type)} at (${spot.x},${spot.y}); it needs ${invString(b.needs)}.`;
   logEvent(w, "info", `${v.name} planned a ${nice(type)}.`, { pos: spot, villagerId: v.id });
   const t = newTask(w, { type: "place_blueprint", building: type, target });
-  t.untilTick = w.tick; // completes on the next update
   t.count = b.id;
   remember(w, v, msg);
   return t;
@@ -873,8 +869,6 @@ function work(w: World, v: Villager, t: Task, minutes: number): Step {
       const nb = w.buildings.get(t.count);
       return { done: nb ? `The ${nice(nb.type)} blueprint is placed; it needs ${invString(nb.needs)}.` : "Blueprint placed." };
     }
-    case "wait":
-      return w.tick >= (t.untilTick ?? 0) ? { done: "Finished waiting." } : "running";
     case "hunt": {
       const an = animalById(w, t.animalId);
       if (!an) return { done: `The ${a.animal} is gone.` };

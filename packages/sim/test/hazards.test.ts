@@ -26,11 +26,11 @@ const act = (w: World, v: Villager, action: Decision["action"]) => applyDecision
 const run = (w: World, ticks: number) => {
   for (let i = 0; i < ticks; i++) stepWorld(w);
 };
-/** Everyone except `busy` just waits. */
+/** Everyone except `busy` stops what they are doing (or gets up) and stands idle. */
 const idleOthers = (w: World, busy: Villager[] = []) => {
   for (const v of wantingDecision(w)) {
     takeObservation(w, v);
-    if (!busy.includes(v)) act(w, v, { type: "wait", seconds: 30 });
+    if (!busy.includes(v) && (v.task || v.asleep)) act(w, v, { type: "move_to", target: "here" });
   }
 };
 const runWith = (w: World, ticks: number, busy: Villager[] = [], until?: () => boolean) => {

@@ -151,7 +151,6 @@ export type Action =
   | { type: "give"; villager: string; item: Item; qty: number }
   | { type: "name_place"; name: string }
   | { type: "remember"; text: string }
-  | { type: "wait"; seconds: number }
   /** Chase and attack the nearest animal of a kind (for meat, or to fight it off). */
   | { type: "hunt"; animal: AnimalKind }
   /** Run away from the nearest danger (animal or fire). */

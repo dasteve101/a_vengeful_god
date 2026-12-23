@@ -32,7 +32,7 @@ describe("what a streaming villager is told", () => {
 
 describe("text cut to a length", () => {
   it("never keeps half an emoji", () => {
-    const d = parseDecision({ thought: "x".repeat(119) + "🙂 more", say: "🙂".repeat(80), action: { type: "wait", seconds: 1 } });
+    const d = parseDecision({ thought: "x".repeat(119) + "🙂 more", say: "🙂".repeat(80), action: { type: "continue" } });
     expect(d.thought).toBe("x".repeat(119));
     expect(d.say).toBe("🙂".repeat(70));
   });

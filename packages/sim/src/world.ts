@@ -52,7 +52,6 @@ export interface Task {
   repathTick: number;
   phase: "walk" | "work";
   startedTick: number;
-  untilTick?: number;
   /** For `attend_ritual`: when they reached the shrine (the first two become founders). */
   arrivedTick?: number;
   /** For `sleep`: lying on the floor inside the house (buildingId) with no bed: out of the cold, but no bed's rest. */

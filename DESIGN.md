@@ -248,10 +248,9 @@ Each decision returns JSON (constrained by a grammar):
 | `offer` | item, qty | Gives up resources at the shrine (destroyed) |
 | `say` | text ≤ 140 chars | Heard within 6 tiles; 30 s cooldown (real time) |
 | `give` | villager, item, qty | Must be adjacent |
-| `name_place` | name | Names the place where the villager stands (radius ~5) |
+| `name_place` | name | Names the place where the villager stands (radius ~5); a signpost with the name pops up there |
 | `remember` | text ≤ 100 chars | Adds a note |
 | `attend_ritual` | — | Go to the shrine for the morning ritual |
-| `wait` | seconds | |
 | `continue` | — | Keep doing the current task (e.g. after being spoken to) |
 
 **Helping is a choice.** There is no help mechanic. Requests are made with `say`. The

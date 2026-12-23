@@ -40,6 +40,16 @@ const EFFECT_COLOR: Record<string, string> = {
 };
 const METEOR_FALL = 420 / 1600;
 
+/** A new signpost springs up large, stays so for a moment to be noticed, then settles to its usual size (ms). */
+const SIGN = { rise: 450, hold: 3000, settle: 3600, big: 1.7 };
+/** How large a signpost is drawn, `age` ms after its place was named. */
+export function signScale(age: number): number {
+  if (age >= SIGN.settle) return 1;
+  if (age >= SIGN.hold) return SIGN.big + ((1 - SIGN.big) * (age - SIGN.hold)) / (SIGN.settle - SIGN.hold);
+  const t = Math.min(1, Math.max(0, age / SIGN.rise)) - 1;
+  return SIGN.big * (1 + 2.7 * t ** 3 + 1.7 * t ** 2); // overshoots a little, then lands
+}
+
 /** How dark the night is, 0..1, with dusk 19–21 and dawn 5–7. */
 export function darkness(minute: number): number {
   const h = minute / 60;
@@ -58,6 +68,8 @@ export class Renderer {
   private rain: { x: number; y: number; s: number }[] = [];
   bubbles: Bubble[] = [];
   effects: Effect[] = [];
+  /** When each named place's signpost went up (by performance.now()). */
+  private signs = new Map<string, number>();
 
   private canvas: HTMLCanvasElement;
   private world: World;
@@ -74,6 +86,7 @@ export class Renderer {
     this.terrain.height = world.height * T;
     this.tctx = this.terrain.getContext("2d")!;
     this.drawnSig = new Int16Array(world.width * world.height).fill(-1);
+    this.oldSigns();
     this.updateTerrain();
   }
 
@@ -82,7 +95,13 @@ export class Renderer {
     this.drawnSig.fill(-1);
     this.bubbles = [];
     this.effects = [];
+    this.oldSigns();
     this.updateTerrain();
+  }
+
+  /** Places named before now already have their signposts: only new ones pop up. */
+  private oldSigns() {
+    this.signs = new Map(this.world.places.map((p) => [p.name, -Infinity]));
   }
 
   private sig(x: number, y: number): number {
@@ -201,6 +220,9 @@ export class Renderer {
       ctx.fillStyle = `rgba(20, 12, 8, ${0.6 * (1 - b.hp / 100)})`;
       ctx.fillRect(b.pos.x * T, b.pos.y * T, b.w * T, b.h * T);
     }
+
+    // Not in the picture a villager is sent: they know places only by being told of them.
+    if (!this.viewSize) this.drawSigns(ctx, cam, now, dpr);
 
     for (const a of w.animals) this.drawAnimal(ctx, a, now);
 
@@ -560,6 +582,51 @@ export class Renderer {
       ctx.fillStyle = `rgba(70,70,70,${0.35 * (1 - sy / 24)})`;
       ctx.beginPath(); ctx.arc(x + 8 + Math.sin(now / 300 + i) * 3, y - sy, 2 + sy / 6, 0, Math.PI * 2); ctx.fill();
     }
+  }
+
+  /** A wooden signpost at each named place (names given to the same tile share a post). */
+  private drawSigns(ctx: CanvasRenderingContext2D, cam: Camera, now: number, dpr: number) {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const onPost = new Map<string, number>();
+    for (const p of this.world.places) {
+      if (!this.signs.has(p.name)) this.signs.set(p.name, now);
+      const key = `${p.pos.x},${p.pos.y}`;
+      const below = onPost.get(key) ?? 0;
+      onPost.set(key, below + 1);
+      const scale = signScale(now - this.signs.get(p.name)!);
+      if (scale <= 0) continue;
+      // Drawn in screen pixels from the foot of the post, so the name stays sharp and readable at any zoom.
+      const foot = this.worldToScreen(cam, { x: p.pos.x + 0.5, y: p.pos.y + 0.35 });
+      const size = Math.max(0.75, Math.min(1.5, cam.zoom / 26)) * scale * dpr;
+      ctx.setTransform(size, 0, 0, size, foot.x * dpr, foot.y * dpr);
+      ctx.font = "600 11px Georgia, serif";
+      const w = Math.max(30, ctx.measureText(p.name).width + 14), h = 17;
+      const y = -44 - below * (h + 2); // top of this board: clear of the name of anyone standing here
+      ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 6, 2.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#5f3f22";
+      ctx.fillRect(-2, y - 3, 4, below ? h : -y + 3);
+      ctx.fillStyle = "#b98a50";
+      ctx.strokeStyle = "#4a2f18";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(-w / 2, y, w, h, 2.5);
+      ctx.fill();
+      ctx.stroke();
+      // Grain and nails.
+      ctx.fillStyle = "rgba(74, 47, 24, 0.25)";
+      ctx.fillRect(-w / 2 + 3, y + 4, w - 6, 0.8);
+      ctx.fillRect(-w / 2 + 3, y + 12.5, w - 6, 0.8);
+      ctx.fillStyle = "#3a2412";
+      for (const nx of [-w / 2 + 3.5, w / 2 - 3.5]) ctx.fillRect(nx - 0.8, y + h / 2 - 0.8, 1.6, 1.6);
+      ctx.fillStyle = "#2a1a0c";
+      ctx.fillText(p.name, 0, y + h / 2 + 0.5);
+    }
+    ctx.restore();
   }
 
   private drawGrave(ctx: CanvasRenderingContext2D, v: Villager, tick: number) {

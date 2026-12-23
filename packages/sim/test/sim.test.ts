@@ -39,11 +39,11 @@ const act = (w: World, v: Villager, action: Decision["action"]) => applyDecision
 const run = (w: World, ticks: number) => {
   for (let i = 0; i < ticks; i++) stepWorld(w);
 };
-/** Keep everyone idle (waiting) so only the rules under test act on them. */
+/** Keep everyone idle (standing about) so only the rules under test act on them. */
 const idleAll = (w: World) => {
   for (const v of wantingDecision(w)) {
     takeObservation(w, v);
-    act(w, v, { type: "wait", seconds: 30 });
+    if (v.task || v.asleep) act(w, v, { type: "move_to", target: "here" });
   }
 };
 const runIdle = (w: World, ticks: number) => {
@@ -102,7 +102,7 @@ describe("needs", () => {
     a!.warmth = b!.warmth = 100;
     act(w, a!, { type: "sleep" }); // there's a free house bed
     for (const v of w.villagers) if (v !== a) { v.wantsDecision = false; v.task = null; }
-    act(w, b!, { type: "wait", seconds: 30 });
+    act(w, b!, { type: "move_to", target: "here" });
     run(w, 300); // 22:00 → 04:00, before dawn
     expect(a!.bedId).toBeDefined();
     expect(a!.warmth).toBeGreaterThan(90);
@@ -211,6 +211,18 @@ describe("actions", () => {
     for (const v of w.villagers) takeObservation(w, v);
     act(w, a!, { type: "say", text: "Who wants berries?" });
     expect(b!.wantsDecision && c!.wantsDecision).toBe(true);
+  });
+
+  it("continuing nothing asks for another decision, but not at once", () => {
+    const w = generateWorld(7);
+    const v = w.villagers[0]!;
+    v.task = null;
+    takeObservation(w, v);
+    act(w, v, { type: "continue" });
+    expect(v.triggers).toContain("You have nothing to continue.");
+    expect(wantingDecision(w)).not.toContain(v);
+    run(w, 60);
+    expect(wantingDecision(w)).toContain(v);
   });
 
   it("naming a place teaches it to listeners", () => {

@@ -69,7 +69,7 @@ Targets: nearest:<tree|rock|bush|water|villager|building type>, building:<type>,
 - hunt {animal}: chase and attack the nearest deer, rabbit, boar or wolf. Also how you fight back.
 - flee: run away from the nearest danger (animals, fire).
 - douse: fetch water and throw it on the nearest fire, again and again until it is out.
-- wait {seconds}, continue: keep doing what you are doing (if you are asleep: keep sleeping).
+- continue: keep doing what you are doing (if you are asleep: keep sleeping).
 Impossible actions fail and you will be asked again.
 
 Reply with only JSON: {"thought": "<under 15 words>", "say": "<words spoken aloud, or empty>", "action": {"type": "...", ...}}.
@@ -111,7 +111,7 @@ const inv = (i: Inventory) =>
     .join(", ") || "nothing";
 
 function hungerWord(h: number) {
-  return h >= 95 ? "ABOUT TO DIE OF HUNGER" : h >= 80 ? "STARVING" : h >= 60 ? "very hungry" : h >= 35 ? "hungry" : "fed";
+  return h >= 95 ? "ABOUT TO DIE OF HUNGER" : h >= 80 ? "STARVING" : h >= 60 ? "very hungry" : h >= 35 ? "hungry" : h >= 20 ? "not that hungry" : "full";
 }
 function energyWord(e: number) {
   return e <= 10 ? "exhausted" : e <= 25 ? "very tired" : e <= 50 ? "tired" : "rested";
