@@ -11,6 +11,8 @@ import {
   invCount,
   isBurning,
   isNight,
+  loadWorld,
+  saveWorld,
   smite,
   stepWorld,
   takeReflection,
@@ -102,6 +104,39 @@ describe("reflection", () => {
     expect(v.beliefs).toHaveLength(1);
     expect(v.beliefs[0]!.text).toBe("God loves berry offerings.");
     expect(w.events.some((e) => e.kind === "belief" && e.text.includes(v.name))).toBe(true);
+  });
+});
+
+describe("beliefs", () => {
+  const think = (w: World, v: Villager, text: string, confidence: number, replaces = 0) => applyReflection(w, v, { interpretation: "", belief: { text, confidence }, replaces });
+
+  it("the same belief is never held twice, however it is punctuated", () => {
+    const w = calm(66);
+    const v = w.villagers[0]!;
+    think(w, v, "The Watcher guards the shrine.", 60);
+    think(w, v, "The Watcher hates idlers.", 50);
+    w.tick++;
+    think(w, v, "The Watcher guards the shrine", 75);
+    w.tick++;
+    think(w, v, "The watcher guards the shrine!", 80, 2); // must not push out the one about idlers
+    expect(v.beliefs.map((b) => [b.text, b.confidence])).toEqual([["The watcher guards the shrine!", 80], ["The Watcher hates idlers.", 50]]);
+    expect(w.events.filter((e) => e.kind === "belief")).toHaveLength(2);
+  });
+
+  it("at most four are held: the weakest goes", () => {
+    const w = calm(66);
+    const v = w.villagers[0]!;
+    [70, 20, 60, 50, 40].forEach((c, i) => think(w, v, `Belief ${"abcde"[i]}.`, c));
+    expect(v.beliefs.map((b) => b.confidence)).toEqual([70, 60, 50, 40]);
+  });
+
+  it("older saves are tidied when loaded", () => {
+    const w = calm(66);
+    w.villagers[0]!.beliefs = Array.from({ length: 7 }, (_, i) => ({ text: `The Watcher guards the shrine${i % 2 ? "." : ""}`, confidence: 70 + i, tick: i }));
+    w.villagers[1]!.beliefs = Array.from({ length: 6 }, (_, i) => ({ text: `Belief ${"abcdef"[i]}`, confidence: 10 * i, tick: i }));
+    const l = loadWorld(saveWorld(w));
+    expect(l.villagers[0]!.beliefs.map((b) => b.confidence)).toEqual([76]);
+    expect(l.villagers[1]!.beliefs.map((b) => b.confidence)).toEqual([20, 30, 40, 50]);
   });
 });
 

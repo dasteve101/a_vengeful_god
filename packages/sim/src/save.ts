@@ -1,3 +1,4 @@
+import { tidyBeliefs } from "./divine.ts";
 import { Rng } from "./rng.ts";
 import type { World } from "./world.ts";
 
@@ -35,6 +36,7 @@ export function loadWorld(s: SavedWorld): World {
     v.faith ??= "faithful";
     // The player was "God" in older saves: villagers now know them as the Watcher.
     for (const b of v.beliefs ?? []) b.text = renameGod(b.text);
+    v.beliefs = tidyBeliefs(v.beliefs ?? []);
     for (const m of v.recent ?? []) m.text = renameGod(m.text);
     for (const m of v.divineWords ?? []) m.text = renameGod(m.text);
     v.notes = (v.notes ?? []).map(renameGod);

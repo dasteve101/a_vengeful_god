@@ -377,7 +377,26 @@ export function takeReflection(w: World, v: Villager): ReflectionInput | undefin
   return { event: r.text, role: r.role, kind: r.kind, minutesAgo: ago(r.tick), before, when: r.when, doing: r.doing, where: r.where, uncertain: r.uncertain, earlier, obs: observe(w, v) };
 }
 
-/** Store what a villager concluded: a new or revised belief about the Watcher. */
+const sameWords = (a: string, b: string) => {
+  const plain = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  return plain(a) === plain(b);
+};
+
+/** Each belief once (the latest of any said twice), and no more than a villager can hold: the weakest go. */
+export function tidyBeliefs(beliefs: Villager["beliefs"]): Villager["beliefs"] {
+  const later = (o: number, b: number) => (beliefs[o]!.tick ?? 0) - (beliefs[b]!.tick ?? 0) || o - b;
+  const kept = beliefs.filter((b, i) => !beliefs.some((o, j) => sameWords(o.text, b.text) && later(j, i) > 0));
+  while (kept.length > CONFIG.villager.maxBeliefs) {
+    let weakest = 0;
+    kept.forEach((b, i) => {
+      if (b.confidence < kept[weakest]!.confidence) weakest = i;
+    });
+    kept.splice(weakest, 1);
+  }
+  return kept;
+}
+
+/** Store what a villager concluded: a new or revised belief about the Watcher. One they already hold is revised, not held twice. */
 export function applyReflection(w: World, v: Villager, r: Reflection) {
   if (!v.alive) return;
   const text = clip(r.belief.text.replace(/\s+/g, " ").trim(), 120);
@@ -385,21 +404,15 @@ export function applyReflection(w: World, v: Villager, r: Reflection) {
   const place = r.belief.place?.trim() || undefined;
   const confidence = Math.max(0, Math.min(100, Math.round(r.belief.confidence)));
   const belief = { text, place: place && w.places.some((p) => p.name.toLowerCase() === place.toLowerCase()) ? place : undefined, confidence, tick: w.tick };
-  const old = r.replaces > 0 ? v.beliefs[r.replaces - 1] : undefined;
-  if (old) v.beliefs[r.replaces - 1] = belief;
-  else {
-    v.beliefs.push(belief);
-    if (v.beliefs.length > CONFIG.villager.maxBeliefs) {
-      // Forget the weakest.
-      let weakest = 0;
-      v.beliefs.forEach((b, i) => {
-        if (b.confidence < v.beliefs[weakest]!.confidence) weakest = i;
-      });
-      v.beliefs.splice(weakest, 1);
-    }
-  }
+  const held = v.beliefs.findIndex((b) => sameWords(b.text, text));
+  // Saying again what they already believe pushes nothing else out.
+  const at = held >= 0 ? held : r.replaces - 1;
+  const old = v.beliefs[at];
+  if (old) v.beliefs[at] = belief;
+  else v.beliefs.push(belief);
+  v.beliefs = tidyBeliefs(v.beliefs);
   const interp = clip(r.interpretation.replace(/\s+/g, " ").trim(), 160);
   if (interp) remember(w, v, `You thought about it: ${interp}`);
-  logEvent(w, "belief", `${v.name} ${old ? "now believes" : "came to believe"}: "${text}"`, { villagerId: v.id, pos: { ...v.pos } });
+  if (held < 0) logEvent(w, "belief", `${v.name} ${old ? "now believes" : "came to believe"}: "${text}"`, { villagerId: v.id, pos: { ...v.pos } });
 }
 

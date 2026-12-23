@@ -2,6 +2,7 @@
 // so the model can only produce valid JSON in this shape). Kept to the subset llama.cpp's
 // json-schema-to-grammar handles well: const, enum, oneOf, maxLength, pattern, integer bounds.
 import { clip, ANIMAL_KINDS, BUILDING_TYPES, FOOD_ITEMS, GATHERABLE, ITEMS, type Action, type Decision, type Reflection } from "@avg/shared";
+import { CONFIG } from "@avg/sim";
 
 export type JsonSchema = Record<string, unknown>;
 
@@ -97,7 +98,7 @@ export const REFLECTION_SCHEMA: JsonSchema = {
       required: ["text", "place", "confidence"],
       additionalProperties: false,
     },
-    replaces: int(0, 8),
+    replaces: int(0, CONFIG.villager.maxBeliefs),
   },
   required: ["interpretation", "belief", "replaces"],
   additionalProperties: false,

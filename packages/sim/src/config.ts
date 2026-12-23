@@ -36,7 +36,7 @@ export const CONFIG = {
     /** If they don't choose, the oldest goes once a list is this far over. */
     forgetGrace: 2,
     recentMemory: 20,
-    maxBeliefs: 8,
+    maxBeliefs: 4,
     /** Real seconds without a decision before one is requested anyway. */
     maxDecisionGapSeconds: 10,
   },

@@ -211,7 +211,7 @@ The prompt never tells a villager to switch jobs; it decides for itself.
 ### Memory
 - **Recent events:** a rolling log (last ~10 items) of what they did, saw and heard.
 - **Notes:** a few short self-written memories (`remember` action).
-- **Beliefs about the god:** up to ~8 statements, each with a confidence and an optional
+- **Beliefs about the god:** up to 4 statements, each with a confidence and an optional
   place. Created and revised only by reflection (section 7).
 - **Known places:** names they've given or heard, each tied to a location.
 
@@ -401,7 +401,7 @@ The model returns:
 ```
 
 `replaces` is the number of an existing belief to revise (0 = a new one). Villagers hold up
-to 8 beliefs; when full, the least confident is forgotten. A new or revised belief appears
+to 4 beliefs, never the same one twice; when full, the least confident is forgotten. A new or revised belief appears
 in the event log ("Finn came to believe: …") and in the inspect panel, and shapes later
 decisions through the prompt. Beliefs spread only through conversation, so villagers can
 end up with conflicting theories.
