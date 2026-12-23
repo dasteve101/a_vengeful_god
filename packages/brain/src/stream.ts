@@ -39,7 +39,7 @@ const PASSING = ["FIRE", "Animals", "People", "In earshot", "Unfinished", "RITUA
 const ALWAYS = /^(NOW:|YOU:|Carrying:|RECENT:|- |!!!|IT IS NIGHT|You are |Choose your next action)/;
 
 /** What a line is about, so a newer one replaces it. */
-const labelOf = (line: string) => / can hear you if you say something\.$/.test(line) ? "In earshot" : /^([A-Za-z ]{2,24}):/.exec(line)?.[1] ?? line;
+const labelOf = (line: string) => / can hear you if you say something\.$/.test(line) ? "In earshot" : /^([A-Za-z ]{2,32}):/.exec(line)?.[1] ?? line;
 
 /**
  * The lines a villager needs to be told: new, changed, or last said in a turn they can no
@@ -99,7 +99,7 @@ export function changingIdentity(o: Observation): string[] {
   if (o.beliefs.length) lines.push(`Your beliefs about the Watcher: ${o.beliefs.map((b) => `${b.text}${b.place ? ` (at ${b.place})` : ""} (${Math.round(b.confidence)}% sure)`).join("; ")}`);
   if (o.notes.length) lines.push(`Your notes: ${o.notes.join("; ")}`);
   if (o.places.length) lines.push(`Places you know: ${o.places.map((p) => p.name).join(", ")}`);
-  if (o.divineWords.length) lines.push(`GOD HAS SPOKEN TO YOU: ${o.divineWords.map((m) => `"${m.text}"`).join("; ")}`);
+  if (o.divineWords.length) lines.push(`THE WATCHER HAS SPOKEN TO YOU: ${o.divineWords.map((m) => `"${m.text}"`).join("; ")}`);
   return lines;
 }
 

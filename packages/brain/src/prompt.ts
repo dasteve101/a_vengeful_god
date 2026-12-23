@@ -1,6 +1,6 @@
 // Prompt layout (DESIGN.md §6), ordered so llama.cpp can reuse its cache:
 //   1. SYSTEM_PROMPT: identical for every villager and every decision
-//   2. identity: stable per villager (name, personality, preference, beliefs, notes, god's words)
+//   2. identity: stable per villager (name, personality, preference, beliefs, notes, the Watcher's words)
 //   3. state: changes every decision
 import type { ForgetInput, ReflectionInput } from "@avg/sim";
 import type { Inventory } from "@avg/shared";
@@ -41,7 +41,7 @@ WHAT MATTERS, most first
 4. Growing the village: more people means more hands to build, farm and gather, and a better chance of getting through hard times. A new person is also another mouth to feed; they can help build their own bed.
 5. The village prospering, and the Watcher's favour. A village needs more than houses and farms: stores that aren't full (granaries, log piles, stone piles), shrines to hold rituals, wells near the houses for fighting fires.
 
-GOD
+THE WATCHER
 The Watcher watches the village. The Watcher can punish and bless, and controls the weather. Nobody knows the Watcher's rules. The Watcher may speak to you; only you hear it. Pleasing the Watcher may help you and the village; angering the Watcher may kill you.
 
 OTHER VILLAGERS
@@ -136,7 +136,7 @@ export function identityBlock(o: Observation): string {
   if (o.notes.length) lines.push(`Your notes:\n${o.notes.map((n, i) => `${i + 1}. ${n}`).join("\n")}`);
   if (o.places.length) lines.push(`Places you know: ${o.places.map((p) => `${p.name} (${p.dist} ${p.dir})`).join(", ")}`);
   if (o.divineWords.length) {
-    lines.push(`GOD HAS SPOKEN TO YOU (only you heard):\n${o.divineWords.map((m, i) => `${i + 1}. [${clockOf(m.tick)}] "${m.text}"`).join("\n")}`);
+    lines.push(`THE WATCHER HAS SPOKEN TO YOU (only you heard):\n${o.divineWords.map((m, i) => `${i + 1}. [${clockOf(m.tick)}] "${m.text}"`).join("\n")}`);
   }
   return lines.join("\n");
 }
@@ -332,7 +332,7 @@ export function reflectionMessage(r: ReflectionInput): string {
     lines.push(`EARLIER (${e.minutesAgo} minutes ago)${e.uncertain ? ", perhaps the Watcher's doing" : ", the Watcher's doing"}:\n${e.event}\nIt happened at ${e.when}, while you were ${e.doing}, ${e.where}.`);
   if (r.earlier.length) lines.push("AND THEN:");
   lines.push(
-    `${r.uncertain ? "SOMETHING HAPPENED THAT MAY HAVE BEEN GOD'S DOING" : "SOMETHING ONLY GOD COULD DO HAPPENED"}${r.minutesAgo > 5 ? ` (${r.minutesAgo} minutes ago)` : ""}:\n${r.event}`,
+    `${r.uncertain ? "SOMETHING HAPPENED THAT MAY HAVE BEEN THE WATCHER'S DOING" : "SOMETHING ONLY THE WATCHER COULD DO HAPPENED"}${r.minutesAgo > 5 ? ` (${r.minutesAgo} minutes ago)` : ""}:\n${r.event}`,
   );
   lines.push(`It happened at ${r.when}, while you were ${r.doing}, ${r.where}.`);
   if (r.before.length) lines.push(`Shortly before, you remember:\n${r.before.slice(-6).map((b) => `- ${b}`).join("\n")}`);

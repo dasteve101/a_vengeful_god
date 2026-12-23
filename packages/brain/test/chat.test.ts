@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { addBuilding, dayNumber, findSpot, generateWorld, loadWorld, observe, remember, saveWorld, type Villager, type World } from "@avg/sim";
-import { CHAT_SYSTEM_PROMPT, COMPACT_MESSAGE, ChatBrain, mergeMemory, nextTurn, newMind, stateBlock } from "../src/index.ts";
+import { CHAT_SYSTEM_PROMPT, COMPACT_MESSAGE, ChatBrain, SYSTEM_PROMPT, identityBlock, mergeMemory, nextTurn, newMind, reflectionMessage, stateBlock } from "../src/index.ts";
 
 const info = { model: "test", slots: 3, ctxPerSlot: 8000, vision: false, thinking: false };
 type Sent = { messages: { role: string; content: string }[]; id_slot: number };
@@ -33,6 +33,19 @@ describe("shrines", () => {
     expect(text).toMatch(/RITUAL: 1 of 2 shrines can still hold a ritual today; 1 has been used/);
     expect(text).toMatch(/shrine \d+ \w+ \[ritual used today\]/);
     expect(text).toMatch(/shrine \d+ \w+ \[ritual still free today\]/);
+  });
+});
+
+describe("the player's name", () => {
+  it("is the Watcher in everything villagers are told, never God", () => {
+    const [w, v] = village();
+    v.divineWords.push({ tick: w.tick, text: "Build a farm." });
+    const obs = observe(w, v);
+    const act = { event: "Lightning struck a tree.", role: "witness", kind: "punishment", minutesAgo: 0, before: [], when: "12:00", doing: "resting", where: "at home", earlier: [], obs } as const;
+    const chat = nextTurn(obs, newMind()).text;
+    expect(chat).toMatch(/^THE WATCHER HAS SPOKEN TO YOU: "Build a farm\."$/m);
+    const all = [SYSTEM_PROMPT, CHAT_SYSTEM_PROMPT, COMPACT_MESSAGE, identityBlock(obs), chat, reflectionMessage({ ...act, earlier: [], before: [] }), reflectionMessage({ ...act, earlier: [], before: [], uncertain: true })];
+    for (const text of all) expect(text).not.toMatch(/\bgods?\b/i);
   });
 });
 
