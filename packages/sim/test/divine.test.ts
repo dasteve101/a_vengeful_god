@@ -10,6 +10,7 @@ import {
   generateWorld,
   invCount,
   isBurning,
+  isNight,
   smite,
   stepWorld,
   takeReflection,
@@ -101,6 +102,42 @@ describe("reflection", () => {
     expect(v.beliefs).toHaveLength(1);
     expect(v.beliefs[0]!.text).toBe("God loves berry offerings.");
     expect(w.events.some((e) => e.kind === "belief" && e.text.includes(v.name))).toBe(true);
+  });
+});
+
+describe("several acts at once", () => {
+  it("are all thought about in one go, the latest last", () => {
+    const w = calm(66);
+    const v = w.villagers[0]!;
+    bless(w, v, "heal");
+    w.tick += 50;
+    bless(w, v, "warmth");
+    const [first, second] = v.reflections.map((r) => r.text);
+    const input = takeReflection(w, v)!;
+    expect(input.event).toBe(second);
+    expect(input.earlier).toHaveLength(1);
+    expect(input.earlier[0]).toMatchObject({ event: first, minutesAgo: 60 });
+    expect(input.before).not.toContain(first);
+    expect(v.reflections).toHaveLength(0);
+    expect(takeReflection(w, v)).toBeUndefined();
+  });
+});
+
+describe("night reminders", () => {
+  it("come once an hour, and only the latest waits to be read", () => {
+    const w = calm(66);
+    const v = w.villagers[0]!;
+    v.energy = 100;
+    while (!isNight(w)) w.tick++;
+    let given = 0, last = "";
+    for (let i = 0; i < 150; i++) {
+      Object.assign(v, { warmth: 100, hunger: 0, energy: 100, asleep: false });
+      stepWorld(w);
+      const up = v.triggers.filter((t) => t.includes("you are still up"));
+      expect(up.length).toBeLessThanOrEqual(1);
+      if (up[0] && up[0] !== last) given++, (last = up[0]);
+    }
+    expect(given).toBe(3); // 150 ticks are 3 hours
   });
 });
 

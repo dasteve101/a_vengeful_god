@@ -57,6 +57,8 @@ export interface Brain {
   readonly name: string;
   /** Max requests in flight at once (llama-server slots). */
   readonly concurrency: number;
+  /** Most reflections worth sending at once, if fewer than that (they may share one slot). */
+  readonly maxReflections?: number;
   decide(obs: Observation, villager: Thinker): Promise<BrainResult>;
   /** Make sense of a divine act: returns a new or revised belief. */
   reflect(input: ReflectionInput, villager: { name: string; role: string }): Promise<ReflectResult>;
@@ -130,6 +132,9 @@ const WINDOW_MS = 5000;
  * Sends villagers who need a decision to the brain, at most `concurrency` at a time, in
  * the order they asked (first in, first out). Results are applied to the world when they
  * arrive; the world keeps running meanwhile.
+ *
+ * Reflections don't hold decisions up: while anyone waits for a decision only one reflection
+ * runs at a time. (Not none, or in a busy village nobody would ever come to believe anything.)
  */
 export class Scheduler {
   private inFlight = new Set<number>();
@@ -169,29 +174,22 @@ export class Scheduler {
       if (!this.reflecting.has(v.id) && !this.queue.some((q) => q.id === v.id && q.reflect)) this.queue.push({ id: v.id, since: t, reflect: true });
     }
     const busy = () => this.inFlight.size + this.reflecting.size + this.forgetting.size;
-    for (let i = 0; i < this.queue.length && busy() < this.brain.concurrency; ) {
-      const q = this.queue[i]!;
+    this.queue = this.queue.filter((q) => {
       const v = w.villagers.find((x) => x.id === q.id);
-      if (!v || !v.alive) {
-        this.queue.splice(i, 1);
-        continue;
-      }
-      if (q.reflect) {
-        if (!v.reflections.length) {
-          this.queue.splice(i, 1);
-          continue;
-        }
-        this.queue.splice(i, 1);
-        this.sendReflection(w, v);
-        continue;
-      }
-      if (!v.wantsDecision) {
-        this.queue.splice(i, 1);
-        continue;
-      }
-      this.queue.splice(i, 1);
-      this.send(w, v, q.since);
-    }
+      return v?.alive && (q.reflect ? v.reflections.length > 0 : v.wantsDecision);
+    });
+    const sendNext = (reflect: boolean): boolean => {
+      const i = this.queue.findIndex((q) => !!q.reflect === reflect);
+      if (i < 0 || busy() >= this.brain.concurrency) return false;
+      const [q] = this.queue.splice(i, 1);
+      const v = w.villagers.find((x) => x.id === q!.id)!;
+      if (reflect) this.sendReflection(w, v);
+      else this.send(w, v, q!.since);
+      return true;
+    };
+    if (this.reflecting.size === 0) sendNext(true);
+    while (sendNext(false));
+    while (this.reflecting.size < (this.brain.maxReflections ?? Infinity) && sendNext(true));
     if (this.queue.length === 0) this.sendForgets(w, busy);
   }
 

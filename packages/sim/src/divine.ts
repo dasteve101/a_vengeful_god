@@ -332,6 +332,16 @@ function scorchStock(b: Building, frac: number): string {
 
 // ---------- Reflection ----------
 
+/** Something else that happened before the villager got round to thinking about it. */
+export interface EarlierAct {
+  event: string;
+  minutesAgo: number;
+  when: string;
+  doing: string;
+  where: string;
+  uncertain?: boolean;
+}
+
 export interface ReflectionInput {
   event: string;
   role: "target" | "witness";
@@ -345,6 +355,8 @@ export interface ReflectionInput {
   where: string;
   /** It may not have been the Watcher's doing at all. */
   uncertain?: boolean;
+  /** What else they have still to make sense of (oldest first): they think about it all at once. */
+  earlier: EarlierAct[];
   obs: Observation;
 }
 
@@ -352,13 +364,17 @@ export function wantingReflection(w: World): Villager[] {
   return w.villagers.filter((v) => v.alive && v.reflections.length > 0);
 }
 
-/** Take the oldest pending reflection, with the context the villager would think about. */
+/** Take everything a villager has still to reflect on (the latest act, and those before it), with the context they would think about. */
 export function takeReflection(w: World, v: Villager): ReflectionInput | undefined {
-  const r = v.reflections.shift();
+  const all = v.reflections.splice(0);
+  const r = all.pop();
   if (!r) return undefined;
+  const ago = (tick: number) => Math.round((w.tick - tick) * 1.2);
+  const earlier = all.map((e) => ({ event: e.text, minutesAgo: ago(e.tick), when: e.when, doing: e.doing, where: e.where, ...(e.uncertain ? { uncertain: true } : {}) }));
+  const told = new Set([r, ...all].map((e) => e.text));
   const window = 300; // ~30 s real before the event
-  const before = v.recent.filter((m) => m.tick <= r.tick && m.tick >= r.tick - window && m.text !== r.text).map((m) => m.text);
-  return { event: r.text, role: r.role, kind: r.kind, minutesAgo: Math.round((w.tick - r.tick) * 1.2), before, when: r.when, doing: r.doing, where: r.where, uncertain: r.uncertain, obs: observe(w, v) };
+  const before = v.recent.filter((m) => m.tick <= r.tick && m.tick >= r.tick - window && !told.has(m.text)).map((m) => m.text);
+  return { event: r.text, role: r.role, kind: r.kind, minutesAgo: ago(r.tick), before, when: r.when, doing: r.doing, where: r.where, uncertain: r.uncertain, earlier, obs: observe(w, v) };
 }
 
 /** Store what a villager concluded: a new or revised belief about the Watcher. */

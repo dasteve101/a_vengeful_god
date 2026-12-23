@@ -83,9 +83,13 @@ describe("a villager's chat", () => {
 
   it("is compacted earlier at bedtime", async () => {
     const [w, v] = village();
-    const sleepy = server({ used: () => 4500, action: () => ({ type: "sleep" }) });
-    const brain = new ChatBrain("http://x", info);
+    let action: object = { type: "gather", resource: "wood" };
+    const sleepy = server({ used: () => 12_800, action: () => action as { type: string } });
+    const brain = new ChatBrain("http://x", { ...info, ctxPerSlot: 16_384 });
     for (let i = 0; i < 8; i++) await brain.decide(observe(w, v), v);
+    expect(v.mind!.memory).toBeUndefined(); // 78% full: not yet
+    action = { type: "sleep" };
+    await brain.decide(observe(w, v), v);
     await vi.waitFor(() => expect(v.mind!.memory).toBeDefined());
     expect(sleepy.filter((s) => s.messages.at(-1)!.content === COMPACT_MESSAGE).length).toBe(1);
   });

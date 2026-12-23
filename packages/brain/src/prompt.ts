@@ -327,6 +327,9 @@ export function reflectionMessage(r: ReflectionInput): string {
   if (o.places.length) lines.push(`Places you know: ${o.places.map((p) => p.name).join(", ")}`);
   if (o.divineWords.length) lines.push(`The Watcher has spoken to you:\n${o.divineWords.map((m) => `- "${m.text}"`).join("\n")}`);
   lines.push("");
+  for (const e of r.earlier)
+    lines.push(`EARLIER (${e.minutesAgo} minutes ago)${e.uncertain ? ", perhaps the Watcher's doing" : ", the Watcher's doing"}:\n${e.event}\nIt happened at ${e.when}, while you were ${e.doing}, ${e.where}.`);
+  if (r.earlier.length) lines.push("AND THEN:");
   lines.push(
     `${r.uncertain ? "SOMETHING HAPPENED THAT MAY HAVE BEEN GOD'S DOING" : "SOMETHING ONLY GOD COULD DO HAPPENED"}${r.minutesAgo > 5 ? ` (${r.minutesAgo} minutes ago)` : ""}:\n${r.event}`,
   );
@@ -343,7 +346,7 @@ export function reflectionMessage(r: ReflectionInput): string {
   lines.push("");
   lines.push(
     (r.uncertain ? "It may have been a slight punishment from the Watcher, or only your own body: decide which you believe, and why. " : "") +
-    "Do not choose an action now. Think about why the Watcher did this. Judge it by what it did: harm is a punishment or warning, help is a reward or protection. " +
+    `Do not choose an action now. ${r.earlier.length ? "Think about everything above together, and why the Watcher did it." : "Think about why the Watcher did this."} Judge it by what it did: harm is a punishment or warning, help is a reward or protection. ` +
       "What were you (or they) doing, where, and at what time? What might the Watcher be rewarding or punishing? " +
       'Form ONE belief: a short rule about what the Watcher wants or how the Watcher acts (for example "The Watcher strikes those who work after dark", "The Watcher protects those who stay near the shrine"). ' +
       "If this confirms or contradicts one of your beliefs, revise that one: give its number in replaces and your new confidence. Otherwise replaces is 0. " +

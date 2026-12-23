@@ -21,6 +21,7 @@ import {
   remember,
   setFeature,
   terrainAt,
+  totalMinutes,
   trigger,
   type Villager,
   type World,
@@ -36,10 +37,9 @@ export function stepWorld(w: World) {
   updateWeather(w);
   const blizzardStarts = w.weather.current === "blizzard" && wasWeather !== "blizzard";
   // Every whole hour of the night after nightfall, those still up are reminded to sleep.
-  const mod = minuteOfDay(w);
-  const nightHour = isNight(w) && Math.floor(mod / 60) !== Math.floor((mod - m + 1440) % 1440 / 60) && Math.floor(mod) !== CONFIG.time.nightStart;
+  const newHour = Math.floor(totalMinutes(w) / 60) !== Math.floor((CONFIG.time.startMinute + (w.tick - 1) * MINUTES_PER_TICK) / 60);
+  const nightHour = isNight(w) && newHour && Math.floor(minuteOfDay(w)) !== CONFIG.time.nightStart;
   const nightfall = Math.floor(minuteOfDay(w)) === CONFIG.time.nightStart && Math.floor(minuteOfDay(w) - m) < CONFIG.time.nightStart;
-  const newHour = Math.floor(mod / 60) !== Math.floor(((mod - m + 1440) % 1440) / 60);
   for (const v of w.villagers) {
     if (!v.alive) continue;
     // Blizzard: told when it starts, and every hour while they are out in it.
@@ -47,9 +47,10 @@ export function stepWorld(w: World) {
       trigger(
         v,
         `${blizzardStarts ? "A BLIZZARD has begun" : "The blizzard rages on"}: you are outside and freezing fast (warmth ${Math.round(v.warmth)}). Only inside a house or in a house bed are you safe until it passes.`,
+        /^The blizzard rages on/,
       );
     } else if (nightHour && !v.asleep && v.task?.action.type !== "sleep") {
-      trigger(v, `It is ${clock(w)} at night and you are still up (energy ${Math.round(v.energy)}, warmth ${Math.round(v.warmth)}). Outside, the night keeps getting colder.`);
+      trigger(v, `It is ${clock(w)} at night and you are still up (energy ${Math.round(v.energy)}, warmth ${Math.round(v.warmth)}). Outside, the night keeps getting colder.`, /^It is [\d:]+ at night and you are still up/);
     }
     // Every couple of hours asleep (every hour if freezing outside), they stir and decide whether to
     // sleep on, unless too exhausted to rise. Someone who collapsed comes to once they can get up.

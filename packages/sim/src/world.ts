@@ -372,10 +372,14 @@ export function remember(w: World, v: Villager, text: string) {
   if (v.recent.length > CONFIG.villager.recentMemory) v.recent.shift();
 }
 
-/** Ask the brain for a new decision, with a reason it will see in the prompt. */
-export function trigger(v: Villager, reason: string) {
+/**
+ * Ask the brain for a new decision, with a reason it will see in the prompt. A reminder that
+ * is given again and again takes the place of the last one (matching `instead`) if they haven't seen it yet.
+ */
+export function trigger(v: Villager, reason: string, instead?: RegExp) {
   if (!v.alive) return;
   v.wantsDecision = true;
+  if (instead) v.triggers = v.triggers.filter((t) => !instead.test(t));
   if (!v.triggers.includes(reason)) v.triggers.push(reason);
   if (v.triggers.length > 6) v.triggers.shift();
 }

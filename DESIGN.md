@@ -300,7 +300,7 @@ time: they are one long conversation (`brain/chat.ts`), kept with them in the sa
 - **Each turn tells only what is new:** how they are now, what happened since their last choice,
   and facts that changed. Their own words and thoughts are already in the conversation, so they
   aren't repeated, and there are no notes to write (`remember`).
-- **Compaction:** at 75% full (or 50% at bedtime) they write down, in the same conversation, what
+- **Compaction:** at 85% full (or 75% at bedtime) they write down, in the same conversation, what
   is new since their last memory: what happened, people, lessons, a plan. Code merges it: a diary
   of 8 entries, a line per person, 6 lessons, the latest plan. It replaces all but the last 3 turns.
   No figures are allowed in it, as stock counts go stale.
@@ -384,7 +384,9 @@ The player can also inspect anything, pause, and pan/zoom.
 ### Reflection
 After any divine act (smite, personal blessing, sudden weather change), each villager who
 was affected or saw it reflects on it in a separate model call, alongside their normal
-decisions (it doesn't interrupt what they are doing). The reflection prompt gives:
+decisions (it doesn't interrupt what they are doing). Acts they haven't got round to yet are all
+thought about at once, and while anyone waits for a decision only one villager reflects at a time.
+The reflection prompt gives:
 - what happened, from their point of view;
 - the circumstances at that moment: time of day, what they were doing (asleep in a bed,
   praying, carrying wood…), where (named places, nearby buildings);

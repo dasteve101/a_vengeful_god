@@ -17,10 +17,10 @@ import { changingIdentity, fixedIdentity, newsOf } from "./stream.ts";
 
 /** Fewest tokens per server slot for a chat to be worth having. */
 export const CHAT_MIN_CTX = 6000;
-/** Compact when this much of the context is used... */
-const COMPACT_AT = 0.75;
-/** ...or this much, when they are going to sleep anyway. */
-const COMPACT_AT_BEDTIME = 0.5;
+/** Compact when this much of the context is used (it takes the model as long as several decisions: not too often)... */
+const COMPACT_AT = 0.85;
+/** ...or this much, when they are going to sleep anyway, or the context is too small to go further. */
+const COMPACT_AT_BEDTIME = 0.75;
 /** Going to bed is no reason to compact fewer turns than this. */
 const BEDTIME_TURNS = 8;
 /** Turns kept word for word after compaction. */
@@ -153,7 +153,16 @@ export function forgetTurns(m: Mind, memory: Memory | undefined, keep = KEEP_TUR
   m.tokens = 0; // unknown until the next reply; estimated meanwhile
 }
 
+/**
+ * Most requests at once, however many slots there are (more slots than this still help: each
+ * villager's conversation stays put). Browsers open no more than 6 connections to a server, and
+ * a request held back by the browser would be about a moment long gone by the time it is sent.
+ */
+const MAX_AT_ONCE = 6;
+
 export class ChatBrain extends LlamaBrain {
+  /** They share the one slot that is not part of a chat. */
+  readonly maxReflections = 1;
   private readonly ctx: number;
   /** Which villager each slot belongs to, least recently used first. */
   private owners: { slot: number; who?: string }[];
@@ -166,7 +175,7 @@ export class ChatBrain extends LlamaBrain {
 
   constructor(url: string, info: ServerInfo) {
     // One slot is left for everything that is not part of a chat (reflections, rituals, forgetting).
-    super(url, { ...info, slots: info.slots - 1 });
+    super(url, { ...info, slots: Math.min(info.slots - 1, MAX_AT_ONCE) });
     this.ctx = info.ctxPerSlot;
     this.sideSlot = info.slots - 1;
     this.owners = Array.from({ length: info.slots - 1 }, (_, slot) => ({ slot }));
@@ -226,7 +235,9 @@ export class ChatBrain extends LlamaBrain {
     this.onExchange?.({ kind: "decision", who: v.name, system: start, user, ...(r.reasoning ? { reasoning: r.reasoning } : {}), reply: r.content, stats });
 
     const used = m.tokens / this.ctx;
-    if (used > COMPACT_AT || (decision.action.type === "sleep" && used > COMPACT_AT_BEDTIME && m.turns.length >= BEDTIME_TURNS)) void this.compact(v, start, `day ${obs.day + 1}, ${obs.clock}`);
+    // Before the next turn would no longer fit: they would have to wait for it then.
+    const full = Math.max(COMPACT_AT_BEDTIME, Math.min(COMPACT_AT, 1 - (1.3 * TURN_ROOM) / this.ctx));
+    if (used > full || (decision.action.type === "sleep" && used > COMPACT_AT_BEDTIME && m.turns.length >= BEDTIME_TURNS)) void this.compact(v, start, `day ${obs.day + 1}, ${obs.clock}`);
     return { decision, stats };
   }
 
